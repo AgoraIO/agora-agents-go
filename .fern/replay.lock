@@ -108,14 +108,20 @@ generations:
     cli_version: unknown
     generator_versions:
       fernapi/fern-go-sdk: 1.16.5
-current_generation: 9575a35a7286a3bf730c37ef802907c87be48941
+  - commit_sha: cc56dcd20e4d3ba0e7aff5c51b5d15fdef48ada4
+    tree_hash: ec9817007767959c87daa13fa44e50a7cdf028cd
+    timestamp: 2026-11-30T06:16:42.664Z
+    cli_version: unknown
+    generator_versions:
+      fernapi/fern-go-sdk: 1.16.5
+current_generation: cc56dcd20e4d3ba0e7aff5c51b5d15fdef48ada4
 patches:
   - id: patch-69644e80
     content_hash: sha256:47e5dc31d5823a159b4c7abafc86d8b4ade17fd80b73df7b3e4d44bf17204f55
     original_commit: 69644e80506fa1c57bdb6b9a5dc5767a78f333ad
     original_message: "feat(core): add tests for Pool and RequestOptions with fixed base URL handling"
     original_author: seymourtang <tangxianmeng@live.com>
-    base_generation: 9575a35a7286a3bf730c37ef802907c87be48941
+    base_generation: cc56dcd20e4d3ba0e7aff5c51b5d15fdef48ada4
     files:
       - core/request_option_custom_test.go
     patch_content: |
@@ -403,7 +409,7 @@ patches:
     original_commit: eb09f0ee6aec94edb1cf24a833a35d98a9a35580
     original_message: "refactor(core): rename internal API base URL to configured base URL"
     original_author: seymourtang <tangxianmeng@live.com>
-    base_generation: 9575a35a7286a3bf730c37ef802907c87be48941
+    base_generation: cc56dcd20e4d3ba0e7aff5c51b5d15fdef48ada4
     files:
       - core/request_option_custom_test.go
     patch_content: |
@@ -687,19 +693,19 @@ patches:
         }
     user_owned: true
   - id: patch-dda5517e
-    content_hash: sha256:697dc2abb7e00f21883603205fb9167231419007dc28bd53b4aab05fe49532f8
+    content_hash: sha256:08bdc19480c383e68f2df7838788790a3484a8b8e90305172e4d2496e02a2fb7
     original_commit: dda5517eb2c926b0de9b1fafac5763798586527d
     original_message: "fix(vendors): send Speechmatics STT key instead of api_key"
     original_author: digitallysavvy <hermes.frangoudis@gmail.com>
-    base_generation: 9575a35a7286a3bf730c37ef802907c87be48941
+    base_generation: cc56dcd20e4d3ba0e7aff5c51b5d15fdef48ada4
     files:
       - agents.go
     patch_content: |
       diff --git a/agents.go b/agents.go
-      index cf35a17..9033caa 100644
+      index 110612c..248f7bb 100644
       --- a/agents.go
       +++ b/agents.go
-      @@ -1537,10 +1537,29 @@ type AsrVisitor interface {
+      @@ -1554,10 +1554,29 @@ type AsrVisitor interface {
        	VisitXfyun(*XfyunAsr) error
        	VisitXfyunBigmodel(*XfyunBigmodelAsr) error
        	VisitXfyunDialect(*XfyunDialectAsr) error
@@ -727,9 +733,9 @@ patches:
       +// QwenAsrVisitor optionally extends AsrVisitor with Qwen ASR support.
       +type QwenAsrVisitor interface {
        	VisitQwen(*QwenAsr) error
+       	VisitSpeko(*SpekoAsr) error
        }
-       
-      @@ -1597,19 +1616,39 @@ func (a *Asr) Accept(visitor AsrVisitor) error {
+      @@ -1615,19 +1634,39 @@ func (a *Asr) Accept(visitor AsrVisitor) error {
        		return visitor.VisitXfyunDialect(a.XfyunDialect)
        	}
        	if a.Smallestai != nil {
@@ -772,9 +778,9 @@ patches:
       +		}
       +		return qwenVisitor.VisitQwen(a.Qwen)
        	}
-       	return fmt.Errorf("type %T does not define a non-empty union type", a)
-       }
-      @@ -7527,7 +7566,7 @@ var (
+       	if a.Speko != nil {
+       		return visitor.VisitSpeko(a.Speko)
+      @@ -7568,7 +7607,7 @@ var (
        
        type LlmToolExecution struct {
        	// Execution mode. Phase 1a only accepts `sync`.
@@ -783,7 +789,7 @@ patches:
        
        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
        	explicitFields *big.Int `json:"-" url:"-"`
-      @@ -7550,11 +7589,22 @@ func (l *LlmToolExecution) require(field *big.Int) {
+      @@ -7591,11 +7630,22 @@ func (l *LlmToolExecution) require(field *big.Int) {
        
        // SetMode sets the Mode field and marks it as non-optional;
        // this prevents an empty or null value for this field from being omitted during serialization.
@@ -807,7 +813,7 @@ patches:
        func (l *LlmToolExecution) UnmarshalJSON(data []byte) error {
        	type embed LlmToolExecution
        	var unmarshaler = struct {
-      @@ -15693,14 +15743,16 @@ func (s *SpeechmaticsAsr) String() string {
+      @@ -15734,14 +15784,16 @@ func (s *SpeechmaticsAsr) String() string {
        
        // Speechmatics ASR configuration parameters.
        var (
@@ -826,7 +832,7 @@ patches:
        	// Language code to use for transcription
        	Language string `json:"language" url:"language"`
        	// WebSocket URL for the Speechmatics streaming API
-      @@ -15714,13 +15766,21 @@ type SpeechmaticsAsrParams struct {
+      @@ -15755,13 +15807,21 @@ type SpeechmaticsAsrParams struct {
        	rawJSON json.RawMessage
        }
        
@@ -849,7 +855,7 @@ patches:
        func (s *SpeechmaticsAsrParams) GetLanguage() string {
        	if s == nil {
        		return ""
-      @@ -15746,11 +15806,19 @@ func (s *SpeechmaticsAsrParams) require(field *big.Int) {
+      @@ -15787,11 +15847,19 @@ func (s *SpeechmaticsAsrParams) require(field *big.Int) {
        	s.explicitFields.Or(s.explicitFields, field)
        }
        
@@ -871,7 +877,7 @@ patches:
        }
        
        // SetLanguage sets the Language field and marks it as non-optional;
-      @@ -15783,19 +15851,37 @@ func (s *SpeechmaticsAsrParams) UnmarshalJSON(data []byte) error {
+      @@ -15824,19 +15892,37 @@ func (s *SpeechmaticsAsrParams) UnmarshalJSON(data []byte) error {
        		return err
        	}
        	s.ExtraProperties = extraProperties
@@ -911,7 +917,40 @@ patches:
        }
        
        func (s *SpeechmaticsAsrParams) String() string {
-      @@ -15895,7 +15981,13 @@ func (s *StepfunAsr) MarshalJSON() ([]byte, error) {
+      @@ -15936,7 +16022,31 @@ func (s *SpekoAsr) MarshalJSON() ([]byte, error) {
+       		embed: embed(*s),
+       	}
+       	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+      -	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, s.ExtraProperties)
+      +	extraProperties := make(map[string]interface{}, len(s.ExtraProperties))
+      +	for key, value := range s.ExtraProperties {
+      +		if key != "api_key" {
+      +			extraProperties[key] = value
+      +		}
+      +	}
+      +	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+      +	for key, value := range s.ExtraProperties {
+      +		if key != "api_key" {
+      +			extraProperties[key] = value
+      +		}
+      +	}
+      +	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+      +	for key, value := range s.ExtraProperties {
+      +		if key != "api_key" {
+      +			extraProperties[key] = value
+      +		}
+      +	}
+      +	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+      +	for key, value := range s.ExtraProperties {
+      +		if key != "api_key" {
+      +			extraProperties[key] = value
+      +		}
+      +	}
+      +	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+       }
+       
+       func (s *SpekoAsr) String() string {
+      @@ -16319,7 +16429,13 @@ func (s *StepfunAsr) MarshalJSON() ([]byte, error) {
        		embed: embed(*s),
        	}
        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
@@ -926,7 +965,7 @@ patches:
        }
        
        func (s *StepfunAsr) String() string {
-      @@ -17245,7 +17337,6 @@ type TtsVisitor interface {
+      @@ -17686,7 +17802,6 @@ type TtsVisitor interface {
        	VisitMicrosoft(*MicrosoftTts) error
        	VisitElevenlabs(*ElevenLabsTts) error
        	VisitMinimax(*MinimaxTts) error
@@ -934,7 +973,7 @@ patches:
        	VisitMurf(*MurfTts) error
        	VisitCartesia(*CartesiaTts) error
        	VisitOpenai(*OpenAiTts) error
-      @@ -17264,7 +17355,19 @@ type TtsVisitor interface {
+      @@ -17705,7 +17820,19 @@ type TtsVisitor interface {
        	VisitGradium(*GradiumTts) error
        	VisitMistral(*MistralTts) error
        	VisitTypecast(*TypecastTts) error
@@ -952,9 +991,9 @@ patches:
       +// SonioxTtsVisitor optionally extends TtsVisitor with Soniox TTS support.
       +type SonioxTtsVisitor interface {
        	VisitSoniox(*SonioxTts) error
+       	VisitSpeko(*SpekoTts) error
        }
-       
-      @@ -17285,7 +17388,11 @@ func (t *Tts) Accept(visitor TtsVisitor) error {
+      @@ -17727,7 +17854,11 @@ func (t *Tts) Accept(visitor TtsVisitor) error {
        		return visitor.VisitMinimax(t.Minimax)
        	}
        	if t.MinimaxDuplex != nil {
@@ -967,7 +1006,7 @@ patches:
        	}
        	if t.Murf != nil {
        		return visitor.VisitMurf(t.Murf)
-      @@ -17342,10 +17449,18 @@ func (t *Tts) Accept(visitor TtsVisitor) error {
+      @@ -17784,10 +17915,18 @@ func (t *Tts) Accept(visitor TtsVisitor) error {
        		return visitor.VisitTypecast(t.Typecast)
        	}
        	if t.Smallestai != nil {
@@ -986,9 +1025,9 @@ patches:
       +		}
       +		return sonioxVisitor.VisitSoniox(t.Soniox)
        	}
-       	return fmt.Errorf("type %T does not define a non-empty union type", t)
-       }
-      @@ -21768,7 +21883,7 @@ type StartAgentsRequestPropertiesAdvancedFeatures struct {
+       	if t.Speko != nil {
+       		return visitor.VisitSpeko(t.Speko)
+      @@ -22216,7 +22355,7 @@ type StartAgentsRequestPropertiesAdvancedFeatures struct {
        	EnableRtm *bool `json:"enable_rtm,omitempty" url:"enable_rtm,omitempty"`
        	// Enable Selective Attention Locking (SAL). When enabled, configure the `sal` field to set up speaker recognition or locking modes.
        	EnableSal *bool `json:"enable_sal,omitempty" url:"enable_sal,omitempty"`
@@ -997,7 +1036,7 @@ patches:
        	EnableTools *bool `json:"enable_tools,omitempty" url:"enable_tools,omitempty"`
        
        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
-      @@ -22301,7 +22416,7 @@ type StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig struct {
+      @@ -22749,7 +22888,7 @@ type StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig struct {
        	// System prompt used to generate a short filler phrase based on recent conversation context. The generated text should be conversational and must not answer the user's question.
        	Prompt *string `json:"prompt,omitempty" url:"prompt,omitempty"`
        	// Fallback strategy when generated filler text is not ready, fails, or returns empty text. Phase 1 only supports `static`.
@@ -1006,7 +1045,7 @@ patches:
        	// Maximum number of recent conversation messages used to generate a filler word.
        	ContextMessageLimit *int `json:"context_message_limit,omitempty" url:"context_message_limit,omitempty"`
        	// Maximum number of characters from conversation history used to generate a filler word.
-      @@ -22369,11 +22484,22 @@ func (s *StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig) SetPromp
+      @@ -22817,11 +22956,22 @@ func (s *StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig) SetPromp
        
        // SetFallbackStrategy sets the FallbackStrategy field and marks it as non-optional;
        // this prevents an empty or null value for this field from being omitted during serialization.
@@ -2169,6 +2208,7 @@ patches:
         	Elevenlabs    *ElevenLabsAsr
         	Fishaudio     *FishAudioAsr
         	Qwen          *QwenAsr
+        	Speko         *SpekoAsr
         }
 
         func (a *Asr) GetVendor() string {
@@ -2332,6 +2372,13 @@ patches:
         	return a.Qwen
         }
 
+        func (a *Asr) GetSpeko() *SpekoAsr {
+        	if a == nil {
+        		return nil
+        	}
+        	return a.Speko
+        }
+
         func (a *Asr) UnmarshalJSON(data []byte) error {
         	var unmarshaler struct {
         		Vendor string `json:"vendor"`
@@ -2476,6 +2523,12 @@ patches:
         			return err
         		}
         		a.Qwen = value
+        	case "speko":
+        		value := new(SpekoAsr)
+        		if err := json.Unmarshal(data, &value); err != nil {
+        			return err
+        		}
+        		a.Speko = value
         	}
         	return nil
         }
@@ -2550,6 +2603,9 @@ patches:
         	if a.Qwen != nil {
         		return internal.MarshalJSONWithExtraProperty(a.Qwen, "vendor", "qwen")
         	}
+        	if a.Speko != nil {
+        		return internal.MarshalJSONWithExtraProperty(a.Speko, "vendor", "speko")
+        	}
         	return nil, fmt.Errorf("type %T does not define a non-empty union type", a)
         }
 
@@ -2595,6 +2651,7 @@ patches:
         // QwenAsrVisitor optionally extends AsrVisitor with Qwen ASR support.
         type QwenAsrVisitor interface {
         	VisitQwen(*QwenAsr) error
+        	VisitSpeko(*SpekoAsr) error
         }
 
         func (a *Asr) Accept(visitor AsrVisitor) error {
@@ -2684,6 +2741,9 @@ patches:
         		}
         		return qwenVisitor.VisitQwen(a.Qwen)
         	}
+        	if a.Speko != nil {
+        		return visitor.VisitSpeko(a.Speko)
+        	}
         	return fmt.Errorf("type %T does not define a non-empty union type", a)
         }
 
@@ -2757,6 +2817,9 @@ patches:
         	}
         	if a.Qwen != nil {
         		fields = append(fields, "qwen")
+        	}
+        	if a.Speko != nil {
+        		fields = append(fields, "speko")
         	}
         	if len(fields) == 0 {
         		if a.Vendor != "" {
@@ -8326,8 +8389,9 @@ patches:
 
         // Additional LLM configuration parameters.
         var (
-        	llmParamsFieldModel     = big.NewInt(1 << 0)
-        	llmParamsFieldMaxTokens = big.NewInt(1 << 1)
+        	llmParamsFieldModel           = big.NewInt(1 << 0)
+        	llmParamsFieldMaxTokens       = big.NewInt(1 << 1)
+        	llmParamsFieldReasoningEffort = big.NewInt(1 << 2)
         )
 
         type LlmParams struct {
@@ -8335,6 +8399,8 @@ patches:
         	Model *string `json:"model,omitempty" url:"model,omitempty"`
         	// Maximum tokens in the response.
         	MaxTokens *int `json:"max_tokens,omitempty" url:"max_tokens,omitempty"`
+        	// Reasoning effort for LLMs that support this setting. Speko Router accepts `none` to disable reasoning for low-latency voice interactions.
+        	ReasoningEffort *string `json:"reasoning_effort,omitempty" url:"reasoning_effort,omitempty"`
 
         	// Private bitmask of fields set to an explicit value and therefore not to be omitted
         	explicitFields *big.Int `json:"-" url:"-"`
@@ -8356,6 +8422,13 @@ patches:
         		return nil
         	}
         	return l.MaxTokens
+        }
+
+        func (l *LlmParams) GetReasoningEffort() *string {
+        	if l == nil {
+        		return nil
+        	}
+        	return l.ReasoningEffort
         }
 
         func (l *LlmParams) GetExtraProperties() map[string]interface{} {
@@ -8381,6 +8454,13 @@ patches:
         func (l *LlmParams) SetMaxTokens(maxTokens *int) {
         	l.MaxTokens = maxTokens
         	l.require(llmParamsFieldMaxTokens)
+        }
+
+        // SetReasoningEffort sets the ReasoningEffort field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (l *LlmParams) SetReasoningEffort(reasoningEffort *string) {
+        	l.ReasoningEffort = reasoningEffort
+        	l.require(llmParamsFieldReasoningEffort)
         }
 
         func (l *LlmParams) UnmarshalJSON(data []byte) error {
@@ -16930,6 +17010,413 @@ patches:
         	return fmt.Sprintf("%#v", s)
         }
 
+        // Speko ASR configuration.
+        var (
+        	spekoAsrFieldLanguage = big.NewInt(1 << 0)
+        	spekoAsrFieldParams   = big.NewInt(1 << 1)
+        )
+
+        type SpekoAsr struct {
+        	Language *AsrLanguage    `json:"language,omitempty" url:"language,omitempty"`
+        	Params   *SpekoAsrParams `json:"params" url:"params"`
+
+        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+        	explicitFields *big.Int `json:"-" url:"-"`
+
+        	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+        	rawJSON json.RawMessage
+        }
+
+        func (s *SpekoAsr) GetLanguage() *AsrLanguage {
+        	if s == nil {
+        		return nil
+        	}
+        	return s.Language
+        }
+
+        func (s *SpekoAsr) GetParams() *SpekoAsrParams {
+        	if s == nil {
+        		return nil
+        	}
+        	return s.Params
+        }
+
+        func (s *SpekoAsr) GetExtraProperties() map[string]interface{} {
+        	return s.ExtraProperties
+        }
+
+        func (s *SpekoAsr) require(field *big.Int) {
+        	if s.explicitFields == nil {
+        		s.explicitFields = big.NewInt(0)
+        	}
+        	s.explicitFields.Or(s.explicitFields, field)
+        }
+
+        // SetLanguage sets the Language field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoAsr) SetLanguage(language *AsrLanguage) {
+        	s.Language = language
+        	s.require(spekoAsrFieldLanguage)
+        }
+
+        // SetParams sets the Params field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoAsr) SetParams(params *SpekoAsrParams) {
+        	s.Params = params
+        	s.require(spekoAsrFieldParams)
+        }
+
+        func (s *SpekoAsr) UnmarshalJSON(data []byte) error {
+        	type embed SpekoAsr
+        	var unmarshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+        		return err
+        	}
+        	*s = SpekoAsr(unmarshaler.embed)
+        	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+        	if err != nil {
+        		return err
+        	}
+        	s.ExtraProperties = extraProperties
+        	s.rawJSON = json.RawMessage(data)
+        	return nil
+        }
+
+        func (s *SpekoAsr) MarshalJSON() ([]byte, error) {
+        	type embed SpekoAsr
+        	var marshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+        	extraProperties := make(map[string]interface{}, len(s.ExtraProperties))
+        	for key, value := range s.ExtraProperties {
+        		if key != "api_key" {
+        			extraProperties[key] = value
+        		}
+        	}
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+        	for key, value := range s.ExtraProperties {
+        		if key != "api_key" {
+        			extraProperties[key] = value
+        		}
+        	}
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+        	for key, value := range s.ExtraProperties {
+        		if key != "api_key" {
+        			extraProperties[key] = value
+        		}
+        	}
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+        	for key, value := range s.ExtraProperties {
+        		if key != "api_key" {
+        			extraProperties[key] = value
+        		}
+        	}
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+        }
+
+        func (s *SpekoAsr) String() string {
+        	if len(s.rawJSON) > 0 {
+        		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+        			return value
+        		}
+        	}
+        	if value, err := internal.StringifyJSON(s); err == nil {
+        		return value
+        	}
+        	return fmt.Sprintf("%#v", s)
+        }
+
+        // Speko ASR configuration parameters.
+        var (
+        	spekoAsrParamsFieldAPIKey = big.NewInt(1 << 0)
+        )
+
+        type SpekoAsrParams struct {
+        	// Speko API key.
+        	APIKey string `json:"api_key" url:"api_key"`
+
+        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+        	explicitFields *big.Int `json:"-" url:"-"`
+
+        	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+        	rawJSON json.RawMessage
+        }
+
+        func (s *SpekoAsrParams) GetAPIKey() string {
+        	if s == nil {
+        		return ""
+        	}
+        	return s.APIKey
+        }
+
+        func (s *SpekoAsrParams) GetExtraProperties() map[string]interface{} {
+        	return s.ExtraProperties
+        }
+
+        func (s *SpekoAsrParams) require(field *big.Int) {
+        	if s.explicitFields == nil {
+        		s.explicitFields = big.NewInt(0)
+        	}
+        	s.explicitFields.Or(s.explicitFields, field)
+        }
+
+        // SetAPIKey sets the APIKey field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoAsrParams) SetAPIKey(apiKey string) {
+        	s.APIKey = apiKey
+        	s.require(spekoAsrParamsFieldAPIKey)
+        }
+
+        func (s *SpekoAsrParams) UnmarshalJSON(data []byte) error {
+        	type embed SpekoAsrParams
+        	var unmarshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+        		return err
+        	}
+        	*s = SpekoAsrParams(unmarshaler.embed)
+        	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+        	if err != nil {
+        		return err
+        	}
+        	s.ExtraProperties = extraProperties
+        	s.rawJSON = json.RawMessage(data)
+        	return nil
+        }
+
+        func (s *SpekoAsrParams) MarshalJSON() ([]byte, error) {
+        	type embed SpekoAsrParams
+        	var marshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, s.ExtraProperties)
+        }
+
+        func (s *SpekoAsrParams) String() string {
+        	if len(s.rawJSON) > 0 {
+        		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+        			return value
+        		}
+        	}
+        	if value, err := internal.StringifyJSON(s); err == nil {
+        		return value
+        	}
+        	return fmt.Sprintf("%#v", s)
+        }
+
+        // Speko Text-to-Speech configuration.
+        var (
+        	spekoTtsFieldParams       = big.NewInt(1 << 0)
+        	spekoTtsFieldSkipPatterns = big.NewInt(1 << 1)
+        )
+
+        type SpekoTts struct {
+        	Params *SpekoTtsParams `json:"params" url:"params"`
+        	// Controls whether the TTS module skips bracketed content when reading LLM response text.
+        	SkipPatterns []int `json:"skip_patterns,omitempty" url:"skip_patterns,omitempty"`
+
+        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+        	explicitFields *big.Int `json:"-" url:"-"`
+
+        	extraProperties map[string]interface{}
+        	rawJSON         json.RawMessage
+        }
+
+        func (s *SpekoTts) GetParams() *SpekoTtsParams {
+        	if s == nil {
+        		return nil
+        	}
+        	return s.Params
+        }
+
+        func (s *SpekoTts) GetSkipPatterns() []int {
+        	if s == nil {
+        		return nil
+        	}
+        	return s.SkipPatterns
+        }
+
+        func (s *SpekoTts) GetExtraProperties() map[string]interface{} {
+        	return s.extraProperties
+        }
+
+        func (s *SpekoTts) require(field *big.Int) {
+        	if s.explicitFields == nil {
+        		s.explicitFields = big.NewInt(0)
+        	}
+        	s.explicitFields.Or(s.explicitFields, field)
+        }
+
+        // SetParams sets the Params field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoTts) SetParams(params *SpekoTtsParams) {
+        	s.Params = params
+        	s.require(spekoTtsFieldParams)
+        }
+
+        // SetSkipPatterns sets the SkipPatterns field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoTts) SetSkipPatterns(skipPatterns []int) {
+        	s.SkipPatterns = skipPatterns
+        	s.require(spekoTtsFieldSkipPatterns)
+        }
+
+        func (s *SpekoTts) UnmarshalJSON(data []byte) error {
+        	type unmarshaler SpekoTts
+        	var value unmarshaler
+        	if err := json.Unmarshal(data, &value); err != nil {
+        		return err
+        	}
+        	*s = SpekoTts(value)
+        	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+        	if err != nil {
+        		return err
+        	}
+        	s.extraProperties = extraProperties
+        	s.rawJSON = json.RawMessage(data)
+        	return nil
+        }
+
+        func (s *SpekoTts) MarshalJSON() ([]byte, error) {
+        	type embed SpekoTts
+        	var marshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+        	return json.Marshal(explicitMarshaler)
+        }
+
+        func (s *SpekoTts) String() string {
+        	if len(s.rawJSON) > 0 {
+        		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+        			return value
+        		}
+        	}
+        	if value, err := internal.StringifyJSON(s); err == nil {
+        		return value
+        	}
+        	return fmt.Sprintf("%#v", s)
+        }
+
+        // Speko TTS configuration parameters.
+        var (
+        	spekoTtsParamsFieldAPIKey     = big.NewInt(1 << 0)
+        	spekoTtsParamsFieldSampleRate = big.NewInt(1 << 1)
+        )
+
+        type SpekoTtsParams struct {
+        	// Speko API key.
+        	APIKey string `json:"api_key" url:"api_key"`
+        	// Output audio sample rate in Hz. Use `24000` for 24 kHz output.
+        	SampleRate int `json:"sample_rate" url:"sample_rate"`
+
+        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+        	explicitFields *big.Int `json:"-" url:"-"`
+
+        	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+        	rawJSON json.RawMessage
+        }
+
+        func (s *SpekoTtsParams) GetAPIKey() string {
+        	if s == nil {
+        		return ""
+        	}
+        	return s.APIKey
+        }
+
+        func (s *SpekoTtsParams) GetSampleRate() int {
+        	if s == nil {
+        		return 0
+        	}
+        	return s.SampleRate
+        }
+
+        func (s *SpekoTtsParams) GetExtraProperties() map[string]interface{} {
+        	return s.ExtraProperties
+        }
+
+        func (s *SpekoTtsParams) require(field *big.Int) {
+        	if s.explicitFields == nil {
+        		s.explicitFields = big.NewInt(0)
+        	}
+        	s.explicitFields.Or(s.explicitFields, field)
+        }
+
+        // SetAPIKey sets the APIKey field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoTtsParams) SetAPIKey(apiKey string) {
+        	s.APIKey = apiKey
+        	s.require(spekoTtsParamsFieldAPIKey)
+        }
+
+        // SetSampleRate sets the SampleRate field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoTtsParams) SetSampleRate(sampleRate int) {
+        	s.SampleRate = sampleRate
+        	s.require(spekoTtsParamsFieldSampleRate)
+        }
+
+        func (s *SpekoTtsParams) UnmarshalJSON(data []byte) error {
+        	type embed SpekoTtsParams
+        	var unmarshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+        		return err
+        	}
+        	*s = SpekoTtsParams(unmarshaler.embed)
+        	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+        	if err != nil {
+        		return err
+        	}
+        	s.ExtraProperties = extraProperties
+        	s.rawJSON = json.RawMessage(data)
+        	return nil
+        }
+
+        func (s *SpekoTtsParams) MarshalJSON() ([]byte, error) {
+        	type embed SpekoTtsParams
+        	var marshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, s.ExtraProperties)
+        }
+
+        func (s *SpekoTtsParams) String() string {
+        	if len(s.rawJSON) > 0 {
+        		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+        			return value
+        		}
+        	}
+        	if value, err := internal.StringifyJSON(s); err == nil {
+        		return value
+        	}
+        	return fmt.Sprintf("%#v", s)
+        }
+
         // StepFun ASR configuration.
         var (
         	stepfunAsrFieldLanguage = big.NewInt(1 << 0)
@@ -17917,6 +18404,7 @@ patches:
         	Typecast        *TypecastTts
         	Smallestai      *SmallestAiTts
         	Soniox          *SonioxTts
+        	Speko           *SpekoTts
         }
 
         func (t *Tts) GetVendor() string {
@@ -18108,6 +18596,13 @@ patches:
         	return t.Soniox
         }
 
+        func (t *Tts) GetSpeko() *SpekoTts {
+        	if t == nil {
+        		return nil
+        	}
+        	return t.Speko
+        }
+
         func (t *Tts) UnmarshalJSON(data []byte) error {
         	var unmarshaler struct {
         		Vendor string `json:"vendor"`
@@ -18276,6 +18771,12 @@ patches:
         			return err
         		}
         		t.Soniox = value
+        	case "speko":
+        		value := new(SpekoTts)
+        		if err := json.Unmarshal(data, &value); err != nil {
+        			return err
+        		}
+        		t.Speko = value
         	}
         	return nil
         }
@@ -18362,6 +18863,9 @@ patches:
         	if t.Soniox != nil {
         		return internal.MarshalJSONWithExtraProperty(t.Soniox, "vendor", "soniox")
         	}
+        	if t.Speko != nil {
+        		return internal.MarshalJSONWithExtraProperty(t.Speko, "vendor", "speko")
+        	}
         	return nil, fmt.Errorf("type %T does not define a non-empty union type", t)
         }
 
@@ -18403,6 +18907,7 @@ patches:
         // SonioxTtsVisitor optionally extends TtsVisitor with Soniox TTS support.
         type SonioxTtsVisitor interface {
         	VisitSoniox(*SonioxTts) error
+        	VisitSpeko(*SpekoTts) error
         }
 
         func (t *Tts) Accept(visitor TtsVisitor) error {
@@ -18496,6 +19001,9 @@ patches:
         		}
         		return sonioxVisitor.VisitSoniox(t.Soniox)
         	}
+        	if t.Speko != nil {
+        		return visitor.VisitSpeko(t.Speko)
+        	}
         	return fmt.Errorf("type %T does not define a non-empty union type", t)
         }
 
@@ -18581,6 +19089,9 @@ patches:
         	}
         	if t.Soniox != nil {
         		fields = append(fields, "soniox")
+        	}
+        	if t.Speko != nil {
+        		fields = append(fields, "speko")
         	}
         	if len(fields) == 0 {
         		if t.Vendor != "" {
@@ -27355,19 +27866,19 @@ patches:
         }
     user_owned: true
   - id: patch-a6a3c559
-    content_hash: sha256:697dc2abb7e00f21883603205fb9167231419007dc28bd53b4aab05fe49532f8
+    content_hash: sha256:08bdc19480c383e68f2df7838788790a3484a8b8e90305172e4d2496e02a2fb7
     original_commit: a6a3c5591b285bd1fc4a2c7c56cfbd1980c05ad3
     original_message: "fix: address v2.8.0 release review findings"
     original_author: digitallysavvy <hermes.frangoudis@gmail.com>
-    base_generation: 9575a35a7286a3bf730c37ef802907c87be48941
+    base_generation: cc56dcd20e4d3ba0e7aff5c51b5d15fdef48ada4
     files:
       - agents.go
     patch_content: |
       diff --git a/agents.go b/agents.go
-      index cf35a17..9033caa 100644
+      index 110612c..248f7bb 100644
       --- a/agents.go
       +++ b/agents.go
-      @@ -1537,10 +1537,29 @@ type AsrVisitor interface {
+      @@ -1554,10 +1554,29 @@ type AsrVisitor interface {
        	VisitXfyun(*XfyunAsr) error
        	VisitXfyunBigmodel(*XfyunBigmodelAsr) error
        	VisitXfyunDialect(*XfyunDialectAsr) error
@@ -27395,9 +27906,9 @@ patches:
       +// QwenAsrVisitor optionally extends AsrVisitor with Qwen ASR support.
       +type QwenAsrVisitor interface {
        	VisitQwen(*QwenAsr) error
+       	VisitSpeko(*SpekoAsr) error
        }
-       
-      @@ -1597,19 +1616,39 @@ func (a *Asr) Accept(visitor AsrVisitor) error {
+      @@ -1615,19 +1634,39 @@ func (a *Asr) Accept(visitor AsrVisitor) error {
        		return visitor.VisitXfyunDialect(a.XfyunDialect)
        	}
        	if a.Smallestai != nil {
@@ -27440,9 +27951,9 @@ patches:
       +		}
       +		return qwenVisitor.VisitQwen(a.Qwen)
        	}
-       	return fmt.Errorf("type %T does not define a non-empty union type", a)
-       }
-      @@ -7527,7 +7566,7 @@ var (
+       	if a.Speko != nil {
+       		return visitor.VisitSpeko(a.Speko)
+      @@ -7568,7 +7607,7 @@ var (
        
        type LlmToolExecution struct {
        	// Execution mode. Phase 1a only accepts `sync`.
@@ -27451,7 +27962,7 @@ patches:
        
        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
        	explicitFields *big.Int `json:"-" url:"-"`
-      @@ -7550,11 +7589,22 @@ func (l *LlmToolExecution) require(field *big.Int) {
+      @@ -7591,11 +7630,22 @@ func (l *LlmToolExecution) require(field *big.Int) {
        
        // SetMode sets the Mode field and marks it as non-optional;
        // this prevents an empty or null value for this field from being omitted during serialization.
@@ -27475,7 +27986,7 @@ patches:
        func (l *LlmToolExecution) UnmarshalJSON(data []byte) error {
        	type embed LlmToolExecution
        	var unmarshaler = struct {
-      @@ -15693,14 +15743,16 @@ func (s *SpeechmaticsAsr) String() string {
+      @@ -15734,14 +15784,16 @@ func (s *SpeechmaticsAsr) String() string {
        
        // Speechmatics ASR configuration parameters.
        var (
@@ -27494,7 +28005,7 @@ patches:
        	// Language code to use for transcription
        	Language string `json:"language" url:"language"`
        	// WebSocket URL for the Speechmatics streaming API
-      @@ -15714,13 +15766,21 @@ type SpeechmaticsAsrParams struct {
+      @@ -15755,13 +15807,21 @@ type SpeechmaticsAsrParams struct {
        	rawJSON json.RawMessage
        }
        
@@ -27517,7 +28028,7 @@ patches:
        func (s *SpeechmaticsAsrParams) GetLanguage() string {
        	if s == nil {
        		return ""
-      @@ -15746,11 +15806,19 @@ func (s *SpeechmaticsAsrParams) require(field *big.Int) {
+      @@ -15787,11 +15847,19 @@ func (s *SpeechmaticsAsrParams) require(field *big.Int) {
        	s.explicitFields.Or(s.explicitFields, field)
        }
        
@@ -27539,7 +28050,7 @@ patches:
        }
        
        // SetLanguage sets the Language field and marks it as non-optional;
-      @@ -15783,19 +15851,37 @@ func (s *SpeechmaticsAsrParams) UnmarshalJSON(data []byte) error {
+      @@ -15824,19 +15892,37 @@ func (s *SpeechmaticsAsrParams) UnmarshalJSON(data []byte) error {
        		return err
        	}
        	s.ExtraProperties = extraProperties
@@ -27579,7 +28090,40 @@ patches:
        }
        
        func (s *SpeechmaticsAsrParams) String() string {
-      @@ -15895,7 +15981,13 @@ func (s *StepfunAsr) MarshalJSON() ([]byte, error) {
+      @@ -15936,7 +16022,31 @@ func (s *SpekoAsr) MarshalJSON() ([]byte, error) {
+       		embed: embed(*s),
+       	}
+       	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+      -	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, s.ExtraProperties)
+      +	extraProperties := make(map[string]interface{}, len(s.ExtraProperties))
+      +	for key, value := range s.ExtraProperties {
+      +		if key != "api_key" {
+      +			extraProperties[key] = value
+      +		}
+      +	}
+      +	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+      +	for key, value := range s.ExtraProperties {
+      +		if key != "api_key" {
+      +			extraProperties[key] = value
+      +		}
+      +	}
+      +	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+      +	for key, value := range s.ExtraProperties {
+      +		if key != "api_key" {
+      +			extraProperties[key] = value
+      +		}
+      +	}
+      +	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+      +	for key, value := range s.ExtraProperties {
+      +		if key != "api_key" {
+      +			extraProperties[key] = value
+      +		}
+      +	}
+      +	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+       }
+       
+       func (s *SpekoAsr) String() string {
+      @@ -16319,7 +16429,13 @@ func (s *StepfunAsr) MarshalJSON() ([]byte, error) {
        		embed: embed(*s),
        	}
        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
@@ -27594,7 +28138,7 @@ patches:
        }
        
        func (s *StepfunAsr) String() string {
-      @@ -17245,7 +17337,6 @@ type TtsVisitor interface {
+      @@ -17686,7 +17802,6 @@ type TtsVisitor interface {
        	VisitMicrosoft(*MicrosoftTts) error
        	VisitElevenlabs(*ElevenLabsTts) error
        	VisitMinimax(*MinimaxTts) error
@@ -27602,7 +28146,7 @@ patches:
        	VisitMurf(*MurfTts) error
        	VisitCartesia(*CartesiaTts) error
        	VisitOpenai(*OpenAiTts) error
-      @@ -17264,7 +17355,19 @@ type TtsVisitor interface {
+      @@ -17705,7 +17820,19 @@ type TtsVisitor interface {
        	VisitGradium(*GradiumTts) error
        	VisitMistral(*MistralTts) error
        	VisitTypecast(*TypecastTts) error
@@ -27620,9 +28164,9 @@ patches:
       +// SonioxTtsVisitor optionally extends TtsVisitor with Soniox TTS support.
       +type SonioxTtsVisitor interface {
        	VisitSoniox(*SonioxTts) error
+       	VisitSpeko(*SpekoTts) error
        }
-       
-      @@ -17285,7 +17388,11 @@ func (t *Tts) Accept(visitor TtsVisitor) error {
+      @@ -17727,7 +17854,11 @@ func (t *Tts) Accept(visitor TtsVisitor) error {
        		return visitor.VisitMinimax(t.Minimax)
        	}
        	if t.MinimaxDuplex != nil {
@@ -27635,7 +28179,7 @@ patches:
        	}
        	if t.Murf != nil {
        		return visitor.VisitMurf(t.Murf)
-      @@ -17342,10 +17449,18 @@ func (t *Tts) Accept(visitor TtsVisitor) error {
+      @@ -17784,10 +17915,18 @@ func (t *Tts) Accept(visitor TtsVisitor) error {
        		return visitor.VisitTypecast(t.Typecast)
        	}
        	if t.Smallestai != nil {
@@ -27654,9 +28198,9 @@ patches:
       +		}
       +		return sonioxVisitor.VisitSoniox(t.Soniox)
        	}
-       	return fmt.Errorf("type %T does not define a non-empty union type", t)
-       }
-      @@ -21768,7 +21883,7 @@ type StartAgentsRequestPropertiesAdvancedFeatures struct {
+       	if t.Speko != nil {
+       		return visitor.VisitSpeko(t.Speko)
+      @@ -22216,7 +22355,7 @@ type StartAgentsRequestPropertiesAdvancedFeatures struct {
        	EnableRtm *bool `json:"enable_rtm,omitempty" url:"enable_rtm,omitempty"`
        	// Enable Selective Attention Locking (SAL). When enabled, configure the `sal` field to set up speaker recognition or locking modes.
        	EnableSal *bool `json:"enable_sal,omitempty" url:"enable_sal,omitempty"`
@@ -27665,7 +28209,7 @@ patches:
        	EnableTools *bool `json:"enable_tools,omitempty" url:"enable_tools,omitempty"`
        
        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
-      @@ -22301,7 +22416,7 @@ type StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig struct {
+      @@ -22749,7 +22888,7 @@ type StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig struct {
        	// System prompt used to generate a short filler phrase based on recent conversation context. The generated text should be conversational and must not answer the user's question.
        	Prompt *string `json:"prompt,omitempty" url:"prompt,omitempty"`
        	// Fallback strategy when generated filler text is not ready, fails, or returns empty text. Phase 1 only supports `static`.
@@ -27674,7 +28218,7 @@ patches:
        	// Maximum number of recent conversation messages used to generate a filler word.
        	ContextMessageLimit *int `json:"context_message_limit,omitempty" url:"context_message_limit,omitempty"`
        	// Maximum number of characters from conversation history used to generate a filler word.
-      @@ -22369,11 +22484,22 @@ func (s *StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig) SetPromp
+      @@ -22817,11 +22956,22 @@ func (s *StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig) SetPromp
        
        // SetFallbackStrategy sets the FallbackStrategy field and marks it as non-optional;
        // this prevents an empty or null value for this field from being omitted during serialization.
@@ -28837,6 +29381,7 @@ patches:
         	Elevenlabs    *ElevenLabsAsr
         	Fishaudio     *FishAudioAsr
         	Qwen          *QwenAsr
+        	Speko         *SpekoAsr
         }
 
         func (a *Asr) GetVendor() string {
@@ -29000,6 +29545,13 @@ patches:
         	return a.Qwen
         }
 
+        func (a *Asr) GetSpeko() *SpekoAsr {
+        	if a == nil {
+        		return nil
+        	}
+        	return a.Speko
+        }
+
         func (a *Asr) UnmarshalJSON(data []byte) error {
         	var unmarshaler struct {
         		Vendor string `json:"vendor"`
@@ -29144,6 +29696,12 @@ patches:
         			return err
         		}
         		a.Qwen = value
+        	case "speko":
+        		value := new(SpekoAsr)
+        		if err := json.Unmarshal(data, &value); err != nil {
+        			return err
+        		}
+        		a.Speko = value
         	}
         	return nil
         }
@@ -29218,6 +29776,9 @@ patches:
         	if a.Qwen != nil {
         		return internal.MarshalJSONWithExtraProperty(a.Qwen, "vendor", "qwen")
         	}
+        	if a.Speko != nil {
+        		return internal.MarshalJSONWithExtraProperty(a.Speko, "vendor", "speko")
+        	}
         	return nil, fmt.Errorf("type %T does not define a non-empty union type", a)
         }
 
@@ -29263,6 +29824,7 @@ patches:
         // QwenAsrVisitor optionally extends AsrVisitor with Qwen ASR support.
         type QwenAsrVisitor interface {
         	VisitQwen(*QwenAsr) error
+        	VisitSpeko(*SpekoAsr) error
         }
 
         func (a *Asr) Accept(visitor AsrVisitor) error {
@@ -29352,6 +29914,9 @@ patches:
         		}
         		return qwenVisitor.VisitQwen(a.Qwen)
         	}
+        	if a.Speko != nil {
+        		return visitor.VisitSpeko(a.Speko)
+        	}
         	return fmt.Errorf("type %T does not define a non-empty union type", a)
         }
 
@@ -29425,6 +29990,9 @@ patches:
         	}
         	if a.Qwen != nil {
         		fields = append(fields, "qwen")
+        	}
+        	if a.Speko != nil {
+        		fields = append(fields, "speko")
         	}
         	if len(fields) == 0 {
         		if a.Vendor != "" {
@@ -34994,8 +35562,9 @@ patches:
 
         // Additional LLM configuration parameters.
         var (
-        	llmParamsFieldModel     = big.NewInt(1 << 0)
-        	llmParamsFieldMaxTokens = big.NewInt(1 << 1)
+        	llmParamsFieldModel           = big.NewInt(1 << 0)
+        	llmParamsFieldMaxTokens       = big.NewInt(1 << 1)
+        	llmParamsFieldReasoningEffort = big.NewInt(1 << 2)
         )
 
         type LlmParams struct {
@@ -35003,6 +35572,8 @@ patches:
         	Model *string `json:"model,omitempty" url:"model,omitempty"`
         	// Maximum tokens in the response.
         	MaxTokens *int `json:"max_tokens,omitempty" url:"max_tokens,omitempty"`
+        	// Reasoning effort for LLMs that support this setting. Speko Router accepts `none` to disable reasoning for low-latency voice interactions.
+        	ReasoningEffort *string `json:"reasoning_effort,omitempty" url:"reasoning_effort,omitempty"`
 
         	// Private bitmask of fields set to an explicit value and therefore not to be omitted
         	explicitFields *big.Int `json:"-" url:"-"`
@@ -35024,6 +35595,13 @@ patches:
         		return nil
         	}
         	return l.MaxTokens
+        }
+
+        func (l *LlmParams) GetReasoningEffort() *string {
+        	if l == nil {
+        		return nil
+        	}
+        	return l.ReasoningEffort
         }
 
         func (l *LlmParams) GetExtraProperties() map[string]interface{} {
@@ -35049,6 +35627,13 @@ patches:
         func (l *LlmParams) SetMaxTokens(maxTokens *int) {
         	l.MaxTokens = maxTokens
         	l.require(llmParamsFieldMaxTokens)
+        }
+
+        // SetReasoningEffort sets the ReasoningEffort field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (l *LlmParams) SetReasoningEffort(reasoningEffort *string) {
+        	l.ReasoningEffort = reasoningEffort
+        	l.require(llmParamsFieldReasoningEffort)
         }
 
         func (l *LlmParams) UnmarshalJSON(data []byte) error {
@@ -43598,6 +44183,413 @@ patches:
         	return fmt.Sprintf("%#v", s)
         }
 
+        // Speko ASR configuration.
+        var (
+        	spekoAsrFieldLanguage = big.NewInt(1 << 0)
+        	spekoAsrFieldParams   = big.NewInt(1 << 1)
+        )
+
+        type SpekoAsr struct {
+        	Language *AsrLanguage    `json:"language,omitempty" url:"language,omitempty"`
+        	Params   *SpekoAsrParams `json:"params" url:"params"`
+
+        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+        	explicitFields *big.Int `json:"-" url:"-"`
+
+        	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+        	rawJSON json.RawMessage
+        }
+
+        func (s *SpekoAsr) GetLanguage() *AsrLanguage {
+        	if s == nil {
+        		return nil
+        	}
+        	return s.Language
+        }
+
+        func (s *SpekoAsr) GetParams() *SpekoAsrParams {
+        	if s == nil {
+        		return nil
+        	}
+        	return s.Params
+        }
+
+        func (s *SpekoAsr) GetExtraProperties() map[string]interface{} {
+        	return s.ExtraProperties
+        }
+
+        func (s *SpekoAsr) require(field *big.Int) {
+        	if s.explicitFields == nil {
+        		s.explicitFields = big.NewInt(0)
+        	}
+        	s.explicitFields.Or(s.explicitFields, field)
+        }
+
+        // SetLanguage sets the Language field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoAsr) SetLanguage(language *AsrLanguage) {
+        	s.Language = language
+        	s.require(spekoAsrFieldLanguage)
+        }
+
+        // SetParams sets the Params field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoAsr) SetParams(params *SpekoAsrParams) {
+        	s.Params = params
+        	s.require(spekoAsrFieldParams)
+        }
+
+        func (s *SpekoAsr) UnmarshalJSON(data []byte) error {
+        	type embed SpekoAsr
+        	var unmarshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+        		return err
+        	}
+        	*s = SpekoAsr(unmarshaler.embed)
+        	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+        	if err != nil {
+        		return err
+        	}
+        	s.ExtraProperties = extraProperties
+        	s.rawJSON = json.RawMessage(data)
+        	return nil
+        }
+
+        func (s *SpekoAsr) MarshalJSON() ([]byte, error) {
+        	type embed SpekoAsr
+        	var marshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+        	extraProperties := make(map[string]interface{}, len(s.ExtraProperties))
+        	for key, value := range s.ExtraProperties {
+        		if key != "api_key" {
+        			extraProperties[key] = value
+        		}
+        	}
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+        	for key, value := range s.ExtraProperties {
+        		if key != "api_key" {
+        			extraProperties[key] = value
+        		}
+        	}
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+        	for key, value := range s.ExtraProperties {
+        		if key != "api_key" {
+        			extraProperties[key] = value
+        		}
+        	}
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+        	for key, value := range s.ExtraProperties {
+        		if key != "api_key" {
+        			extraProperties[key] = value
+        		}
+        	}
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+        }
+
+        func (s *SpekoAsr) String() string {
+        	if len(s.rawJSON) > 0 {
+        		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+        			return value
+        		}
+        	}
+        	if value, err := internal.StringifyJSON(s); err == nil {
+        		return value
+        	}
+        	return fmt.Sprintf("%#v", s)
+        }
+
+        // Speko ASR configuration parameters.
+        var (
+        	spekoAsrParamsFieldAPIKey = big.NewInt(1 << 0)
+        )
+
+        type SpekoAsrParams struct {
+        	// Speko API key.
+        	APIKey string `json:"api_key" url:"api_key"`
+
+        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+        	explicitFields *big.Int `json:"-" url:"-"`
+
+        	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+        	rawJSON json.RawMessage
+        }
+
+        func (s *SpekoAsrParams) GetAPIKey() string {
+        	if s == nil {
+        		return ""
+        	}
+        	return s.APIKey
+        }
+
+        func (s *SpekoAsrParams) GetExtraProperties() map[string]interface{} {
+        	return s.ExtraProperties
+        }
+
+        func (s *SpekoAsrParams) require(field *big.Int) {
+        	if s.explicitFields == nil {
+        		s.explicitFields = big.NewInt(0)
+        	}
+        	s.explicitFields.Or(s.explicitFields, field)
+        }
+
+        // SetAPIKey sets the APIKey field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoAsrParams) SetAPIKey(apiKey string) {
+        	s.APIKey = apiKey
+        	s.require(spekoAsrParamsFieldAPIKey)
+        }
+
+        func (s *SpekoAsrParams) UnmarshalJSON(data []byte) error {
+        	type embed SpekoAsrParams
+        	var unmarshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+        		return err
+        	}
+        	*s = SpekoAsrParams(unmarshaler.embed)
+        	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+        	if err != nil {
+        		return err
+        	}
+        	s.ExtraProperties = extraProperties
+        	s.rawJSON = json.RawMessage(data)
+        	return nil
+        }
+
+        func (s *SpekoAsrParams) MarshalJSON() ([]byte, error) {
+        	type embed SpekoAsrParams
+        	var marshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, s.ExtraProperties)
+        }
+
+        func (s *SpekoAsrParams) String() string {
+        	if len(s.rawJSON) > 0 {
+        		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+        			return value
+        		}
+        	}
+        	if value, err := internal.StringifyJSON(s); err == nil {
+        		return value
+        	}
+        	return fmt.Sprintf("%#v", s)
+        }
+
+        // Speko Text-to-Speech configuration.
+        var (
+        	spekoTtsFieldParams       = big.NewInt(1 << 0)
+        	spekoTtsFieldSkipPatterns = big.NewInt(1 << 1)
+        )
+
+        type SpekoTts struct {
+        	Params *SpekoTtsParams `json:"params" url:"params"`
+        	// Controls whether the TTS module skips bracketed content when reading LLM response text.
+        	SkipPatterns []int `json:"skip_patterns,omitempty" url:"skip_patterns,omitempty"`
+
+        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+        	explicitFields *big.Int `json:"-" url:"-"`
+
+        	extraProperties map[string]interface{}
+        	rawJSON         json.RawMessage
+        }
+
+        func (s *SpekoTts) GetParams() *SpekoTtsParams {
+        	if s == nil {
+        		return nil
+        	}
+        	return s.Params
+        }
+
+        func (s *SpekoTts) GetSkipPatterns() []int {
+        	if s == nil {
+        		return nil
+        	}
+        	return s.SkipPatterns
+        }
+
+        func (s *SpekoTts) GetExtraProperties() map[string]interface{} {
+        	return s.extraProperties
+        }
+
+        func (s *SpekoTts) require(field *big.Int) {
+        	if s.explicitFields == nil {
+        		s.explicitFields = big.NewInt(0)
+        	}
+        	s.explicitFields.Or(s.explicitFields, field)
+        }
+
+        // SetParams sets the Params field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoTts) SetParams(params *SpekoTtsParams) {
+        	s.Params = params
+        	s.require(spekoTtsFieldParams)
+        }
+
+        // SetSkipPatterns sets the SkipPatterns field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoTts) SetSkipPatterns(skipPatterns []int) {
+        	s.SkipPatterns = skipPatterns
+        	s.require(spekoTtsFieldSkipPatterns)
+        }
+
+        func (s *SpekoTts) UnmarshalJSON(data []byte) error {
+        	type unmarshaler SpekoTts
+        	var value unmarshaler
+        	if err := json.Unmarshal(data, &value); err != nil {
+        		return err
+        	}
+        	*s = SpekoTts(value)
+        	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+        	if err != nil {
+        		return err
+        	}
+        	s.extraProperties = extraProperties
+        	s.rawJSON = json.RawMessage(data)
+        	return nil
+        }
+
+        func (s *SpekoTts) MarshalJSON() ([]byte, error) {
+        	type embed SpekoTts
+        	var marshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+        	return json.Marshal(explicitMarshaler)
+        }
+
+        func (s *SpekoTts) String() string {
+        	if len(s.rawJSON) > 0 {
+        		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+        			return value
+        		}
+        	}
+        	if value, err := internal.StringifyJSON(s); err == nil {
+        		return value
+        	}
+        	return fmt.Sprintf("%#v", s)
+        }
+
+        // Speko TTS configuration parameters.
+        var (
+        	spekoTtsParamsFieldAPIKey     = big.NewInt(1 << 0)
+        	spekoTtsParamsFieldSampleRate = big.NewInt(1 << 1)
+        )
+
+        type SpekoTtsParams struct {
+        	// Speko API key.
+        	APIKey string `json:"api_key" url:"api_key"`
+        	// Output audio sample rate in Hz. Use `24000` for 24 kHz output.
+        	SampleRate int `json:"sample_rate" url:"sample_rate"`
+
+        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+        	explicitFields *big.Int `json:"-" url:"-"`
+
+        	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+        	rawJSON json.RawMessage
+        }
+
+        func (s *SpekoTtsParams) GetAPIKey() string {
+        	if s == nil {
+        		return ""
+        	}
+        	return s.APIKey
+        }
+
+        func (s *SpekoTtsParams) GetSampleRate() int {
+        	if s == nil {
+        		return 0
+        	}
+        	return s.SampleRate
+        }
+
+        func (s *SpekoTtsParams) GetExtraProperties() map[string]interface{} {
+        	return s.ExtraProperties
+        }
+
+        func (s *SpekoTtsParams) require(field *big.Int) {
+        	if s.explicitFields == nil {
+        		s.explicitFields = big.NewInt(0)
+        	}
+        	s.explicitFields.Or(s.explicitFields, field)
+        }
+
+        // SetAPIKey sets the APIKey field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoTtsParams) SetAPIKey(apiKey string) {
+        	s.APIKey = apiKey
+        	s.require(spekoTtsParamsFieldAPIKey)
+        }
+
+        // SetSampleRate sets the SampleRate field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoTtsParams) SetSampleRate(sampleRate int) {
+        	s.SampleRate = sampleRate
+        	s.require(spekoTtsParamsFieldSampleRate)
+        }
+
+        func (s *SpekoTtsParams) UnmarshalJSON(data []byte) error {
+        	type embed SpekoTtsParams
+        	var unmarshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+        		return err
+        	}
+        	*s = SpekoTtsParams(unmarshaler.embed)
+        	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+        	if err != nil {
+        		return err
+        	}
+        	s.ExtraProperties = extraProperties
+        	s.rawJSON = json.RawMessage(data)
+        	return nil
+        }
+
+        func (s *SpekoTtsParams) MarshalJSON() ([]byte, error) {
+        	type embed SpekoTtsParams
+        	var marshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, s.ExtraProperties)
+        }
+
+        func (s *SpekoTtsParams) String() string {
+        	if len(s.rawJSON) > 0 {
+        		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+        			return value
+        		}
+        	}
+        	if value, err := internal.StringifyJSON(s); err == nil {
+        		return value
+        	}
+        	return fmt.Sprintf("%#v", s)
+        }
+
         // StepFun ASR configuration.
         var (
         	stepfunAsrFieldLanguage = big.NewInt(1 << 0)
@@ -44585,6 +45577,7 @@ patches:
         	Typecast        *TypecastTts
         	Smallestai      *SmallestAiTts
         	Soniox          *SonioxTts
+        	Speko           *SpekoTts
         }
 
         func (t *Tts) GetVendor() string {
@@ -44776,6 +45769,13 @@ patches:
         	return t.Soniox
         }
 
+        func (t *Tts) GetSpeko() *SpekoTts {
+        	if t == nil {
+        		return nil
+        	}
+        	return t.Speko
+        }
+
         func (t *Tts) UnmarshalJSON(data []byte) error {
         	var unmarshaler struct {
         		Vendor string `json:"vendor"`
@@ -44944,6 +45944,12 @@ patches:
         			return err
         		}
         		t.Soniox = value
+        	case "speko":
+        		value := new(SpekoTts)
+        		if err := json.Unmarshal(data, &value); err != nil {
+        			return err
+        		}
+        		t.Speko = value
         	}
         	return nil
         }
@@ -45030,6 +46036,9 @@ patches:
         	if t.Soniox != nil {
         		return internal.MarshalJSONWithExtraProperty(t.Soniox, "vendor", "soniox")
         	}
+        	if t.Speko != nil {
+        		return internal.MarshalJSONWithExtraProperty(t.Speko, "vendor", "speko")
+        	}
         	return nil, fmt.Errorf("type %T does not define a non-empty union type", t)
         }
 
@@ -45071,6 +46080,7 @@ patches:
         // SonioxTtsVisitor optionally extends TtsVisitor with Soniox TTS support.
         type SonioxTtsVisitor interface {
         	VisitSoniox(*SonioxTts) error
+        	VisitSpeko(*SpekoTts) error
         }
 
         func (t *Tts) Accept(visitor TtsVisitor) error {
@@ -45164,6 +46174,9 @@ patches:
         		}
         		return sonioxVisitor.VisitSoniox(t.Soniox)
         	}
+        	if t.Speko != nil {
+        		return visitor.VisitSpeko(t.Speko)
+        	}
         	return fmt.Errorf("type %T does not define a non-empty union type", t)
         }
 
@@ -45249,6 +46262,9 @@ patches:
         	}
         	if t.Soniox != nil {
         		fields = append(fields, "soniox")
+        	}
+        	if t.Speko != nil {
+        		fields = append(fields, "speko")
         	}
         	if len(fields) == 0 {
         		if t.Vendor != "" {
@@ -54023,19 +55039,19 @@ patches:
         }
     user_owned: true
   - id: patch-5541e488
-    content_hash: sha256:697dc2abb7e00f21883603205fb9167231419007dc28bd53b4aab05fe49532f8
+    content_hash: sha256:08bdc19480c383e68f2df7838788790a3484a8b8e90305172e4d2496e02a2fb7
     original_commit: 5541e48887db3917fd470c2d0c89197135184d52
     original_message: "chore: resolve Fern replay conflicts"
     original_author: txm <tangxianmeng@MAGIT04734.local>
-    base_generation: 9575a35a7286a3bf730c37ef802907c87be48941
+    base_generation: cc56dcd20e4d3ba0e7aff5c51b5d15fdef48ada4
     files:
       - agents.go
     patch_content: |
       diff --git a/agents.go b/agents.go
-      index cf35a17..9033caa 100644
+      index 110612c..248f7bb 100644
       --- a/agents.go
       +++ b/agents.go
-      @@ -1537,10 +1537,29 @@ type AsrVisitor interface {
+      @@ -1554,10 +1554,29 @@ type AsrVisitor interface {
        	VisitXfyun(*XfyunAsr) error
        	VisitXfyunBigmodel(*XfyunBigmodelAsr) error
        	VisitXfyunDialect(*XfyunDialectAsr) error
@@ -54063,9 +55079,9 @@ patches:
       +// QwenAsrVisitor optionally extends AsrVisitor with Qwen ASR support.
       +type QwenAsrVisitor interface {
        	VisitQwen(*QwenAsr) error
+       	VisitSpeko(*SpekoAsr) error
        }
-       
-      @@ -1597,19 +1616,39 @@ func (a *Asr) Accept(visitor AsrVisitor) error {
+      @@ -1615,19 +1634,39 @@ func (a *Asr) Accept(visitor AsrVisitor) error {
        		return visitor.VisitXfyunDialect(a.XfyunDialect)
        	}
        	if a.Smallestai != nil {
@@ -54108,9 +55124,9 @@ patches:
       +		}
       +		return qwenVisitor.VisitQwen(a.Qwen)
        	}
-       	return fmt.Errorf("type %T does not define a non-empty union type", a)
-       }
-      @@ -7527,7 +7566,7 @@ var (
+       	if a.Speko != nil {
+       		return visitor.VisitSpeko(a.Speko)
+      @@ -7568,7 +7607,7 @@ var (
        
        type LlmToolExecution struct {
        	// Execution mode. Phase 1a only accepts `sync`.
@@ -54119,7 +55135,7 @@ patches:
        
        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
        	explicitFields *big.Int `json:"-" url:"-"`
-      @@ -7550,11 +7589,22 @@ func (l *LlmToolExecution) require(field *big.Int) {
+      @@ -7591,11 +7630,22 @@ func (l *LlmToolExecution) require(field *big.Int) {
        
        // SetMode sets the Mode field and marks it as non-optional;
        // this prevents an empty or null value for this field from being omitted during serialization.
@@ -54143,7 +55159,7 @@ patches:
        func (l *LlmToolExecution) UnmarshalJSON(data []byte) error {
        	type embed LlmToolExecution
        	var unmarshaler = struct {
-      @@ -15693,14 +15743,16 @@ func (s *SpeechmaticsAsr) String() string {
+      @@ -15734,14 +15784,16 @@ func (s *SpeechmaticsAsr) String() string {
        
        // Speechmatics ASR configuration parameters.
        var (
@@ -54162,7 +55178,7 @@ patches:
        	// Language code to use for transcription
        	Language string `json:"language" url:"language"`
        	// WebSocket URL for the Speechmatics streaming API
-      @@ -15714,13 +15766,21 @@ type SpeechmaticsAsrParams struct {
+      @@ -15755,13 +15807,21 @@ type SpeechmaticsAsrParams struct {
        	rawJSON json.RawMessage
        }
        
@@ -54185,7 +55201,7 @@ patches:
        func (s *SpeechmaticsAsrParams) GetLanguage() string {
        	if s == nil {
        		return ""
-      @@ -15746,11 +15806,19 @@ func (s *SpeechmaticsAsrParams) require(field *big.Int) {
+      @@ -15787,11 +15847,19 @@ func (s *SpeechmaticsAsrParams) require(field *big.Int) {
        	s.explicitFields.Or(s.explicitFields, field)
        }
        
@@ -54207,7 +55223,7 @@ patches:
        }
        
        // SetLanguage sets the Language field and marks it as non-optional;
-      @@ -15783,19 +15851,37 @@ func (s *SpeechmaticsAsrParams) UnmarshalJSON(data []byte) error {
+      @@ -15824,19 +15892,37 @@ func (s *SpeechmaticsAsrParams) UnmarshalJSON(data []byte) error {
        		return err
        	}
        	s.ExtraProperties = extraProperties
@@ -54247,7 +55263,40 @@ patches:
        }
        
        func (s *SpeechmaticsAsrParams) String() string {
-      @@ -15895,7 +15981,13 @@ func (s *StepfunAsr) MarshalJSON() ([]byte, error) {
+      @@ -15936,7 +16022,31 @@ func (s *SpekoAsr) MarshalJSON() ([]byte, error) {
+       		embed: embed(*s),
+       	}
+       	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+      -	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, s.ExtraProperties)
+      +	extraProperties := make(map[string]interface{}, len(s.ExtraProperties))
+      +	for key, value := range s.ExtraProperties {
+      +		if key != "api_key" {
+      +			extraProperties[key] = value
+      +		}
+      +	}
+      +	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+      +	for key, value := range s.ExtraProperties {
+      +		if key != "api_key" {
+      +			extraProperties[key] = value
+      +		}
+      +	}
+      +	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+      +	for key, value := range s.ExtraProperties {
+      +		if key != "api_key" {
+      +			extraProperties[key] = value
+      +		}
+      +	}
+      +	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+      +	for key, value := range s.ExtraProperties {
+      +		if key != "api_key" {
+      +			extraProperties[key] = value
+      +		}
+      +	}
+      +	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+       }
+       
+       func (s *SpekoAsr) String() string {
+      @@ -16319,7 +16429,13 @@ func (s *StepfunAsr) MarshalJSON() ([]byte, error) {
        		embed: embed(*s),
        	}
        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
@@ -54262,7 +55311,7 @@ patches:
        }
        
        func (s *StepfunAsr) String() string {
-      @@ -17245,7 +17337,6 @@ type TtsVisitor interface {
+      @@ -17686,7 +17802,6 @@ type TtsVisitor interface {
        	VisitMicrosoft(*MicrosoftTts) error
        	VisitElevenlabs(*ElevenLabsTts) error
        	VisitMinimax(*MinimaxTts) error
@@ -54270,7 +55319,7 @@ patches:
        	VisitMurf(*MurfTts) error
        	VisitCartesia(*CartesiaTts) error
        	VisitOpenai(*OpenAiTts) error
-      @@ -17264,7 +17355,19 @@ type TtsVisitor interface {
+      @@ -17705,7 +17820,19 @@ type TtsVisitor interface {
        	VisitGradium(*GradiumTts) error
        	VisitMistral(*MistralTts) error
        	VisitTypecast(*TypecastTts) error
@@ -54288,9 +55337,9 @@ patches:
       +// SonioxTtsVisitor optionally extends TtsVisitor with Soniox TTS support.
       +type SonioxTtsVisitor interface {
        	VisitSoniox(*SonioxTts) error
+       	VisitSpeko(*SpekoTts) error
        }
-       
-      @@ -17285,7 +17388,11 @@ func (t *Tts) Accept(visitor TtsVisitor) error {
+      @@ -17727,7 +17854,11 @@ func (t *Tts) Accept(visitor TtsVisitor) error {
        		return visitor.VisitMinimax(t.Minimax)
        	}
        	if t.MinimaxDuplex != nil {
@@ -54303,7 +55352,7 @@ patches:
        	}
        	if t.Murf != nil {
        		return visitor.VisitMurf(t.Murf)
-      @@ -17342,10 +17449,18 @@ func (t *Tts) Accept(visitor TtsVisitor) error {
+      @@ -17784,10 +17915,18 @@ func (t *Tts) Accept(visitor TtsVisitor) error {
        		return visitor.VisitTypecast(t.Typecast)
        	}
        	if t.Smallestai != nil {
@@ -54322,9 +55371,9 @@ patches:
       +		}
       +		return sonioxVisitor.VisitSoniox(t.Soniox)
        	}
-       	return fmt.Errorf("type %T does not define a non-empty union type", t)
-       }
-      @@ -21768,7 +21883,7 @@ type StartAgentsRequestPropertiesAdvancedFeatures struct {
+       	if t.Speko != nil {
+       		return visitor.VisitSpeko(t.Speko)
+      @@ -22216,7 +22355,7 @@ type StartAgentsRequestPropertiesAdvancedFeatures struct {
        	EnableRtm *bool `json:"enable_rtm,omitempty" url:"enable_rtm,omitempty"`
        	// Enable Selective Attention Locking (SAL). When enabled, configure the `sal` field to set up speaker recognition or locking modes.
        	EnableSal *bool `json:"enable_sal,omitempty" url:"enable_sal,omitempty"`
@@ -54333,7 +55382,7 @@ patches:
        	EnableTools *bool `json:"enable_tools,omitempty" url:"enable_tools,omitempty"`
        
        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
-      @@ -22301,7 +22416,7 @@ type StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig struct {
+      @@ -22749,7 +22888,7 @@ type StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig struct {
        	// System prompt used to generate a short filler phrase based on recent conversation context. The generated text should be conversational and must not answer the user's question.
        	Prompt *string `json:"prompt,omitempty" url:"prompt,omitempty"`
        	// Fallback strategy when generated filler text is not ready, fails, or returns empty text. Phase 1 only supports `static`.
@@ -54342,7 +55391,7 @@ patches:
        	// Maximum number of recent conversation messages used to generate a filler word.
        	ContextMessageLimit *int `json:"context_message_limit,omitempty" url:"context_message_limit,omitempty"`
        	// Maximum number of characters from conversation history used to generate a filler word.
-      @@ -22369,11 +22484,22 @@ func (s *StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig) SetPromp
+      @@ -22817,11 +22956,22 @@ func (s *StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig) SetPromp
        
        // SetFallbackStrategy sets the FallbackStrategy field and marks it as non-optional;
        // this prevents an empty or null value for this field from being omitted during serialization.
@@ -55505,6 +56554,7 @@ patches:
         	Elevenlabs    *ElevenLabsAsr
         	Fishaudio     *FishAudioAsr
         	Qwen          *QwenAsr
+        	Speko         *SpekoAsr
         }
 
         func (a *Asr) GetVendor() string {
@@ -55668,6 +56718,13 @@ patches:
         	return a.Qwen
         }
 
+        func (a *Asr) GetSpeko() *SpekoAsr {
+        	if a == nil {
+        		return nil
+        	}
+        	return a.Speko
+        }
+
         func (a *Asr) UnmarshalJSON(data []byte) error {
         	var unmarshaler struct {
         		Vendor string `json:"vendor"`
@@ -55812,6 +56869,12 @@ patches:
         			return err
         		}
         		a.Qwen = value
+        	case "speko":
+        		value := new(SpekoAsr)
+        		if err := json.Unmarshal(data, &value); err != nil {
+        			return err
+        		}
+        		a.Speko = value
         	}
         	return nil
         }
@@ -55886,6 +56949,9 @@ patches:
         	if a.Qwen != nil {
         		return internal.MarshalJSONWithExtraProperty(a.Qwen, "vendor", "qwen")
         	}
+        	if a.Speko != nil {
+        		return internal.MarshalJSONWithExtraProperty(a.Speko, "vendor", "speko")
+        	}
         	return nil, fmt.Errorf("type %T does not define a non-empty union type", a)
         }
 
@@ -55931,6 +56997,7 @@ patches:
         // QwenAsrVisitor optionally extends AsrVisitor with Qwen ASR support.
         type QwenAsrVisitor interface {
         	VisitQwen(*QwenAsr) error
+        	VisitSpeko(*SpekoAsr) error
         }
 
         func (a *Asr) Accept(visitor AsrVisitor) error {
@@ -56020,6 +57087,9 @@ patches:
         		}
         		return qwenVisitor.VisitQwen(a.Qwen)
         	}
+        	if a.Speko != nil {
+        		return visitor.VisitSpeko(a.Speko)
+        	}
         	return fmt.Errorf("type %T does not define a non-empty union type", a)
         }
 
@@ -56093,6 +57163,9 @@ patches:
         	}
         	if a.Qwen != nil {
         		fields = append(fields, "qwen")
+        	}
+        	if a.Speko != nil {
+        		fields = append(fields, "speko")
         	}
         	if len(fields) == 0 {
         		if a.Vendor != "" {
@@ -61662,8 +62735,9 @@ patches:
 
         // Additional LLM configuration parameters.
         var (
-        	llmParamsFieldModel     = big.NewInt(1 << 0)
-        	llmParamsFieldMaxTokens = big.NewInt(1 << 1)
+        	llmParamsFieldModel           = big.NewInt(1 << 0)
+        	llmParamsFieldMaxTokens       = big.NewInt(1 << 1)
+        	llmParamsFieldReasoningEffort = big.NewInt(1 << 2)
         )
 
         type LlmParams struct {
@@ -61671,6 +62745,8 @@ patches:
         	Model *string `json:"model,omitempty" url:"model,omitempty"`
         	// Maximum tokens in the response.
         	MaxTokens *int `json:"max_tokens,omitempty" url:"max_tokens,omitempty"`
+        	// Reasoning effort for LLMs that support this setting. Speko Router accepts `none` to disable reasoning for low-latency voice interactions.
+        	ReasoningEffort *string `json:"reasoning_effort,omitempty" url:"reasoning_effort,omitempty"`
 
         	// Private bitmask of fields set to an explicit value and therefore not to be omitted
         	explicitFields *big.Int `json:"-" url:"-"`
@@ -61692,6 +62768,13 @@ patches:
         		return nil
         	}
         	return l.MaxTokens
+        }
+
+        func (l *LlmParams) GetReasoningEffort() *string {
+        	if l == nil {
+        		return nil
+        	}
+        	return l.ReasoningEffort
         }
 
         func (l *LlmParams) GetExtraProperties() map[string]interface{} {
@@ -61717,6 +62800,13 @@ patches:
         func (l *LlmParams) SetMaxTokens(maxTokens *int) {
         	l.MaxTokens = maxTokens
         	l.require(llmParamsFieldMaxTokens)
+        }
+
+        // SetReasoningEffort sets the ReasoningEffort field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (l *LlmParams) SetReasoningEffort(reasoningEffort *string) {
+        	l.ReasoningEffort = reasoningEffort
+        	l.require(llmParamsFieldReasoningEffort)
         }
 
         func (l *LlmParams) UnmarshalJSON(data []byte) error {
@@ -70266,6 +71356,413 @@ patches:
         	return fmt.Sprintf("%#v", s)
         }
 
+        // Speko ASR configuration.
+        var (
+        	spekoAsrFieldLanguage = big.NewInt(1 << 0)
+        	spekoAsrFieldParams   = big.NewInt(1 << 1)
+        )
+
+        type SpekoAsr struct {
+        	Language *AsrLanguage    `json:"language,omitempty" url:"language,omitempty"`
+        	Params   *SpekoAsrParams `json:"params" url:"params"`
+
+        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+        	explicitFields *big.Int `json:"-" url:"-"`
+
+        	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+        	rawJSON json.RawMessage
+        }
+
+        func (s *SpekoAsr) GetLanguage() *AsrLanguage {
+        	if s == nil {
+        		return nil
+        	}
+        	return s.Language
+        }
+
+        func (s *SpekoAsr) GetParams() *SpekoAsrParams {
+        	if s == nil {
+        		return nil
+        	}
+        	return s.Params
+        }
+
+        func (s *SpekoAsr) GetExtraProperties() map[string]interface{} {
+        	return s.ExtraProperties
+        }
+
+        func (s *SpekoAsr) require(field *big.Int) {
+        	if s.explicitFields == nil {
+        		s.explicitFields = big.NewInt(0)
+        	}
+        	s.explicitFields.Or(s.explicitFields, field)
+        }
+
+        // SetLanguage sets the Language field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoAsr) SetLanguage(language *AsrLanguage) {
+        	s.Language = language
+        	s.require(spekoAsrFieldLanguage)
+        }
+
+        // SetParams sets the Params field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoAsr) SetParams(params *SpekoAsrParams) {
+        	s.Params = params
+        	s.require(spekoAsrFieldParams)
+        }
+
+        func (s *SpekoAsr) UnmarshalJSON(data []byte) error {
+        	type embed SpekoAsr
+        	var unmarshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+        		return err
+        	}
+        	*s = SpekoAsr(unmarshaler.embed)
+        	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+        	if err != nil {
+        		return err
+        	}
+        	s.ExtraProperties = extraProperties
+        	s.rawJSON = json.RawMessage(data)
+        	return nil
+        }
+
+        func (s *SpekoAsr) MarshalJSON() ([]byte, error) {
+        	type embed SpekoAsr
+        	var marshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+        	extraProperties := make(map[string]interface{}, len(s.ExtraProperties))
+        	for key, value := range s.ExtraProperties {
+        		if key != "api_key" {
+        			extraProperties[key] = value
+        		}
+        	}
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+        	for key, value := range s.ExtraProperties {
+        		if key != "api_key" {
+        			extraProperties[key] = value
+        		}
+        	}
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+        	for key, value := range s.ExtraProperties {
+        		if key != "api_key" {
+        			extraProperties[key] = value
+        		}
+        	}
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+        	for key, value := range s.ExtraProperties {
+        		if key != "api_key" {
+        			extraProperties[key] = value
+        		}
+        	}
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+        }
+
+        func (s *SpekoAsr) String() string {
+        	if len(s.rawJSON) > 0 {
+        		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+        			return value
+        		}
+        	}
+        	if value, err := internal.StringifyJSON(s); err == nil {
+        		return value
+        	}
+        	return fmt.Sprintf("%#v", s)
+        }
+
+        // Speko ASR configuration parameters.
+        var (
+        	spekoAsrParamsFieldAPIKey = big.NewInt(1 << 0)
+        )
+
+        type SpekoAsrParams struct {
+        	// Speko API key.
+        	APIKey string `json:"api_key" url:"api_key"`
+
+        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+        	explicitFields *big.Int `json:"-" url:"-"`
+
+        	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+        	rawJSON json.RawMessage
+        }
+
+        func (s *SpekoAsrParams) GetAPIKey() string {
+        	if s == nil {
+        		return ""
+        	}
+        	return s.APIKey
+        }
+
+        func (s *SpekoAsrParams) GetExtraProperties() map[string]interface{} {
+        	return s.ExtraProperties
+        }
+
+        func (s *SpekoAsrParams) require(field *big.Int) {
+        	if s.explicitFields == nil {
+        		s.explicitFields = big.NewInt(0)
+        	}
+        	s.explicitFields.Or(s.explicitFields, field)
+        }
+
+        // SetAPIKey sets the APIKey field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoAsrParams) SetAPIKey(apiKey string) {
+        	s.APIKey = apiKey
+        	s.require(spekoAsrParamsFieldAPIKey)
+        }
+
+        func (s *SpekoAsrParams) UnmarshalJSON(data []byte) error {
+        	type embed SpekoAsrParams
+        	var unmarshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+        		return err
+        	}
+        	*s = SpekoAsrParams(unmarshaler.embed)
+        	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+        	if err != nil {
+        		return err
+        	}
+        	s.ExtraProperties = extraProperties
+        	s.rawJSON = json.RawMessage(data)
+        	return nil
+        }
+
+        func (s *SpekoAsrParams) MarshalJSON() ([]byte, error) {
+        	type embed SpekoAsrParams
+        	var marshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, s.ExtraProperties)
+        }
+
+        func (s *SpekoAsrParams) String() string {
+        	if len(s.rawJSON) > 0 {
+        		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+        			return value
+        		}
+        	}
+        	if value, err := internal.StringifyJSON(s); err == nil {
+        		return value
+        	}
+        	return fmt.Sprintf("%#v", s)
+        }
+
+        // Speko Text-to-Speech configuration.
+        var (
+        	spekoTtsFieldParams       = big.NewInt(1 << 0)
+        	spekoTtsFieldSkipPatterns = big.NewInt(1 << 1)
+        )
+
+        type SpekoTts struct {
+        	Params *SpekoTtsParams `json:"params" url:"params"`
+        	// Controls whether the TTS module skips bracketed content when reading LLM response text.
+        	SkipPatterns []int `json:"skip_patterns,omitempty" url:"skip_patterns,omitempty"`
+
+        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+        	explicitFields *big.Int `json:"-" url:"-"`
+
+        	extraProperties map[string]interface{}
+        	rawJSON         json.RawMessage
+        }
+
+        func (s *SpekoTts) GetParams() *SpekoTtsParams {
+        	if s == nil {
+        		return nil
+        	}
+        	return s.Params
+        }
+
+        func (s *SpekoTts) GetSkipPatterns() []int {
+        	if s == nil {
+        		return nil
+        	}
+        	return s.SkipPatterns
+        }
+
+        func (s *SpekoTts) GetExtraProperties() map[string]interface{} {
+        	return s.extraProperties
+        }
+
+        func (s *SpekoTts) require(field *big.Int) {
+        	if s.explicitFields == nil {
+        		s.explicitFields = big.NewInt(0)
+        	}
+        	s.explicitFields.Or(s.explicitFields, field)
+        }
+
+        // SetParams sets the Params field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoTts) SetParams(params *SpekoTtsParams) {
+        	s.Params = params
+        	s.require(spekoTtsFieldParams)
+        }
+
+        // SetSkipPatterns sets the SkipPatterns field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoTts) SetSkipPatterns(skipPatterns []int) {
+        	s.SkipPatterns = skipPatterns
+        	s.require(spekoTtsFieldSkipPatterns)
+        }
+
+        func (s *SpekoTts) UnmarshalJSON(data []byte) error {
+        	type unmarshaler SpekoTts
+        	var value unmarshaler
+        	if err := json.Unmarshal(data, &value); err != nil {
+        		return err
+        	}
+        	*s = SpekoTts(value)
+        	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+        	if err != nil {
+        		return err
+        	}
+        	s.extraProperties = extraProperties
+        	s.rawJSON = json.RawMessage(data)
+        	return nil
+        }
+
+        func (s *SpekoTts) MarshalJSON() ([]byte, error) {
+        	type embed SpekoTts
+        	var marshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+        	return json.Marshal(explicitMarshaler)
+        }
+
+        func (s *SpekoTts) String() string {
+        	if len(s.rawJSON) > 0 {
+        		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+        			return value
+        		}
+        	}
+        	if value, err := internal.StringifyJSON(s); err == nil {
+        		return value
+        	}
+        	return fmt.Sprintf("%#v", s)
+        }
+
+        // Speko TTS configuration parameters.
+        var (
+        	spekoTtsParamsFieldAPIKey     = big.NewInt(1 << 0)
+        	spekoTtsParamsFieldSampleRate = big.NewInt(1 << 1)
+        )
+
+        type SpekoTtsParams struct {
+        	// Speko API key.
+        	APIKey string `json:"api_key" url:"api_key"`
+        	// Output audio sample rate in Hz. Use `24000` for 24 kHz output.
+        	SampleRate int `json:"sample_rate" url:"sample_rate"`
+
+        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+        	explicitFields *big.Int `json:"-" url:"-"`
+
+        	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+        	rawJSON json.RawMessage
+        }
+
+        func (s *SpekoTtsParams) GetAPIKey() string {
+        	if s == nil {
+        		return ""
+        	}
+        	return s.APIKey
+        }
+
+        func (s *SpekoTtsParams) GetSampleRate() int {
+        	if s == nil {
+        		return 0
+        	}
+        	return s.SampleRate
+        }
+
+        func (s *SpekoTtsParams) GetExtraProperties() map[string]interface{} {
+        	return s.ExtraProperties
+        }
+
+        func (s *SpekoTtsParams) require(field *big.Int) {
+        	if s.explicitFields == nil {
+        		s.explicitFields = big.NewInt(0)
+        	}
+        	s.explicitFields.Or(s.explicitFields, field)
+        }
+
+        // SetAPIKey sets the APIKey field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoTtsParams) SetAPIKey(apiKey string) {
+        	s.APIKey = apiKey
+        	s.require(spekoTtsParamsFieldAPIKey)
+        }
+
+        // SetSampleRate sets the SampleRate field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoTtsParams) SetSampleRate(sampleRate int) {
+        	s.SampleRate = sampleRate
+        	s.require(spekoTtsParamsFieldSampleRate)
+        }
+
+        func (s *SpekoTtsParams) UnmarshalJSON(data []byte) error {
+        	type embed SpekoTtsParams
+        	var unmarshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+        		return err
+        	}
+        	*s = SpekoTtsParams(unmarshaler.embed)
+        	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+        	if err != nil {
+        		return err
+        	}
+        	s.ExtraProperties = extraProperties
+        	s.rawJSON = json.RawMessage(data)
+        	return nil
+        }
+
+        func (s *SpekoTtsParams) MarshalJSON() ([]byte, error) {
+        	type embed SpekoTtsParams
+        	var marshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, s.ExtraProperties)
+        }
+
+        func (s *SpekoTtsParams) String() string {
+        	if len(s.rawJSON) > 0 {
+        		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+        			return value
+        		}
+        	}
+        	if value, err := internal.StringifyJSON(s); err == nil {
+        		return value
+        	}
+        	return fmt.Sprintf("%#v", s)
+        }
+
         // StepFun ASR configuration.
         var (
         	stepfunAsrFieldLanguage = big.NewInt(1 << 0)
@@ -71253,6 +72750,7 @@ patches:
         	Typecast        *TypecastTts
         	Smallestai      *SmallestAiTts
         	Soniox          *SonioxTts
+        	Speko           *SpekoTts
         }
 
         func (t *Tts) GetVendor() string {
@@ -71444,6 +72942,13 @@ patches:
         	return t.Soniox
         }
 
+        func (t *Tts) GetSpeko() *SpekoTts {
+        	if t == nil {
+        		return nil
+        	}
+        	return t.Speko
+        }
+
         func (t *Tts) UnmarshalJSON(data []byte) error {
         	var unmarshaler struct {
         		Vendor string `json:"vendor"`
@@ -71612,6 +73117,12 @@ patches:
         			return err
         		}
         		t.Soniox = value
+        	case "speko":
+        		value := new(SpekoTts)
+        		if err := json.Unmarshal(data, &value); err != nil {
+        			return err
+        		}
+        		t.Speko = value
         	}
         	return nil
         }
@@ -71698,6 +73209,9 @@ patches:
         	if t.Soniox != nil {
         		return internal.MarshalJSONWithExtraProperty(t.Soniox, "vendor", "soniox")
         	}
+        	if t.Speko != nil {
+        		return internal.MarshalJSONWithExtraProperty(t.Speko, "vendor", "speko")
+        	}
         	return nil, fmt.Errorf("type %T does not define a non-empty union type", t)
         }
 
@@ -71739,6 +73253,7 @@ patches:
         // SonioxTtsVisitor optionally extends TtsVisitor with Soniox TTS support.
         type SonioxTtsVisitor interface {
         	VisitSoniox(*SonioxTts) error
+        	VisitSpeko(*SpekoTts) error
         }
 
         func (t *Tts) Accept(visitor TtsVisitor) error {
@@ -71832,6 +73347,9 @@ patches:
         		}
         		return sonioxVisitor.VisitSoniox(t.Soniox)
         	}
+        	if t.Speko != nil {
+        		return visitor.VisitSpeko(t.Speko)
+        	}
         	return fmt.Errorf("type %T does not define a non-empty union type", t)
         }
 
@@ -71917,6 +73435,9 @@ patches:
         	}
         	if t.Soniox != nil {
         		fields = append(fields, "soniox")
+        	}
+        	if t.Speko != nil {
+        		fields = append(fields, "speko")
         	}
         	if len(fields) == 0 {
         		if t.Vendor != "" {
@@ -80691,19 +82212,19 @@ patches:
         }
     user_owned: true
   - id: patch-2ba42868
-    content_hash: sha256:697dc2abb7e00f21883603205fb9167231419007dc28bd53b4aab05fe49532f8
+    content_hash: sha256:08bdc19480c383e68f2df7838788790a3484a8b8e90305172e4d2496e02a2fb7
     original_commit: 2ba428682507141c5e79bbe583dea72f949d170d
     original_message: "fix: preserve visitor compatibility after SDK regeneration"
     original_author: seymourtang <tangxianmeng@live.com>
-    base_generation: 9575a35a7286a3bf730c37ef802907c87be48941
+    base_generation: cc56dcd20e4d3ba0e7aff5c51b5d15fdef48ada4
     files:
       - agents.go
     patch_content: |
       diff --git a/agents.go b/agents.go
-      index cf35a17..9033caa 100644
+      index 110612c..248f7bb 100644
       --- a/agents.go
       +++ b/agents.go
-      @@ -1537,10 +1537,29 @@ type AsrVisitor interface {
+      @@ -1554,10 +1554,29 @@ type AsrVisitor interface {
        	VisitXfyun(*XfyunAsr) error
        	VisitXfyunBigmodel(*XfyunBigmodelAsr) error
        	VisitXfyunDialect(*XfyunDialectAsr) error
@@ -80731,9 +82252,9 @@ patches:
       +// QwenAsrVisitor optionally extends AsrVisitor with Qwen ASR support.
       +type QwenAsrVisitor interface {
        	VisitQwen(*QwenAsr) error
+       	VisitSpeko(*SpekoAsr) error
        }
-       
-      @@ -1597,19 +1616,39 @@ func (a *Asr) Accept(visitor AsrVisitor) error {
+      @@ -1615,19 +1634,39 @@ func (a *Asr) Accept(visitor AsrVisitor) error {
        		return visitor.VisitXfyunDialect(a.XfyunDialect)
        	}
        	if a.Smallestai != nil {
@@ -80776,9 +82297,9 @@ patches:
       +		}
       +		return qwenVisitor.VisitQwen(a.Qwen)
        	}
-       	return fmt.Errorf("type %T does not define a non-empty union type", a)
-       }
-      @@ -7527,7 +7566,7 @@ var (
+       	if a.Speko != nil {
+       		return visitor.VisitSpeko(a.Speko)
+      @@ -7568,7 +7607,7 @@ var (
        
        type LlmToolExecution struct {
        	// Execution mode. Phase 1a only accepts `sync`.
@@ -80787,7 +82308,7 @@ patches:
        
        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
        	explicitFields *big.Int `json:"-" url:"-"`
-      @@ -7550,11 +7589,22 @@ func (l *LlmToolExecution) require(field *big.Int) {
+      @@ -7591,11 +7630,22 @@ func (l *LlmToolExecution) require(field *big.Int) {
        
        // SetMode sets the Mode field and marks it as non-optional;
        // this prevents an empty or null value for this field from being omitted during serialization.
@@ -80811,7 +82332,7 @@ patches:
        func (l *LlmToolExecution) UnmarshalJSON(data []byte) error {
        	type embed LlmToolExecution
        	var unmarshaler = struct {
-      @@ -15693,14 +15743,16 @@ func (s *SpeechmaticsAsr) String() string {
+      @@ -15734,14 +15784,16 @@ func (s *SpeechmaticsAsr) String() string {
        
        // Speechmatics ASR configuration parameters.
        var (
@@ -80830,7 +82351,7 @@ patches:
        	// Language code to use for transcription
        	Language string `json:"language" url:"language"`
        	// WebSocket URL for the Speechmatics streaming API
-      @@ -15714,13 +15766,21 @@ type SpeechmaticsAsrParams struct {
+      @@ -15755,13 +15807,21 @@ type SpeechmaticsAsrParams struct {
        	rawJSON json.RawMessage
        }
        
@@ -80853,7 +82374,7 @@ patches:
        func (s *SpeechmaticsAsrParams) GetLanguage() string {
        	if s == nil {
        		return ""
-      @@ -15746,11 +15806,19 @@ func (s *SpeechmaticsAsrParams) require(field *big.Int) {
+      @@ -15787,11 +15847,19 @@ func (s *SpeechmaticsAsrParams) require(field *big.Int) {
        	s.explicitFields.Or(s.explicitFields, field)
        }
        
@@ -80875,7 +82396,7 @@ patches:
        }
        
        // SetLanguage sets the Language field and marks it as non-optional;
-      @@ -15783,19 +15851,37 @@ func (s *SpeechmaticsAsrParams) UnmarshalJSON(data []byte) error {
+      @@ -15824,19 +15892,37 @@ func (s *SpeechmaticsAsrParams) UnmarshalJSON(data []byte) error {
        		return err
        	}
        	s.ExtraProperties = extraProperties
@@ -80915,7 +82436,40 @@ patches:
        }
        
        func (s *SpeechmaticsAsrParams) String() string {
-      @@ -15895,7 +15981,13 @@ func (s *StepfunAsr) MarshalJSON() ([]byte, error) {
+      @@ -15936,7 +16022,31 @@ func (s *SpekoAsr) MarshalJSON() ([]byte, error) {
+       		embed: embed(*s),
+       	}
+       	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+      -	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, s.ExtraProperties)
+      +	extraProperties := make(map[string]interface{}, len(s.ExtraProperties))
+      +	for key, value := range s.ExtraProperties {
+      +		if key != "api_key" {
+      +			extraProperties[key] = value
+      +		}
+      +	}
+      +	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+      +	for key, value := range s.ExtraProperties {
+      +		if key != "api_key" {
+      +			extraProperties[key] = value
+      +		}
+      +	}
+      +	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+      +	for key, value := range s.ExtraProperties {
+      +		if key != "api_key" {
+      +			extraProperties[key] = value
+      +		}
+      +	}
+      +	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+      +	for key, value := range s.ExtraProperties {
+      +		if key != "api_key" {
+      +			extraProperties[key] = value
+      +		}
+      +	}
+      +	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+       }
+       
+       func (s *SpekoAsr) String() string {
+      @@ -16319,7 +16429,13 @@ func (s *StepfunAsr) MarshalJSON() ([]byte, error) {
        		embed: embed(*s),
        	}
        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
@@ -80930,7 +82484,7 @@ patches:
        }
        
        func (s *StepfunAsr) String() string {
-      @@ -17245,7 +17337,6 @@ type TtsVisitor interface {
+      @@ -17686,7 +17802,6 @@ type TtsVisitor interface {
        	VisitMicrosoft(*MicrosoftTts) error
        	VisitElevenlabs(*ElevenLabsTts) error
        	VisitMinimax(*MinimaxTts) error
@@ -80938,7 +82492,7 @@ patches:
        	VisitMurf(*MurfTts) error
        	VisitCartesia(*CartesiaTts) error
        	VisitOpenai(*OpenAiTts) error
-      @@ -17264,7 +17355,19 @@ type TtsVisitor interface {
+      @@ -17705,7 +17820,19 @@ type TtsVisitor interface {
        	VisitGradium(*GradiumTts) error
        	VisitMistral(*MistralTts) error
        	VisitTypecast(*TypecastTts) error
@@ -80956,9 +82510,9 @@ patches:
       +// SonioxTtsVisitor optionally extends TtsVisitor with Soniox TTS support.
       +type SonioxTtsVisitor interface {
        	VisitSoniox(*SonioxTts) error
+       	VisitSpeko(*SpekoTts) error
        }
-       
-      @@ -17285,7 +17388,11 @@ func (t *Tts) Accept(visitor TtsVisitor) error {
+      @@ -17727,7 +17854,11 @@ func (t *Tts) Accept(visitor TtsVisitor) error {
        		return visitor.VisitMinimax(t.Minimax)
        	}
        	if t.MinimaxDuplex != nil {
@@ -80971,7 +82525,7 @@ patches:
        	}
        	if t.Murf != nil {
        		return visitor.VisitMurf(t.Murf)
-      @@ -17342,10 +17449,18 @@ func (t *Tts) Accept(visitor TtsVisitor) error {
+      @@ -17784,10 +17915,18 @@ func (t *Tts) Accept(visitor TtsVisitor) error {
        		return visitor.VisitTypecast(t.Typecast)
        	}
        	if t.Smallestai != nil {
@@ -80990,9 +82544,9 @@ patches:
       +		}
       +		return sonioxVisitor.VisitSoniox(t.Soniox)
        	}
-       	return fmt.Errorf("type %T does not define a non-empty union type", t)
-       }
-      @@ -21768,7 +21883,7 @@ type StartAgentsRequestPropertiesAdvancedFeatures struct {
+       	if t.Speko != nil {
+       		return visitor.VisitSpeko(t.Speko)
+      @@ -22216,7 +22355,7 @@ type StartAgentsRequestPropertiesAdvancedFeatures struct {
        	EnableRtm *bool `json:"enable_rtm,omitempty" url:"enable_rtm,omitempty"`
        	// Enable Selective Attention Locking (SAL). When enabled, configure the `sal` field to set up speaker recognition or locking modes.
        	EnableSal *bool `json:"enable_sal,omitempty" url:"enable_sal,omitempty"`
@@ -81001,7 +82555,7 @@ patches:
        	EnableTools *bool `json:"enable_tools,omitempty" url:"enable_tools,omitempty"`
        
        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
-      @@ -22301,7 +22416,7 @@ type StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig struct {
+      @@ -22749,7 +22888,7 @@ type StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig struct {
        	// System prompt used to generate a short filler phrase based on recent conversation context. The generated text should be conversational and must not answer the user's question.
        	Prompt *string `json:"prompt,omitempty" url:"prompt,omitempty"`
        	// Fallback strategy when generated filler text is not ready, fails, or returns empty text. Phase 1 only supports `static`.
@@ -81010,7 +82564,7 @@ patches:
        	// Maximum number of recent conversation messages used to generate a filler word.
        	ContextMessageLimit *int `json:"context_message_limit,omitempty" url:"context_message_limit,omitempty"`
        	// Maximum number of characters from conversation history used to generate a filler word.
-      @@ -22369,11 +22484,22 @@ func (s *StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig) SetPromp
+      @@ -22817,11 +22956,22 @@ func (s *StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig) SetPromp
        
        // SetFallbackStrategy sets the FallbackStrategy field and marks it as non-optional;
        // this prevents an empty or null value for this field from being omitted during serialization.
@@ -82173,6 +83727,7 @@ patches:
         	Elevenlabs    *ElevenLabsAsr
         	Fishaudio     *FishAudioAsr
         	Qwen          *QwenAsr
+        	Speko         *SpekoAsr
         }
 
         func (a *Asr) GetVendor() string {
@@ -82336,6 +83891,13 @@ patches:
         	return a.Qwen
         }
 
+        func (a *Asr) GetSpeko() *SpekoAsr {
+        	if a == nil {
+        		return nil
+        	}
+        	return a.Speko
+        }
+
         func (a *Asr) UnmarshalJSON(data []byte) error {
         	var unmarshaler struct {
         		Vendor string `json:"vendor"`
@@ -82480,6 +84042,12 @@ patches:
         			return err
         		}
         		a.Qwen = value
+        	case "speko":
+        		value := new(SpekoAsr)
+        		if err := json.Unmarshal(data, &value); err != nil {
+        			return err
+        		}
+        		a.Speko = value
         	}
         	return nil
         }
@@ -82554,6 +84122,9 @@ patches:
         	if a.Qwen != nil {
         		return internal.MarshalJSONWithExtraProperty(a.Qwen, "vendor", "qwen")
         	}
+        	if a.Speko != nil {
+        		return internal.MarshalJSONWithExtraProperty(a.Speko, "vendor", "speko")
+        	}
         	return nil, fmt.Errorf("type %T does not define a non-empty union type", a)
         }
 
@@ -82599,6 +84170,7 @@ patches:
         // QwenAsrVisitor optionally extends AsrVisitor with Qwen ASR support.
         type QwenAsrVisitor interface {
         	VisitQwen(*QwenAsr) error
+        	VisitSpeko(*SpekoAsr) error
         }
 
         func (a *Asr) Accept(visitor AsrVisitor) error {
@@ -82688,6 +84260,9 @@ patches:
         		}
         		return qwenVisitor.VisitQwen(a.Qwen)
         	}
+        	if a.Speko != nil {
+        		return visitor.VisitSpeko(a.Speko)
+        	}
         	return fmt.Errorf("type %T does not define a non-empty union type", a)
         }
 
@@ -82761,6 +84336,9 @@ patches:
         	}
         	if a.Qwen != nil {
         		fields = append(fields, "qwen")
+        	}
+        	if a.Speko != nil {
+        		fields = append(fields, "speko")
         	}
         	if len(fields) == 0 {
         		if a.Vendor != "" {
@@ -88330,8 +89908,9 @@ patches:
 
         // Additional LLM configuration parameters.
         var (
-        	llmParamsFieldModel     = big.NewInt(1 << 0)
-        	llmParamsFieldMaxTokens = big.NewInt(1 << 1)
+        	llmParamsFieldModel           = big.NewInt(1 << 0)
+        	llmParamsFieldMaxTokens       = big.NewInt(1 << 1)
+        	llmParamsFieldReasoningEffort = big.NewInt(1 << 2)
         )
 
         type LlmParams struct {
@@ -88339,6 +89918,8 @@ patches:
         	Model *string `json:"model,omitempty" url:"model,omitempty"`
         	// Maximum tokens in the response.
         	MaxTokens *int `json:"max_tokens,omitempty" url:"max_tokens,omitempty"`
+        	// Reasoning effort for LLMs that support this setting. Speko Router accepts `none` to disable reasoning for low-latency voice interactions.
+        	ReasoningEffort *string `json:"reasoning_effort,omitempty" url:"reasoning_effort,omitempty"`
 
         	// Private bitmask of fields set to an explicit value and therefore not to be omitted
         	explicitFields *big.Int `json:"-" url:"-"`
@@ -88360,6 +89941,13 @@ patches:
         		return nil
         	}
         	return l.MaxTokens
+        }
+
+        func (l *LlmParams) GetReasoningEffort() *string {
+        	if l == nil {
+        		return nil
+        	}
+        	return l.ReasoningEffort
         }
 
         func (l *LlmParams) GetExtraProperties() map[string]interface{} {
@@ -88385,6 +89973,13 @@ patches:
         func (l *LlmParams) SetMaxTokens(maxTokens *int) {
         	l.MaxTokens = maxTokens
         	l.require(llmParamsFieldMaxTokens)
+        }
+
+        // SetReasoningEffort sets the ReasoningEffort field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (l *LlmParams) SetReasoningEffort(reasoningEffort *string) {
+        	l.ReasoningEffort = reasoningEffort
+        	l.require(llmParamsFieldReasoningEffort)
         }
 
         func (l *LlmParams) UnmarshalJSON(data []byte) error {
@@ -96934,6 +98529,413 @@ patches:
         	return fmt.Sprintf("%#v", s)
         }
 
+        // Speko ASR configuration.
+        var (
+        	spekoAsrFieldLanguage = big.NewInt(1 << 0)
+        	spekoAsrFieldParams   = big.NewInt(1 << 1)
+        )
+
+        type SpekoAsr struct {
+        	Language *AsrLanguage    `json:"language,omitempty" url:"language,omitempty"`
+        	Params   *SpekoAsrParams `json:"params" url:"params"`
+
+        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+        	explicitFields *big.Int `json:"-" url:"-"`
+
+        	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+        	rawJSON json.RawMessage
+        }
+
+        func (s *SpekoAsr) GetLanguage() *AsrLanguage {
+        	if s == nil {
+        		return nil
+        	}
+        	return s.Language
+        }
+
+        func (s *SpekoAsr) GetParams() *SpekoAsrParams {
+        	if s == nil {
+        		return nil
+        	}
+        	return s.Params
+        }
+
+        func (s *SpekoAsr) GetExtraProperties() map[string]interface{} {
+        	return s.ExtraProperties
+        }
+
+        func (s *SpekoAsr) require(field *big.Int) {
+        	if s.explicitFields == nil {
+        		s.explicitFields = big.NewInt(0)
+        	}
+        	s.explicitFields.Or(s.explicitFields, field)
+        }
+
+        // SetLanguage sets the Language field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoAsr) SetLanguage(language *AsrLanguage) {
+        	s.Language = language
+        	s.require(spekoAsrFieldLanguage)
+        }
+
+        // SetParams sets the Params field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoAsr) SetParams(params *SpekoAsrParams) {
+        	s.Params = params
+        	s.require(spekoAsrFieldParams)
+        }
+
+        func (s *SpekoAsr) UnmarshalJSON(data []byte) error {
+        	type embed SpekoAsr
+        	var unmarshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+        		return err
+        	}
+        	*s = SpekoAsr(unmarshaler.embed)
+        	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+        	if err != nil {
+        		return err
+        	}
+        	s.ExtraProperties = extraProperties
+        	s.rawJSON = json.RawMessage(data)
+        	return nil
+        }
+
+        func (s *SpekoAsr) MarshalJSON() ([]byte, error) {
+        	type embed SpekoAsr
+        	var marshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+        	extraProperties := make(map[string]interface{}, len(s.ExtraProperties))
+        	for key, value := range s.ExtraProperties {
+        		if key != "api_key" {
+        			extraProperties[key] = value
+        		}
+        	}
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+        	for key, value := range s.ExtraProperties {
+        		if key != "api_key" {
+        			extraProperties[key] = value
+        		}
+        	}
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+        	for key, value := range s.ExtraProperties {
+        		if key != "api_key" {
+        			extraProperties[key] = value
+        		}
+        	}
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+        	for key, value := range s.ExtraProperties {
+        		if key != "api_key" {
+        			extraProperties[key] = value
+        		}
+        	}
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+        }
+
+        func (s *SpekoAsr) String() string {
+        	if len(s.rawJSON) > 0 {
+        		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+        			return value
+        		}
+        	}
+        	if value, err := internal.StringifyJSON(s); err == nil {
+        		return value
+        	}
+        	return fmt.Sprintf("%#v", s)
+        }
+
+        // Speko ASR configuration parameters.
+        var (
+        	spekoAsrParamsFieldAPIKey = big.NewInt(1 << 0)
+        )
+
+        type SpekoAsrParams struct {
+        	// Speko API key.
+        	APIKey string `json:"api_key" url:"api_key"`
+
+        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+        	explicitFields *big.Int `json:"-" url:"-"`
+
+        	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+        	rawJSON json.RawMessage
+        }
+
+        func (s *SpekoAsrParams) GetAPIKey() string {
+        	if s == nil {
+        		return ""
+        	}
+        	return s.APIKey
+        }
+
+        func (s *SpekoAsrParams) GetExtraProperties() map[string]interface{} {
+        	return s.ExtraProperties
+        }
+
+        func (s *SpekoAsrParams) require(field *big.Int) {
+        	if s.explicitFields == nil {
+        		s.explicitFields = big.NewInt(0)
+        	}
+        	s.explicitFields.Or(s.explicitFields, field)
+        }
+
+        // SetAPIKey sets the APIKey field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoAsrParams) SetAPIKey(apiKey string) {
+        	s.APIKey = apiKey
+        	s.require(spekoAsrParamsFieldAPIKey)
+        }
+
+        func (s *SpekoAsrParams) UnmarshalJSON(data []byte) error {
+        	type embed SpekoAsrParams
+        	var unmarshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+        		return err
+        	}
+        	*s = SpekoAsrParams(unmarshaler.embed)
+        	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+        	if err != nil {
+        		return err
+        	}
+        	s.ExtraProperties = extraProperties
+        	s.rawJSON = json.RawMessage(data)
+        	return nil
+        }
+
+        func (s *SpekoAsrParams) MarshalJSON() ([]byte, error) {
+        	type embed SpekoAsrParams
+        	var marshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, s.ExtraProperties)
+        }
+
+        func (s *SpekoAsrParams) String() string {
+        	if len(s.rawJSON) > 0 {
+        		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+        			return value
+        		}
+        	}
+        	if value, err := internal.StringifyJSON(s); err == nil {
+        		return value
+        	}
+        	return fmt.Sprintf("%#v", s)
+        }
+
+        // Speko Text-to-Speech configuration.
+        var (
+        	spekoTtsFieldParams       = big.NewInt(1 << 0)
+        	spekoTtsFieldSkipPatterns = big.NewInt(1 << 1)
+        )
+
+        type SpekoTts struct {
+        	Params *SpekoTtsParams `json:"params" url:"params"`
+        	// Controls whether the TTS module skips bracketed content when reading LLM response text.
+        	SkipPatterns []int `json:"skip_patterns,omitempty" url:"skip_patterns,omitempty"`
+
+        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+        	explicitFields *big.Int `json:"-" url:"-"`
+
+        	extraProperties map[string]interface{}
+        	rawJSON         json.RawMessage
+        }
+
+        func (s *SpekoTts) GetParams() *SpekoTtsParams {
+        	if s == nil {
+        		return nil
+        	}
+        	return s.Params
+        }
+
+        func (s *SpekoTts) GetSkipPatterns() []int {
+        	if s == nil {
+        		return nil
+        	}
+        	return s.SkipPatterns
+        }
+
+        func (s *SpekoTts) GetExtraProperties() map[string]interface{} {
+        	return s.extraProperties
+        }
+
+        func (s *SpekoTts) require(field *big.Int) {
+        	if s.explicitFields == nil {
+        		s.explicitFields = big.NewInt(0)
+        	}
+        	s.explicitFields.Or(s.explicitFields, field)
+        }
+
+        // SetParams sets the Params field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoTts) SetParams(params *SpekoTtsParams) {
+        	s.Params = params
+        	s.require(spekoTtsFieldParams)
+        }
+
+        // SetSkipPatterns sets the SkipPatterns field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoTts) SetSkipPatterns(skipPatterns []int) {
+        	s.SkipPatterns = skipPatterns
+        	s.require(spekoTtsFieldSkipPatterns)
+        }
+
+        func (s *SpekoTts) UnmarshalJSON(data []byte) error {
+        	type unmarshaler SpekoTts
+        	var value unmarshaler
+        	if err := json.Unmarshal(data, &value); err != nil {
+        		return err
+        	}
+        	*s = SpekoTts(value)
+        	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+        	if err != nil {
+        		return err
+        	}
+        	s.extraProperties = extraProperties
+        	s.rawJSON = json.RawMessage(data)
+        	return nil
+        }
+
+        func (s *SpekoTts) MarshalJSON() ([]byte, error) {
+        	type embed SpekoTts
+        	var marshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+        	return json.Marshal(explicitMarshaler)
+        }
+
+        func (s *SpekoTts) String() string {
+        	if len(s.rawJSON) > 0 {
+        		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+        			return value
+        		}
+        	}
+        	if value, err := internal.StringifyJSON(s); err == nil {
+        		return value
+        	}
+        	return fmt.Sprintf("%#v", s)
+        }
+
+        // Speko TTS configuration parameters.
+        var (
+        	spekoTtsParamsFieldAPIKey     = big.NewInt(1 << 0)
+        	spekoTtsParamsFieldSampleRate = big.NewInt(1 << 1)
+        )
+
+        type SpekoTtsParams struct {
+        	// Speko API key.
+        	APIKey string `json:"api_key" url:"api_key"`
+        	// Output audio sample rate in Hz. Use `24000` for 24 kHz output.
+        	SampleRate int `json:"sample_rate" url:"sample_rate"`
+
+        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+        	explicitFields *big.Int `json:"-" url:"-"`
+
+        	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+        	rawJSON json.RawMessage
+        }
+
+        func (s *SpekoTtsParams) GetAPIKey() string {
+        	if s == nil {
+        		return ""
+        	}
+        	return s.APIKey
+        }
+
+        func (s *SpekoTtsParams) GetSampleRate() int {
+        	if s == nil {
+        		return 0
+        	}
+        	return s.SampleRate
+        }
+
+        func (s *SpekoTtsParams) GetExtraProperties() map[string]interface{} {
+        	return s.ExtraProperties
+        }
+
+        func (s *SpekoTtsParams) require(field *big.Int) {
+        	if s.explicitFields == nil {
+        		s.explicitFields = big.NewInt(0)
+        	}
+        	s.explicitFields.Or(s.explicitFields, field)
+        }
+
+        // SetAPIKey sets the APIKey field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoTtsParams) SetAPIKey(apiKey string) {
+        	s.APIKey = apiKey
+        	s.require(spekoTtsParamsFieldAPIKey)
+        }
+
+        // SetSampleRate sets the SampleRate field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoTtsParams) SetSampleRate(sampleRate int) {
+        	s.SampleRate = sampleRate
+        	s.require(spekoTtsParamsFieldSampleRate)
+        }
+
+        func (s *SpekoTtsParams) UnmarshalJSON(data []byte) error {
+        	type embed SpekoTtsParams
+        	var unmarshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+        		return err
+        	}
+        	*s = SpekoTtsParams(unmarshaler.embed)
+        	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+        	if err != nil {
+        		return err
+        	}
+        	s.ExtraProperties = extraProperties
+        	s.rawJSON = json.RawMessage(data)
+        	return nil
+        }
+
+        func (s *SpekoTtsParams) MarshalJSON() ([]byte, error) {
+        	type embed SpekoTtsParams
+        	var marshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, s.ExtraProperties)
+        }
+
+        func (s *SpekoTtsParams) String() string {
+        	if len(s.rawJSON) > 0 {
+        		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+        			return value
+        		}
+        	}
+        	if value, err := internal.StringifyJSON(s); err == nil {
+        		return value
+        	}
+        	return fmt.Sprintf("%#v", s)
+        }
+
         // StepFun ASR configuration.
         var (
         	stepfunAsrFieldLanguage = big.NewInt(1 << 0)
@@ -97921,6 +99923,7 @@ patches:
         	Typecast        *TypecastTts
         	Smallestai      *SmallestAiTts
         	Soniox          *SonioxTts
+        	Speko           *SpekoTts
         }
 
         func (t *Tts) GetVendor() string {
@@ -98112,6 +100115,13 @@ patches:
         	return t.Soniox
         }
 
+        func (t *Tts) GetSpeko() *SpekoTts {
+        	if t == nil {
+        		return nil
+        	}
+        	return t.Speko
+        }
+
         func (t *Tts) UnmarshalJSON(data []byte) error {
         	var unmarshaler struct {
         		Vendor string `json:"vendor"`
@@ -98280,6 +100290,12 @@ patches:
         			return err
         		}
         		t.Soniox = value
+        	case "speko":
+        		value := new(SpekoTts)
+        		if err := json.Unmarshal(data, &value); err != nil {
+        			return err
+        		}
+        		t.Speko = value
         	}
         	return nil
         }
@@ -98366,6 +100382,9 @@ patches:
         	if t.Soniox != nil {
         		return internal.MarshalJSONWithExtraProperty(t.Soniox, "vendor", "soniox")
         	}
+        	if t.Speko != nil {
+        		return internal.MarshalJSONWithExtraProperty(t.Speko, "vendor", "speko")
+        	}
         	return nil, fmt.Errorf("type %T does not define a non-empty union type", t)
         }
 
@@ -98407,6 +100426,7 @@ patches:
         // SonioxTtsVisitor optionally extends TtsVisitor with Soniox TTS support.
         type SonioxTtsVisitor interface {
         	VisitSoniox(*SonioxTts) error
+        	VisitSpeko(*SpekoTts) error
         }
 
         func (t *Tts) Accept(visitor TtsVisitor) error {
@@ -98500,6 +100520,9 @@ patches:
         		}
         		return sonioxVisitor.VisitSoniox(t.Soniox)
         	}
+        	if t.Speko != nil {
+        		return visitor.VisitSpeko(t.Speko)
+        	}
         	return fmt.Errorf("type %T does not define a non-empty union type", t)
         }
 
@@ -98585,6 +100608,9 @@ patches:
         	}
         	if t.Soniox != nil {
         		fields = append(fields, "soniox")
+        	}
+        	if t.Speko != nil {
+        		fields = append(fields, "speko")
         	}
         	if len(fields) == 0 {
         		if t.Vendor != "" {
@@ -107359,19 +109385,19 @@ patches:
         }
     user_owned: true
   - id: patch-55fd7f1b
-    content_hash: sha256:697dc2abb7e00f21883603205fb9167231419007dc28bd53b4aab05fe49532f8
+    content_hash: sha256:08bdc19480c383e68f2df7838788790a3484a8b8e90305172e4d2496e02a2fb7
     original_commit: 55fd7f1bb19681885f9738f31edfd593b7c3ba40
     original_message: "fix: preserve optional ASR visitors after Fern replay"
     original_author: seymourtang <tangxianmeng@live.com>
-    base_generation: 9575a35a7286a3bf730c37ef802907c87be48941
+    base_generation: cc56dcd20e4d3ba0e7aff5c51b5d15fdef48ada4
     files:
       - agents.go
     patch_content: |
       diff --git a/agents.go b/agents.go
-      index cf35a17..9033caa 100644
+      index 110612c..248f7bb 100644
       --- a/agents.go
       +++ b/agents.go
-      @@ -1537,10 +1537,29 @@ type AsrVisitor interface {
+      @@ -1554,10 +1554,29 @@ type AsrVisitor interface {
        	VisitXfyun(*XfyunAsr) error
        	VisitXfyunBigmodel(*XfyunBigmodelAsr) error
        	VisitXfyunDialect(*XfyunDialectAsr) error
@@ -107399,9 +109425,9 @@ patches:
       +// QwenAsrVisitor optionally extends AsrVisitor with Qwen ASR support.
       +type QwenAsrVisitor interface {
        	VisitQwen(*QwenAsr) error
+       	VisitSpeko(*SpekoAsr) error
        }
-       
-      @@ -1597,19 +1616,39 @@ func (a *Asr) Accept(visitor AsrVisitor) error {
+      @@ -1615,19 +1634,39 @@ func (a *Asr) Accept(visitor AsrVisitor) error {
        		return visitor.VisitXfyunDialect(a.XfyunDialect)
        	}
        	if a.Smallestai != nil {
@@ -107444,9 +109470,9 @@ patches:
       +		}
       +		return qwenVisitor.VisitQwen(a.Qwen)
        	}
-       	return fmt.Errorf("type %T does not define a non-empty union type", a)
-       }
-      @@ -7527,7 +7566,7 @@ var (
+       	if a.Speko != nil {
+       		return visitor.VisitSpeko(a.Speko)
+      @@ -7568,7 +7607,7 @@ var (
        
        type LlmToolExecution struct {
        	// Execution mode. Phase 1a only accepts `sync`.
@@ -107455,7 +109481,7 @@ patches:
        
        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
        	explicitFields *big.Int `json:"-" url:"-"`
-      @@ -7550,11 +7589,22 @@ func (l *LlmToolExecution) require(field *big.Int) {
+      @@ -7591,11 +7630,22 @@ func (l *LlmToolExecution) require(field *big.Int) {
        
        // SetMode sets the Mode field and marks it as non-optional;
        // this prevents an empty or null value for this field from being omitted during serialization.
@@ -107479,7 +109505,7 @@ patches:
        func (l *LlmToolExecution) UnmarshalJSON(data []byte) error {
        	type embed LlmToolExecution
        	var unmarshaler = struct {
-      @@ -15693,14 +15743,16 @@ func (s *SpeechmaticsAsr) String() string {
+      @@ -15734,14 +15784,16 @@ func (s *SpeechmaticsAsr) String() string {
        
        // Speechmatics ASR configuration parameters.
        var (
@@ -107498,7 +109524,7 @@ patches:
        	// Language code to use for transcription
        	Language string `json:"language" url:"language"`
        	// WebSocket URL for the Speechmatics streaming API
-      @@ -15714,13 +15766,21 @@ type SpeechmaticsAsrParams struct {
+      @@ -15755,13 +15807,21 @@ type SpeechmaticsAsrParams struct {
        	rawJSON json.RawMessage
        }
        
@@ -107521,7 +109547,7 @@ patches:
        func (s *SpeechmaticsAsrParams) GetLanguage() string {
        	if s == nil {
        		return ""
-      @@ -15746,11 +15806,19 @@ func (s *SpeechmaticsAsrParams) require(field *big.Int) {
+      @@ -15787,11 +15847,19 @@ func (s *SpeechmaticsAsrParams) require(field *big.Int) {
        	s.explicitFields.Or(s.explicitFields, field)
        }
        
@@ -107543,7 +109569,7 @@ patches:
        }
        
        // SetLanguage sets the Language field and marks it as non-optional;
-      @@ -15783,19 +15851,37 @@ func (s *SpeechmaticsAsrParams) UnmarshalJSON(data []byte) error {
+      @@ -15824,19 +15892,37 @@ func (s *SpeechmaticsAsrParams) UnmarshalJSON(data []byte) error {
        		return err
        	}
        	s.ExtraProperties = extraProperties
@@ -107583,7 +109609,40 @@ patches:
        }
        
        func (s *SpeechmaticsAsrParams) String() string {
-      @@ -15895,7 +15981,13 @@ func (s *StepfunAsr) MarshalJSON() ([]byte, error) {
+      @@ -15936,7 +16022,31 @@ func (s *SpekoAsr) MarshalJSON() ([]byte, error) {
+       		embed: embed(*s),
+       	}
+       	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+      -	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, s.ExtraProperties)
+      +	extraProperties := make(map[string]interface{}, len(s.ExtraProperties))
+      +	for key, value := range s.ExtraProperties {
+      +		if key != "api_key" {
+      +			extraProperties[key] = value
+      +		}
+      +	}
+      +	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+      +	for key, value := range s.ExtraProperties {
+      +		if key != "api_key" {
+      +			extraProperties[key] = value
+      +		}
+      +	}
+      +	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+      +	for key, value := range s.ExtraProperties {
+      +		if key != "api_key" {
+      +			extraProperties[key] = value
+      +		}
+      +	}
+      +	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+      +	for key, value := range s.ExtraProperties {
+      +		if key != "api_key" {
+      +			extraProperties[key] = value
+      +		}
+      +	}
+      +	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+       }
+       
+       func (s *SpekoAsr) String() string {
+      @@ -16319,7 +16429,13 @@ func (s *StepfunAsr) MarshalJSON() ([]byte, error) {
        		embed: embed(*s),
        	}
        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
@@ -107598,7 +109657,7 @@ patches:
        }
        
        func (s *StepfunAsr) String() string {
-      @@ -17245,7 +17337,6 @@ type TtsVisitor interface {
+      @@ -17686,7 +17802,6 @@ type TtsVisitor interface {
        	VisitMicrosoft(*MicrosoftTts) error
        	VisitElevenlabs(*ElevenLabsTts) error
        	VisitMinimax(*MinimaxTts) error
@@ -107606,7 +109665,7 @@ patches:
        	VisitMurf(*MurfTts) error
        	VisitCartesia(*CartesiaTts) error
        	VisitOpenai(*OpenAiTts) error
-      @@ -17264,7 +17355,19 @@ type TtsVisitor interface {
+      @@ -17705,7 +17820,19 @@ type TtsVisitor interface {
        	VisitGradium(*GradiumTts) error
        	VisitMistral(*MistralTts) error
        	VisitTypecast(*TypecastTts) error
@@ -107624,9 +109683,9 @@ patches:
       +// SonioxTtsVisitor optionally extends TtsVisitor with Soniox TTS support.
       +type SonioxTtsVisitor interface {
        	VisitSoniox(*SonioxTts) error
+       	VisitSpeko(*SpekoTts) error
        }
-       
-      @@ -17285,7 +17388,11 @@ func (t *Tts) Accept(visitor TtsVisitor) error {
+      @@ -17727,7 +17854,11 @@ func (t *Tts) Accept(visitor TtsVisitor) error {
        		return visitor.VisitMinimax(t.Minimax)
        	}
        	if t.MinimaxDuplex != nil {
@@ -107639,7 +109698,7 @@ patches:
        	}
        	if t.Murf != nil {
        		return visitor.VisitMurf(t.Murf)
-      @@ -17342,10 +17449,18 @@ func (t *Tts) Accept(visitor TtsVisitor) error {
+      @@ -17784,10 +17915,18 @@ func (t *Tts) Accept(visitor TtsVisitor) error {
        		return visitor.VisitTypecast(t.Typecast)
        	}
        	if t.Smallestai != nil {
@@ -107658,9 +109717,9 @@ patches:
       +		}
       +		return sonioxVisitor.VisitSoniox(t.Soniox)
        	}
-       	return fmt.Errorf("type %T does not define a non-empty union type", t)
-       }
-      @@ -21768,7 +21883,7 @@ type StartAgentsRequestPropertiesAdvancedFeatures struct {
+       	if t.Speko != nil {
+       		return visitor.VisitSpeko(t.Speko)
+      @@ -22216,7 +22355,7 @@ type StartAgentsRequestPropertiesAdvancedFeatures struct {
        	EnableRtm *bool `json:"enable_rtm,omitempty" url:"enable_rtm,omitempty"`
        	// Enable Selective Attention Locking (SAL). When enabled, configure the `sal` field to set up speaker recognition or locking modes.
        	EnableSal *bool `json:"enable_sal,omitempty" url:"enable_sal,omitempty"`
@@ -107669,7 +109728,7 @@ patches:
        	EnableTools *bool `json:"enable_tools,omitempty" url:"enable_tools,omitempty"`
        
        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
-      @@ -22301,7 +22416,7 @@ type StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig struct {
+      @@ -22749,7 +22888,7 @@ type StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig struct {
        	// System prompt used to generate a short filler phrase based on recent conversation context. The generated text should be conversational and must not answer the user's question.
        	Prompt *string `json:"prompt,omitempty" url:"prompt,omitempty"`
        	// Fallback strategy when generated filler text is not ready, fails, or returns empty text. Phase 1 only supports `static`.
@@ -107678,7 +109737,7 @@ patches:
        	// Maximum number of recent conversation messages used to generate a filler word.
        	ContextMessageLimit *int `json:"context_message_limit,omitempty" url:"context_message_limit,omitempty"`
        	// Maximum number of characters from conversation history used to generate a filler word.
-      @@ -22369,11 +22484,22 @@ func (s *StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig) SetPromp
+      @@ -22817,11 +22956,22 @@ func (s *StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig) SetPromp
        
        // SetFallbackStrategy sets the FallbackStrategy field and marks it as non-optional;
        // this prevents an empty or null value for this field from being omitted during serialization.
@@ -108841,6 +110900,7 @@ patches:
         	Elevenlabs    *ElevenLabsAsr
         	Fishaudio     *FishAudioAsr
         	Qwen          *QwenAsr
+        	Speko         *SpekoAsr
         }
 
         func (a *Asr) GetVendor() string {
@@ -109004,6 +111064,13 @@ patches:
         	return a.Qwen
         }
 
+        func (a *Asr) GetSpeko() *SpekoAsr {
+        	if a == nil {
+        		return nil
+        	}
+        	return a.Speko
+        }
+
         func (a *Asr) UnmarshalJSON(data []byte) error {
         	var unmarshaler struct {
         		Vendor string `json:"vendor"`
@@ -109148,6 +111215,12 @@ patches:
         			return err
         		}
         		a.Qwen = value
+        	case "speko":
+        		value := new(SpekoAsr)
+        		if err := json.Unmarshal(data, &value); err != nil {
+        			return err
+        		}
+        		a.Speko = value
         	}
         	return nil
         }
@@ -109222,6 +111295,9 @@ patches:
         	if a.Qwen != nil {
         		return internal.MarshalJSONWithExtraProperty(a.Qwen, "vendor", "qwen")
         	}
+        	if a.Speko != nil {
+        		return internal.MarshalJSONWithExtraProperty(a.Speko, "vendor", "speko")
+        	}
         	return nil, fmt.Errorf("type %T does not define a non-empty union type", a)
         }
 
@@ -109267,6 +111343,7 @@ patches:
         // QwenAsrVisitor optionally extends AsrVisitor with Qwen ASR support.
         type QwenAsrVisitor interface {
         	VisitQwen(*QwenAsr) error
+        	VisitSpeko(*SpekoAsr) error
         }
 
         func (a *Asr) Accept(visitor AsrVisitor) error {
@@ -109356,6 +111433,9 @@ patches:
         		}
         		return qwenVisitor.VisitQwen(a.Qwen)
         	}
+        	if a.Speko != nil {
+        		return visitor.VisitSpeko(a.Speko)
+        	}
         	return fmt.Errorf("type %T does not define a non-empty union type", a)
         }
 
@@ -109429,6 +111509,9 @@ patches:
         	}
         	if a.Qwen != nil {
         		fields = append(fields, "qwen")
+        	}
+        	if a.Speko != nil {
+        		fields = append(fields, "speko")
         	}
         	if len(fields) == 0 {
         		if a.Vendor != "" {
@@ -114998,8 +117081,9 @@ patches:
 
         // Additional LLM configuration parameters.
         var (
-        	llmParamsFieldModel     = big.NewInt(1 << 0)
-        	llmParamsFieldMaxTokens = big.NewInt(1 << 1)
+        	llmParamsFieldModel           = big.NewInt(1 << 0)
+        	llmParamsFieldMaxTokens       = big.NewInt(1 << 1)
+        	llmParamsFieldReasoningEffort = big.NewInt(1 << 2)
         )
 
         type LlmParams struct {
@@ -115007,6 +117091,8 @@ patches:
         	Model *string `json:"model,omitempty" url:"model,omitempty"`
         	// Maximum tokens in the response.
         	MaxTokens *int `json:"max_tokens,omitempty" url:"max_tokens,omitempty"`
+        	// Reasoning effort for LLMs that support this setting. Speko Router accepts `none` to disable reasoning for low-latency voice interactions.
+        	ReasoningEffort *string `json:"reasoning_effort,omitempty" url:"reasoning_effort,omitempty"`
 
         	// Private bitmask of fields set to an explicit value and therefore not to be omitted
         	explicitFields *big.Int `json:"-" url:"-"`
@@ -115028,6 +117114,13 @@ patches:
         		return nil
         	}
         	return l.MaxTokens
+        }
+
+        func (l *LlmParams) GetReasoningEffort() *string {
+        	if l == nil {
+        		return nil
+        	}
+        	return l.ReasoningEffort
         }
 
         func (l *LlmParams) GetExtraProperties() map[string]interface{} {
@@ -115053,6 +117146,13 @@ patches:
         func (l *LlmParams) SetMaxTokens(maxTokens *int) {
         	l.MaxTokens = maxTokens
         	l.require(llmParamsFieldMaxTokens)
+        }
+
+        // SetReasoningEffort sets the ReasoningEffort field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (l *LlmParams) SetReasoningEffort(reasoningEffort *string) {
+        	l.ReasoningEffort = reasoningEffort
+        	l.require(llmParamsFieldReasoningEffort)
         }
 
         func (l *LlmParams) UnmarshalJSON(data []byte) error {
@@ -123602,6 +125702,413 @@ patches:
         	return fmt.Sprintf("%#v", s)
         }
 
+        // Speko ASR configuration.
+        var (
+        	spekoAsrFieldLanguage = big.NewInt(1 << 0)
+        	spekoAsrFieldParams   = big.NewInt(1 << 1)
+        )
+
+        type SpekoAsr struct {
+        	Language *AsrLanguage    `json:"language,omitempty" url:"language,omitempty"`
+        	Params   *SpekoAsrParams `json:"params" url:"params"`
+
+        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+        	explicitFields *big.Int `json:"-" url:"-"`
+
+        	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+        	rawJSON json.RawMessage
+        }
+
+        func (s *SpekoAsr) GetLanguage() *AsrLanguage {
+        	if s == nil {
+        		return nil
+        	}
+        	return s.Language
+        }
+
+        func (s *SpekoAsr) GetParams() *SpekoAsrParams {
+        	if s == nil {
+        		return nil
+        	}
+        	return s.Params
+        }
+
+        func (s *SpekoAsr) GetExtraProperties() map[string]interface{} {
+        	return s.ExtraProperties
+        }
+
+        func (s *SpekoAsr) require(field *big.Int) {
+        	if s.explicitFields == nil {
+        		s.explicitFields = big.NewInt(0)
+        	}
+        	s.explicitFields.Or(s.explicitFields, field)
+        }
+
+        // SetLanguage sets the Language field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoAsr) SetLanguage(language *AsrLanguage) {
+        	s.Language = language
+        	s.require(spekoAsrFieldLanguage)
+        }
+
+        // SetParams sets the Params field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoAsr) SetParams(params *SpekoAsrParams) {
+        	s.Params = params
+        	s.require(spekoAsrFieldParams)
+        }
+
+        func (s *SpekoAsr) UnmarshalJSON(data []byte) error {
+        	type embed SpekoAsr
+        	var unmarshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+        		return err
+        	}
+        	*s = SpekoAsr(unmarshaler.embed)
+        	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+        	if err != nil {
+        		return err
+        	}
+        	s.ExtraProperties = extraProperties
+        	s.rawJSON = json.RawMessage(data)
+        	return nil
+        }
+
+        func (s *SpekoAsr) MarshalJSON() ([]byte, error) {
+        	type embed SpekoAsr
+        	var marshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+        	extraProperties := make(map[string]interface{}, len(s.ExtraProperties))
+        	for key, value := range s.ExtraProperties {
+        		if key != "api_key" {
+        			extraProperties[key] = value
+        		}
+        	}
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+        	for key, value := range s.ExtraProperties {
+        		if key != "api_key" {
+        			extraProperties[key] = value
+        		}
+        	}
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+        	for key, value := range s.ExtraProperties {
+        		if key != "api_key" {
+        			extraProperties[key] = value
+        		}
+        	}
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+        	for key, value := range s.ExtraProperties {
+        		if key != "api_key" {
+        			extraProperties[key] = value
+        		}
+        	}
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
+        }
+
+        func (s *SpekoAsr) String() string {
+        	if len(s.rawJSON) > 0 {
+        		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+        			return value
+        		}
+        	}
+        	if value, err := internal.StringifyJSON(s); err == nil {
+        		return value
+        	}
+        	return fmt.Sprintf("%#v", s)
+        }
+
+        // Speko ASR configuration parameters.
+        var (
+        	spekoAsrParamsFieldAPIKey = big.NewInt(1 << 0)
+        )
+
+        type SpekoAsrParams struct {
+        	// Speko API key.
+        	APIKey string `json:"api_key" url:"api_key"`
+
+        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+        	explicitFields *big.Int `json:"-" url:"-"`
+
+        	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+        	rawJSON json.RawMessage
+        }
+
+        func (s *SpekoAsrParams) GetAPIKey() string {
+        	if s == nil {
+        		return ""
+        	}
+        	return s.APIKey
+        }
+
+        func (s *SpekoAsrParams) GetExtraProperties() map[string]interface{} {
+        	return s.ExtraProperties
+        }
+
+        func (s *SpekoAsrParams) require(field *big.Int) {
+        	if s.explicitFields == nil {
+        		s.explicitFields = big.NewInt(0)
+        	}
+        	s.explicitFields.Or(s.explicitFields, field)
+        }
+
+        // SetAPIKey sets the APIKey field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoAsrParams) SetAPIKey(apiKey string) {
+        	s.APIKey = apiKey
+        	s.require(spekoAsrParamsFieldAPIKey)
+        }
+
+        func (s *SpekoAsrParams) UnmarshalJSON(data []byte) error {
+        	type embed SpekoAsrParams
+        	var unmarshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+        		return err
+        	}
+        	*s = SpekoAsrParams(unmarshaler.embed)
+        	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+        	if err != nil {
+        		return err
+        	}
+        	s.ExtraProperties = extraProperties
+        	s.rawJSON = json.RawMessage(data)
+        	return nil
+        }
+
+        func (s *SpekoAsrParams) MarshalJSON() ([]byte, error) {
+        	type embed SpekoAsrParams
+        	var marshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, s.ExtraProperties)
+        }
+
+        func (s *SpekoAsrParams) String() string {
+        	if len(s.rawJSON) > 0 {
+        		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+        			return value
+        		}
+        	}
+        	if value, err := internal.StringifyJSON(s); err == nil {
+        		return value
+        	}
+        	return fmt.Sprintf("%#v", s)
+        }
+
+        // Speko Text-to-Speech configuration.
+        var (
+        	spekoTtsFieldParams       = big.NewInt(1 << 0)
+        	spekoTtsFieldSkipPatterns = big.NewInt(1 << 1)
+        )
+
+        type SpekoTts struct {
+        	Params *SpekoTtsParams `json:"params" url:"params"`
+        	// Controls whether the TTS module skips bracketed content when reading LLM response text.
+        	SkipPatterns []int `json:"skip_patterns,omitempty" url:"skip_patterns,omitempty"`
+
+        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+        	explicitFields *big.Int `json:"-" url:"-"`
+
+        	extraProperties map[string]interface{}
+        	rawJSON         json.RawMessage
+        }
+
+        func (s *SpekoTts) GetParams() *SpekoTtsParams {
+        	if s == nil {
+        		return nil
+        	}
+        	return s.Params
+        }
+
+        func (s *SpekoTts) GetSkipPatterns() []int {
+        	if s == nil {
+        		return nil
+        	}
+        	return s.SkipPatterns
+        }
+
+        func (s *SpekoTts) GetExtraProperties() map[string]interface{} {
+        	return s.extraProperties
+        }
+
+        func (s *SpekoTts) require(field *big.Int) {
+        	if s.explicitFields == nil {
+        		s.explicitFields = big.NewInt(0)
+        	}
+        	s.explicitFields.Or(s.explicitFields, field)
+        }
+
+        // SetParams sets the Params field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoTts) SetParams(params *SpekoTtsParams) {
+        	s.Params = params
+        	s.require(spekoTtsFieldParams)
+        }
+
+        // SetSkipPatterns sets the SkipPatterns field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoTts) SetSkipPatterns(skipPatterns []int) {
+        	s.SkipPatterns = skipPatterns
+        	s.require(spekoTtsFieldSkipPatterns)
+        }
+
+        func (s *SpekoTts) UnmarshalJSON(data []byte) error {
+        	type unmarshaler SpekoTts
+        	var value unmarshaler
+        	if err := json.Unmarshal(data, &value); err != nil {
+        		return err
+        	}
+        	*s = SpekoTts(value)
+        	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+        	if err != nil {
+        		return err
+        	}
+        	s.extraProperties = extraProperties
+        	s.rawJSON = json.RawMessage(data)
+        	return nil
+        }
+
+        func (s *SpekoTts) MarshalJSON() ([]byte, error) {
+        	type embed SpekoTts
+        	var marshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+        	return json.Marshal(explicitMarshaler)
+        }
+
+        func (s *SpekoTts) String() string {
+        	if len(s.rawJSON) > 0 {
+        		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+        			return value
+        		}
+        	}
+        	if value, err := internal.StringifyJSON(s); err == nil {
+        		return value
+        	}
+        	return fmt.Sprintf("%#v", s)
+        }
+
+        // Speko TTS configuration parameters.
+        var (
+        	spekoTtsParamsFieldAPIKey     = big.NewInt(1 << 0)
+        	spekoTtsParamsFieldSampleRate = big.NewInt(1 << 1)
+        )
+
+        type SpekoTtsParams struct {
+        	// Speko API key.
+        	APIKey string `json:"api_key" url:"api_key"`
+        	// Output audio sample rate in Hz. Use `24000` for 24 kHz output.
+        	SampleRate int `json:"sample_rate" url:"sample_rate"`
+
+        	// Private bitmask of fields set to an explicit value and therefore not to be omitted
+        	explicitFields *big.Int `json:"-" url:"-"`
+
+        	ExtraProperties map[string]interface{} `json:"-" url:"-"`
+
+        	rawJSON json.RawMessage
+        }
+
+        func (s *SpekoTtsParams) GetAPIKey() string {
+        	if s == nil {
+        		return ""
+        	}
+        	return s.APIKey
+        }
+
+        func (s *SpekoTtsParams) GetSampleRate() int {
+        	if s == nil {
+        		return 0
+        	}
+        	return s.SampleRate
+        }
+
+        func (s *SpekoTtsParams) GetExtraProperties() map[string]interface{} {
+        	return s.ExtraProperties
+        }
+
+        func (s *SpekoTtsParams) require(field *big.Int) {
+        	if s.explicitFields == nil {
+        		s.explicitFields = big.NewInt(0)
+        	}
+        	s.explicitFields.Or(s.explicitFields, field)
+        }
+
+        // SetAPIKey sets the APIKey field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoTtsParams) SetAPIKey(apiKey string) {
+        	s.APIKey = apiKey
+        	s.require(spekoTtsParamsFieldAPIKey)
+        }
+
+        // SetSampleRate sets the SampleRate field and marks it as non-optional;
+        // this prevents an empty or null value for this field from being omitted during serialization.
+        func (s *SpekoTtsParams) SetSampleRate(sampleRate int) {
+        	s.SampleRate = sampleRate
+        	s.require(spekoTtsParamsFieldSampleRate)
+        }
+
+        func (s *SpekoTtsParams) UnmarshalJSON(data []byte) error {
+        	type embed SpekoTtsParams
+        	var unmarshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	if err := json.Unmarshal(data, &unmarshaler); err != nil {
+        		return err
+        	}
+        	*s = SpekoTtsParams(unmarshaler.embed)
+        	extraProperties, err := internal.ExtractExtraProperties(data, *s)
+        	if err != nil {
+        		return err
+        	}
+        	s.ExtraProperties = extraProperties
+        	s.rawJSON = json.RawMessage(data)
+        	return nil
+        }
+
+        func (s *SpekoTtsParams) MarshalJSON() ([]byte, error) {
+        	type embed SpekoTtsParams
+        	var marshaler = struct {
+        		embed
+        	}{
+        		embed: embed(*s),
+        	}
+        	explicitMarshaler := internal.HandleExplicitFields(marshaler, s.explicitFields)
+        	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, s.ExtraProperties)
+        }
+
+        func (s *SpekoTtsParams) String() string {
+        	if len(s.rawJSON) > 0 {
+        		if value, err := internal.StringifyJSON(s.rawJSON); err == nil {
+        			return value
+        		}
+        	}
+        	if value, err := internal.StringifyJSON(s); err == nil {
+        		return value
+        	}
+        	return fmt.Sprintf("%#v", s)
+        }
+
         // StepFun ASR configuration.
         var (
         	stepfunAsrFieldLanguage = big.NewInt(1 << 0)
@@ -124589,6 +127096,7 @@ patches:
         	Typecast        *TypecastTts
         	Smallestai      *SmallestAiTts
         	Soniox          *SonioxTts
+        	Speko           *SpekoTts
         }
 
         func (t *Tts) GetVendor() string {
@@ -124780,6 +127288,13 @@ patches:
         	return t.Soniox
         }
 
+        func (t *Tts) GetSpeko() *SpekoTts {
+        	if t == nil {
+        		return nil
+        	}
+        	return t.Speko
+        }
+
         func (t *Tts) UnmarshalJSON(data []byte) error {
         	var unmarshaler struct {
         		Vendor string `json:"vendor"`
@@ -124948,6 +127463,12 @@ patches:
         			return err
         		}
         		t.Soniox = value
+        	case "speko":
+        		value := new(SpekoTts)
+        		if err := json.Unmarshal(data, &value); err != nil {
+        			return err
+        		}
+        		t.Speko = value
         	}
         	return nil
         }
@@ -125034,6 +127555,9 @@ patches:
         	if t.Soniox != nil {
         		return internal.MarshalJSONWithExtraProperty(t.Soniox, "vendor", "soniox")
         	}
+        	if t.Speko != nil {
+        		return internal.MarshalJSONWithExtraProperty(t.Speko, "vendor", "speko")
+        	}
         	return nil, fmt.Errorf("type %T does not define a non-empty union type", t)
         }
 
@@ -125075,6 +127599,7 @@ patches:
         // SonioxTtsVisitor optionally extends TtsVisitor with Soniox TTS support.
         type SonioxTtsVisitor interface {
         	VisitSoniox(*SonioxTts) error
+        	VisitSpeko(*SpekoTts) error
         }
 
         func (t *Tts) Accept(visitor TtsVisitor) error {
@@ -125168,6 +127693,9 @@ patches:
         		}
         		return sonioxVisitor.VisitSoniox(t.Soniox)
         	}
+        	if t.Speko != nil {
+        		return visitor.VisitSpeko(t.Speko)
+        	}
         	return fmt.Errorf("type %T does not define a non-empty union type", t)
         }
 
@@ -125253,6 +127781,9 @@ patches:
         	}
         	if t.Soniox != nil {
         		fields = append(fields, "soniox")
+        	}
+        	if t.Speko != nil {
+        		fields = append(fields, "speko")
         	}
         	if len(fields) == 0 {
         		if t.Vendor != "" {
@@ -134025,3 +136556,4 @@ patches:
         	u.Properties = properties
         	u.require(updateAgentsRequestFieldProperties)
         }
+    user_owned: true
