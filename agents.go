@@ -1578,6 +1578,10 @@ type FishAudioAsrVisitor interface {
 // QwenAsrVisitor optionally extends AsrVisitor with Qwen ASR support.
 type QwenAsrVisitor interface {
 	VisitQwen(*QwenAsr) error
+}
+
+// SpekoAsrVisitor optionally extends AsrVisitor with Speko ASR support.
+type SpekoAsrVisitor interface {
 	VisitSpeko(*SpekoAsr) error
 }
 
@@ -1669,7 +1673,11 @@ func (a *Asr) Accept(visitor AsrVisitor) error {
 		return qwenVisitor.VisitQwen(a.Qwen)
 	}
 	if a.Speko != nil {
-		return visitor.VisitSpeko(a.Speko)
+		spekoVisitor, ok := visitor.(SpekoAsrVisitor)
+		if !ok {
+			return fmt.Errorf("visitor %T does not support speko ASR", visitor)
+		}
+		return spekoVisitor.VisitSpeko(a.Speko)
 	}
 	return fmt.Errorf("type %T does not define a non-empty union type", a)
 }
@@ -17834,6 +17842,10 @@ type MinimaxDuplexTtsVisitor interface {
 // SonioxTtsVisitor optionally extends TtsVisitor with Soniox TTS support.
 type SonioxTtsVisitor interface {
 	VisitSoniox(*SonioxTts) error
+}
+
+// SpekoTtsVisitor optionally extends TtsVisitor with Speko TTS support.
+type SpekoTtsVisitor interface {
 	VisitSpeko(*SpekoTts) error
 }
 
@@ -17929,7 +17941,11 @@ func (t *Tts) Accept(visitor TtsVisitor) error {
 		return sonioxVisitor.VisitSoniox(t.Soniox)
 	}
 	if t.Speko != nil {
-		return visitor.VisitSpeko(t.Speko)
+		spekoVisitor, ok := visitor.(SpekoTtsVisitor)
+		if !ok {
+			return fmt.Errorf("visitor %T does not support speko TTS", visitor)
+		}
+		return spekoVisitor.VisitSpeko(t.Speko)
 	}
 	return fmt.Errorf("type %T does not define a non-empty union type", t)
 }
