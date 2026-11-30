@@ -216,6 +216,30 @@ Panics if `APIKey`, `Model`, or `BaseURL` is empty.
 
 Use `NewXaiLLM` for xAI Grok chat-completions style LLM integrations in the global/default vendor package. It emits `vendor: "xai"` with OpenAI-compatible request formatting.
 
+### NewSpekoRouter
+
+<!-- snippet: fragment -->
+```go
+func NewSpekoRouter(opts SpekoRouterOptions) *SpekoRouter
+```
+
+Speko Router uses `llm.vendor = "custom"` and `llm.style = "openai"`. The default reasoning effort `none` disables reasoning for low-latency voice interactions.
+
+| Field | Type | Required | Default |
+|---|---|---|---|
+| `APIKey` | `string` | Yes | — |
+| `BaseURL` | `string` | No | `https://router.speko.dev/v1/chat/completions` |
+| `Model` | `string` | No | `auto` |
+| `ReasoningEffort` | `string` | No | `none` |
+| `Params` | `map[string]any` | No | — |
+
+`Params` forwards extra values under `llm.params`. An explicit `ReasoningEffort` takes precedence over `Params["reasoning_effort"]`.
+
+<!-- snippet: fragment -->
+```go
+llm := vendors.NewSpekoRouter(vendors.SpekoRouterOptions{APIKey: "<speko-key>"})
+```
+
 ---
 
 ## TTS Vendors
@@ -633,6 +657,30 @@ Global Soniox TTS provider (`tts.vendor = "soniox"`). Requires `APIKey`. Optiona
 
 `AdditionalParams` accepts extra provider parameters, with named options taking precedence. `SkipPatterns` is also supported.
 
+### NewSpekoTTS
+
+<!-- snippet: fragment -->
+```go
+func NewSpekoTTS(opts SpekoTTSOptions) *SpekoTTS
+```
+
+The global Speko TTS provider emits `tts.vendor = "speko"`.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `APIKey` | `string` | Yes | Speko API key |
+| `SampleRate` | `SampleRate` | Yes | Positive output sample rate in Hz |
+| `AdditionalParams` | `map[string]any` | No | Extra values under `tts.params`. The explicit API key and sample rate take precedence. |
+| `SkipPatterns` | `[]int` | No | Bracket patterns to skip during synthesis |
+
+<!-- snippet: fragment -->
+```go
+tts := vendors.NewSpekoTTS(vendors.SpekoTTSOptions{
+    APIKey:     "<speko-key>",
+    SampleRate: vendors.SampleRate24kHz,
+})
+```
+
 ### NewSmallestAITTS
 
 ```go
@@ -704,6 +752,25 @@ Global Fish Audio ASR provider (`asr.vendor = "fishaudio"`). Panics if `APIKey` 
 <!-- snippet: fragment -->
 ```go
 stt := vendors.NewFishAudioSTT(vendors.FishAudioSTTOptions{APIKey: "<fishaudio-key>"})
+```
+
+### NewSpekoSTT
+
+<!-- snippet: fragment -->
+```go
+func NewSpekoSTT(opts SpekoSTTOptions) *SpekoSTT
+```
+
+The global Speko STT provider emits `asr.vendor = "speko"`. Set the recognition language with `TurnDetectionConfig.Language`.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `APIKey` | `string` | Yes | Speko API key |
+| `AdditionalParams` | `map[string]any` | No | Extra values under `asr.params`. The explicit API key takes precedence. |
+
+<!-- snippet: fragment -->
+```go
+stt := vendors.NewSpekoSTT(vendors.SpekoSTTOptions{APIKey: "<speko-key>"})
 ```
 
 ### NewSpeechmaticsSTT

@@ -1,6 +1,7 @@
 package vendors
 
 import (
+	"maps"
 	"strconv"
 	"strings"
 
@@ -69,6 +70,36 @@ func (f *FishAudioSTT) ToConfig() map[string]any {
 	}
 	params["api_key"] = f.options.APIKey
 	return map[string]any{"vendor": "fishaudio", "params": params}
+}
+
+// SpekoSTTOptions configures Speko speech recognition for global deployments.
+type SpekoSTTOptions struct {
+	APIKey           string
+	AdditionalParams map[string]any
+}
+
+// SpekoSTT is the global Speko speech recognition provider.
+type SpekoSTT struct {
+	options SpekoSTTOptions
+}
+
+var _ STT = (*SpekoSTT)(nil)
+
+// NewSpekoSTT creates a Speko STT configuration and panics if APIKey is empty.
+// Set the recognition language on the agent's turn detection configuration.
+func NewSpekoSTT(opts SpekoSTTOptions) *SpekoSTT {
+	if opts.APIKey == "" {
+		panic("SpekoSTT requires APIKey")
+	}
+	return &SpekoSTT{options: opts}
+}
+
+// ToConfig returns the Speko ASR configuration expected by the API.
+func (s *SpekoSTT) ToConfig() map[string]any {
+	params := make(map[string]any, len(s.options.AdditionalParams)+1)
+	maps.Copy(params, s.options.AdditionalParams)
+	params["api_key"] = s.options.APIKey
+	return map[string]any{"vendor": "speko", "params": params}
 }
 
 type SpeechmaticsSTTOptions struct {

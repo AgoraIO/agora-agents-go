@@ -54,6 +54,7 @@ type Avatar interface {
 | `NewAmazonBedrock` | `AmazonBedrockOptions` | `AccessKey`, `SecretKey`, `Region`, `Model` | — |
 | `NewDify` | `DifyOptions` | `APIKey`, `URL`, `Model` | — |
 | `NewCustomLLM` | `CustomLLMOptions` | `APIKey`, `BaseURL`, `Model` | — |
+| `NewSpekoRouter` | `SpekoRouterOptions` | `APIKey` | `auto` |
 
 <!-- snippet: fragment -->
 ```go
@@ -88,6 +89,7 @@ agent := agentkit.NewAgent(client).WithLlm(llm)
 | `NewTypecastTTS` | `TypecastTTSOptions` | `APIKey`, `VoiceID`, `Model` |
 | `NewSmallestAITTS` | `SmallestAITTSOptions` | `APIKey` |
 | `NewSonioxTTS` | `SonioxTTSOptions` | `APIKey` |
+| `NewSpekoTTS` | `SpekoTTSOptions` | `APIKey`, `SampleRate` |
 
 `NewGenericTTS` is available in both `agentkit/vendors` and `agentkit/cn/vendors`. The required `URL` must be an absolute HTTP or HTTPS URL; other schemes are currently rejected. Supported URLs serialize with `vendor: "generic_http"`. All other fields are optional, and `AdditionalParams` forwards provider-specific values under `tts.params`; explicitly set named fields take precedence over matching additional parameters.
 
@@ -127,6 +129,7 @@ Use `TurnDetectionConfig.Language` for Agora interaction language; it defaults t
 | `NewSpeechmaticsSTT` | `SpeechmaticsSTTOptions` | `Key`, `Language`; deprecated `APIKey` remains supported |
 | `NewElevenLabsSTT` | `ElevenLabsSTTOptions` | `APIKey`; global ElevenLabs ASR |
 | `NewFishAudioSTT` | `FishAudioSTTOptions` | `APIKey`; global Fish Audio ASR |
+| `NewSpekoSTT` | `SpekoSTTOptions` | `APIKey` |
 | `NewDeepgramSTT` | `DeepgramSTTOptions` | `APIKey` for BYOK; none for supported Agora-managed global/default Deepgram models; `Keyterm?` |
 | `NewMicrosoftSTT` | `MicrosoftSTTOptions` | `Key`, `Region`, `Language` |
 | `NewOpenAISTT` | `OpenAISTTOptions` | `APIKey` |

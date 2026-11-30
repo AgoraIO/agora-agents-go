@@ -92,6 +92,54 @@ func TestRequestBodyScenario1BYOKPropertiesShape(t *testing.T) {
 	assert.Equal(t, "wss://api.elevenlabs.io/v1", ttsParams["base_url"])
 }
 
+func TestSpekoVendorStartRequest(t *testing.T) {
+	t.Parallel()
+	stt := vendors.NewSpekoSTT(vendors.SpekoSTTOptions{
+		APIKey:           "asr-key",
+		AdditionalParams: map[string]any{"api_key": "ignored", "custom_option": false},
+	})
+	tts := vendors.NewSpekoTTS(vendors.SpekoTTSOptions{
+		APIKey:           "tts-key",
+		SampleRate:       vendors.SampleRate24kHz,
+		AdditionalParams: map[string]any{"api_key": "ignored", "sample_rate": 16000, "custom_option": false},
+		SkipPatterns:     []int{},
+	})
+	llm := vendors.NewSpekoRouter(vendors.SpekoRouterOptions{APIKey: "llm-key"})
+	agent := NewAgent(testAgoraClient()).WithStt(stt).WithTts(tts).WithLlm(llm).
+		WithTurnDetection(&TurnDetectionConfig{Language: Agora.AsrLanguageZhCn.Ptr()})
+
+	props, err := agent.ToProperties(basePropertiesOpts())
+	require.NoError(t, err)
+	require.NotNil(t, props.Asr.GetSpeko())
+	assert.Equal(t, "asr-key", props.Asr.GetSpeko().GetParams().GetAPIKey())
+	require.NotNil(t, props.Tts.GetSpeko())
+	assert.Equal(t, 24000, props.Tts.GetSpeko().GetParams().GetSampleRate())
+	assert.Equal(t, Agora.String("none"), props.Llm.GetParams().GetReasoningEffort())
+	assert.Equal(t, vendors.SampleRate24kHz, *tts.GetSampleRate())
+
+	payload, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
+	require.NoError(t, err)
+	properties, ok := payload["properties"].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, map[string]any{
+		"vendor":   "speko",
+		"language": "zh-CN",
+		"params":   map[string]any{"api_key": "asr-key", "custom_option": false},
+	}, properties["asr"])
+	assert.Equal(t, map[string]any{
+		"vendor":        "speko",
+		"params":        map[string]any{"api_key": "tts-key", "sample_rate": float64(24000), "custom_option": false},
+		"skip_patterns": []any{},
+	}, properties["tts"])
+	llmConfig, ok := properties["llm"].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, "custom", llmConfig["vendor"])
+	assert.Equal(t, "openai", llmConfig["style"])
+	assert.Equal(t, "https://router.speko.dev/v1/chat/completions", llmConfig["url"])
+	assert.Equal(t, "llm-key", llmConfig["api_key"])
+	assert.Equal(t, map[string]any{"model": "auto", "reasoning_effort": "none"}, llmConfig["params"])
+}
+
 func TestGeneratedFillerWordsPropertiesShape(t *testing.T) {
 	tests := []struct {
 		name        string
