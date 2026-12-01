@@ -106,3 +106,59 @@ func TestHandwrittenResourcesMatchOpenAPISnapshot(t *testing.T) {
 		t.Fatal("session analysis schema missing")
 	}
 }
+
+// Semantic and VAD start-of-speech share the interrupt and prefix-padding
+// controls. Keep both request and response schemas aligned with the snapshot.
+func TestStartOfSpeechSchemasExposeInterruptAndPrefixPadding(t *testing.T) {
+	data, err := os.ReadFile("../openapi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Components struct {
+			Schemas map[string]struct {
+				Properties map[string]struct {
+					AnyOf []struct {
+						Type    string   `json:"type"`
+						Minimum *float64 `json:"minimum"`
+						Maximum *float64 `json:"maximum"`
+					} `json:"anyOf"`
+					Default any `json:"default"`
+				} `json:"properties"`
+			} `json:"schemas"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	want := []struct {
+		field            string
+		min, max, defval float64
+	}{
+		{"interrupt_duration_ms", 120, 1200, 160},
+		{"prefix_padding_ms", 0, 5000, 800},
+	}
+	for _, name := range []string{"SemanticTurnStart", "AgentRequest_SemanticTurnStart", "VadTurnStart", "AgentRequest_VadTurnStart"} {
+		schema, ok := doc.Components.Schemas[name]
+		if !ok {
+			t.Fatalf("snapshot missing %s", name)
+		}
+		for _, w := range want {
+			prop, ok := schema.Properties[w.field]
+			if !ok {
+				t.Errorf("%s lacks %s", name, w.field)
+				continue
+			}
+			if prop.Default != w.defval {
+				t.Errorf("%s.%s default = %v, want %v", name, w.field, prop.Default, w.defval)
+			}
+			if len(prop.AnyOf) != 2 || prop.AnyOf[0].Type != "integer" || prop.AnyOf[1].Type != "null" {
+				t.Errorf("%s.%s must be a nullable integer", name, w.field)
+				continue
+			}
+			if r := prop.AnyOf[0]; r.Minimum == nil || r.Maximum == nil || *r.Minimum != w.min || *r.Maximum != w.max {
+				t.Errorf("%s.%s range drift: %v-%v", name, w.field, r.Minimum, r.Maximum)
+			}
+		}
+	}
+}

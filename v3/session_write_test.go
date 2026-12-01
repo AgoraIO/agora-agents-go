@@ -309,3 +309,46 @@ func TestPreviewPipelinePatchPreservesNullableMode(t *testing.T) {
 		}
 	}
 }
+
+func TestSemanticStartOfSpeechFieldsReachTheWire(t *testing.T) {
+	turnDetection := map[string]any{
+		"start_of_speech": map[string]any{"type": "semantic", "interrupt_duration_ms": 240, "prefix_padding_ms": 600},
+	}
+	calls := 0
+	c := NewClient("app", option.WithBaseURL("https://staging.example"), option.WithHTTPClient(httpFunc(func(r *http.Request) (*http.Response, error) {
+		calls++
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		pipeline := body["pipeline"]
+		if agent, ok := body["agent"].(map[string]any); ok {
+			pipeline = agent["pipeline"]
+		}
+		start := pipeline.(map[string]any)["turn_detection"].(map[string]any)["start_of_speech"].(map[string]any)
+		if start["type"] != "semantic" || start["interrupt_duration_ms"] != float64(240) || start["prefix_padding_ms"] != float64(600) {
+			t.Fatalf("semantic start_of_speech: %#v", start)
+		}
+		if calls == 1 {
+			return reply(201, `{"agent_id":"a1","agent_name":"Semantic","create_ts":1,"update_ts":1}`, nil), nil
+		}
+		return reply(201, `{"agent_session_id":"s1","status":"STARTING","create_ts":1}`, nil), nil
+	})))
+	pipeline := &Pipeline{Mode: "cascaded", TurnDetection: turnDetection}
+	if _, err := c.Agents.Create(context.Background(), AgentCreate{AgentName: "Semantic", Pipeline: pipeline}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Sessions.StartEphemeral(context.Background(), SessionStartEphemeralRequest{Agent: EphemeralAgent{Pipeline: pipeline}, Transport: SessionTransport{Type: "rtc", Channel: "room", SubscribeUIDs: []string{"1002"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 {
+		t.Fatalf("calls = %d", calls)
+	}
+	var decoded Pipeline
+	if err := json.Unmarshal([]byte(`{"mode":"cascaded","turn_detection":{"start_of_speech":{"type":"semantic","interrupt_duration_ms":160,"prefix_padding_ms":800}}}`), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if start := decoded.TurnDetection["start_of_speech"].(map[string]any); start["interrupt_duration_ms"] != float64(160) || start["prefix_padding_ms"] != float64(800) {
+		t.Fatalf("decoded semantic start_of_speech: %#v", start)
+	}
+}

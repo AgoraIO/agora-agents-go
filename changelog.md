@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- Synced the v3 OpenAPI snapshot (`openapi.json` / `openapi.yaml`) with the 2026-11-27 preview API: semantic `pipeline.turn_detection.start_of_speech` now accepts `interrupt_duration_ms` (120–1200, default 160; shorter speech is ignored) and `prefix_padding_ms` (0–5000, default 800; audio kept from before the detected start), matching VAD. `v3.Pipeline.TurnDetection` is an open map, so these fields pass through without a type change.
+
 ## [v3.0.0-alpha.4] — 2026-11-06
 
 ### Changed
