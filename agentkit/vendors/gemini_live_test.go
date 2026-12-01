@@ -1,0 +1,43 @@
+package vendors
+
+import (
+	"reflect"
+	"testing"
+)
+
+func TestGeminiLiveModelTable(t *testing.T) {
+	want := map[string]geminiLiveModel{
+		GeminiLiveModel38Live:                 {},
+		GeminiLiveModel38LiveExtendedThinking: {extendedThinking: true},
+		GeminiLiveModel4Live:                  {preview: true, extendedThinking: true},
+		GeminiLiveModel4LiveTranslate:         {preview: true},
+	}
+	// The table holds exactly these entries; any other model name, including
+	// retired EAP names, falls back to the legacy builder and production.
+	if !reflect.DeepEqual(geminiLiveModels, want) {
+		t.Fatalf("geminiLiveModels = %+v, want exactly %+v", geminiLiveModels, want)
+	}
+	for model, want := range want {
+		entry, ok := lookupGeminiLiveModel(model)
+		if !ok || entry != want {
+			t.Fatalf("%s = %+v, %v; want %+v", model, entry, ok, want)
+		}
+		if IsGeminiLiveEAPModel(model) != want.preview {
+			t.Fatalf("IsGeminiLiveEAPModel(%s) != %v", model, want.preview)
+		}
+	}
+	if GeminiLiveModel4Live != "gemini-4-live" || GeminiLiveModel4LiveTranslate != "gemini-4-live-translate" {
+		t.Fatalf("EAP model strings changed: %q, %q", GeminiLiveModel4Live, GeminiLiveModel4LiveTranslate)
+	}
+	// Prefixed variants of the EAP names are not in the table.
+	for _, model := range []string{"", "future-live-model", "gemini-2.0-flash-live", "models/gemini-4-live", "models/gemini-4-live-translate"} {
+		if _, ok := lookupGeminiLiveModel(model); ok || IsGeminiLiveEAPModel(model) {
+			t.Fatalf("%q must not be in the model table", model)
+		}
+	}
+	for alias, target := range geminiLiveModelAliases {
+		if _, ok := geminiLiveModels[target]; !ok {
+			t.Fatalf("alias %q points at %q, which is not in geminiLiveModels", alias, target)
+		}
+	}
+}

@@ -10,7 +10,7 @@ The MLLM flow uses a single multimodal model to process audio input and generate
 
 ## Enabling MLLM Mode
 
-Call `WithMllm(vendor)` to enable MLLM mode. The builder sets `mllm.enable = true` automatically. Use `agentkit` plus `agentkit/vendors` for global providers, and `agentkit/cn` plus `agentkit/cn/vendors` for mainland China Qwen Omni.
+Call `WithMllm(vendor)` to enable MLLM mode. The SDK sends `advanced_features.enable_mllm = true` automatically, merged with any advanced features you set, and never sends `mllm.enable`: when `mllm.enable` is in the request, the agent does not publish RTM `message.metrics` (TTFB) events (currently a known Conversational AI API bug, reported to the API team; only Gemini Live was verified). An `enable` key in a hand-written MLLM config is dropped for the same reason. Use `agentkit` plus `agentkit/vendors` for global providers, and `agentkit/cn` plus `agentkit/cn/vendors` for mainland China Qwen Omni.
 
 Every MLLM vendor option accepts typed `Tools` and `McpServers`. They serialize at
 `mllm.tools` and `mllm.mcp_servers`; enable their execution with `WithTools(true)`.
@@ -77,7 +77,7 @@ func main() {
 
 ## Gemini Live Example
 
-Use `NewGeminiLive` for existing Gemini Live models and both Gemini 3.8 models. All model IDs use production routing; Extended Thinking also accepts `ThinkingLevel`. The former preview exports remain available for source compatibility only. See the [Preview Endpoint guide](./preview-endpoint.md).
+Use `NewGeminiLive` for existing Gemini Live models and both Gemini 3.8 models. All model IDs use production routing except the [Gemini Live EAP models](./preview-endpoint.md#gemini-live-eap-models) `gemini-4-live` and `gemini-4-live-translate`. Extended Thinking and `gemini-4-live` also accept `ThinkingLevel`. The former preview exports remain available for source compatibility only. See the [Preview Endpoint guide](./preview-endpoint.md).
 
 ```go
 agent := agentkit.NewAgent(client).WithMllm(
@@ -184,4 +184,4 @@ These exist because Go does not allow taking the address of a literal value (`&t
 | Vendors required | LLM + TTS (STT optional) | MLLM only |
 | Audio processing | Three-step chain | Single model, end-to-end |
 | Latency | Higher (3 network hops) | Lower (1 network hop) |
-| `mllm.enable` | Not set or `false` | Must be `Agora.Bool(true)` |
+| `advanced_features.enable_mllm` | Not sent | Set to `true` by the SDK (`mllm.enable` is never sent) |

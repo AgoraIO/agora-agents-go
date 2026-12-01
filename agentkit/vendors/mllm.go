@@ -493,7 +493,9 @@ func (x *XaiGrok) ToConfig() map[string]interface{} {
 type GeminiLiveOptions struct {
 	APIKey string
 	Model  string
-	// ThinkingLevel is sent only for the 3.8 extended-thinking model.
+	// ThinkingLevel is sent as params.thinking_level only for the
+	// extended-thinking models, models/gemini-3.8-live-extended-thinking and
+	// gemini-4-live, and omitted when empty.
 	ThinkingLevel string
 	// LanguageCodes is sent as params.language_codes for Gemini 3.8.
 	LanguageCodes    []string
@@ -516,6 +518,15 @@ type GeminiLiveOptions struct {
 	// McpServers configures MCP servers available to Gemini Live.
 	McpServers    []*Agora.McpServer
 	TurnDetection *Agora.MllmTurnDetection
+	// TranslateTo is sent as params.translate_to whenever it is set, for any
+	// model. It switches the gemini-4-live-translate EAP model to speech
+	// translation. Codes are a vendor allow-list that the SDK does not
+	// validate: es and pt-BR work, es-ES does not. A rejected code closes the
+	// session mid-stream with a 1007.
+	TranslateTo string
+	// EchoTargetLanguage is sent as params.echo_target_language whenever it is
+	// set, for any model.
+	EchoTargetLanguage *bool
 }
 
 type GeminiLive struct {
@@ -540,7 +551,7 @@ func NewGeminiLive(opts GeminiLiveOptions) *GeminiLive {
 }
 
 func (g *GeminiLive) ToConfig() map[string]interface{} {
-	if g.options.Model == GeminiLiveModel38Live || g.options.Model == GeminiLiveModel38LiveExtendedThinking {
+	if _, ok := lookupGeminiLiveModel(g.options.Model); ok {
 		return buildGemini38Config(g.options)
 	}
 	params := map[string]interface{}{}
@@ -568,6 +579,12 @@ func (g *GeminiLive) ToConfig() map[string]interface{} {
 	}
 	if g.options.HttpOptions != nil {
 		params["http_options"] = g.options.HttpOptions
+	}
+	if g.options.TranslateTo != "" {
+		params["translate_to"] = g.options.TranslateTo
+	}
+	if g.options.EchoTargetLanguage != nil {
+		params["echo_target_language"] = *g.options.EchoTargetLanguage
 	}
 
 	config := map[string]interface{}{
