@@ -993,7 +993,8 @@ func convertTurnMap(m map[string]interface{}, interruption *InterruptionConfig) 
 						bad = append(bad, "turnDetection.config."+key+"."+k)
 					}
 				}
-				if wait, ok := part["max_wait_ms"].(float64); ok && wait < 500 {
+				// -1 means wait with no timeout; otherwise the API floor is 500 ms.
+				if wait, ok := part["max_wait_ms"].(float64); ok && wait != -1 && wait < 500 {
 					bad = append(bad, "turnDetection.config."+key+".max_wait_ms")
 				}
 				out[key] = part
