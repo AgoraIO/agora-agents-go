@@ -13,6 +13,64 @@ const (
 // The low-latency Gemini voice model is the default.
 const GeminiLiveDefaultModel = GeminiLiveModel38Live
 
+// Gemini Live EAP models. They are served only by the preview endpoint.
+// GeminiLiveModel4Live accepts GeminiLiveOptions.ThinkingLevel.
+// GeminiLiveModel4LiveTranslate is Live Translate: set
+// GeminiLiveOptions.TranslateTo to use it.
+const (
+	GeminiLiveModel4Live          = "gemini-4-live"
+	GeminiLiveModel4LiveTranslate = "gemini-4-live-translate"
+)
+
+// geminiLiveModel is one row of the Gemini Live model table.
+type geminiLiveModel struct {
+	// preview routes the session to the preview endpoint with
+	// agora-feature: gemini. The request body is the GA body either way.
+	preview bool
+	// extendedThinking sends GeminiLiveOptions.ThinkingLevel as
+	// params.thinking_level. Other models never send thinking_level.
+	extendedThinking bool
+}
+
+// geminiLiveModels is the single source of truth for Gemini Live model names
+// that use the 3.8 wire envelope. ToConfig uses it to pick the 3.8 builder, and
+// agentkit preview routing uses it, through IsGeminiLiveEAPModel, to send
+// preview models to the preview endpoint. A model missing from the table uses
+// the legacy builder and production routing.
+var geminiLiveModels = map[string]geminiLiveModel{
+	GeminiLiveModel38Live:                 {},
+	GeminiLiveModel38LiveExtendedThinking: {extendedThinking: true},
+	GeminiLiveModel4Live:                  {preview: true, extendedThinking: true},
+	GeminiLiveModel4LiveTranslate:         {preview: true},
+}
+
+// geminiLiveModelAliases maps an alternative model name to a row of
+// geminiLiveModels. An alias builds and routes exactly like its target, and
+// params.model is sent as the caller wrote it. When an EAP model gets its
+// public name, add the public name to geminiLiveModels and move the old name
+// here, for example:
+//
+//	"<old name>": "<public name>", // Deprecated: use the public name.
+var geminiLiveModelAliases = map[string]string{}
+
+// lookupGeminiLiveModel resolves a model name, following one alias hop, to its
+// row in geminiLiveModels.
+func lookupGeminiLiveModel(model string) (geminiLiveModel, bool) {
+	model = strings.TrimSpace(model)
+	if target, ok := geminiLiveModelAliases[model]; ok {
+		model = target
+	}
+	entry, ok := geminiLiveModels[model]
+	return entry, ok
+}
+
+// IsGeminiLiveEAPModel reports whether a model, or an alias of one, requires
+// the preview endpoint. It reads the Gemini Live model table.
+func IsGeminiLiveEAPModel(model string) bool {
+	entry, ok := lookupGeminiLiveModel(model)
+	return ok && entry.preview
+}
+
 // Gemini extended-thinking reasoning budgets.
 const (
 	GeminiThinkingLevelLow    = "low"
@@ -26,7 +84,8 @@ const GeminiLiveURL = "https://generativelanguage.googleapis.com"
 // GeminiLivePreviewURL is retained for source compatibility with preview callers.
 const GeminiLivePreviewURL = GeminiLiveURL
 
-// buildGemini38Config assembles the 3.8 production wire envelope.
+// buildGemini38Config assembles the 3.8 wire envelope. Every model in
+// geminiLiveModels, preview or GA, gets the same envelope and defaults.
 func buildGemini38Config(o GeminiLiveOptions) map[string]interface{} {
 	model := strings.TrimSpace(o.Model)
 	if model == "" {
@@ -48,7 +107,7 @@ func buildGemini38Config(o GeminiLiveOptions) map[string]interface{} {
 	delete(params, "api_key")
 	params["model"] = model
 	params["voice"] = voice
-	if model == GeminiLiveModel38LiveExtendedThinking {
+	if entry, _ := lookupGeminiLiveModel(model); entry.extendedThinking {
 		if o.ThinkingLevel != "" {
 			params["thinking_level"] = o.ThinkingLevel
 		}
@@ -59,6 +118,13 @@ func buildGemini38Config(o GeminiLiveOptions) map[string]interface{} {
 	// to xAI Grok.
 	if o.LanguageCodes != nil {
 		params["language_codes"] = o.LanguageCodes
+	}
+
+	if o.TranslateTo != "" {
+		params["translate_to"] = o.TranslateTo
+	}
+	if o.EchoTargetLanguage != nil {
+		params["echo_target_language"] = *o.EchoTargetLanguage
 	}
 
 	if o.Instructions != "" {

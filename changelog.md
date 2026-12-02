@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [v2.16.0] — 2026-12-03
+
+### Added
+
+- **Gemini Live EAP models** — `NewGeminiLive` now supports the preview models `gemini-4-live` (`GeminiLiveModel4Live`) and `gemini-4-live-translate` (`GeminiLiveModel4LiveTranslate`). `gemini-4-live` accepts `ThinkingLevel` (`low`, `medium`, `high`), sent as `params.thinking_level` exactly as for `models/gemini-3.8-live-extended-thinking` and omitted when unset. `gemini-4-live-translate` is Live Translate. They follow the GA Gemini 3.8 path exactly: same builder, same defaults, and the same start body as `models/gemini-3.8-live` apart from `params.model`. Only the route differs, and it is chosen by model name.
+- **Gemini Live model table** — One table in `agentkit/vendors/gemini_live.go` maps each model name to `{preview, extendedThinking}`. It picks the 3.8 builder in `ToConfig`, decides whether `thinking_level` is sent, and drives preview routing through `IsGeminiLiveEAPModel`. Alias rows resolve to the same entry, so a future rename can keep the old name as a deprecated alias.
+- **Gemini translation options** — `TranslateTo` and `EchoTargetLanguage` send `params.translate_to` and `params.echo_target_language` whenever they are set, for any model. `gemini-4-live-translate` uses them for Live Translate.
+- **Gemini EAP routing** — Sessions using these models, including hand-written configs, use the preview endpoint with `agora-feature: gemini` for the full session lifecycle. Other Gemini Live models keep production routing.
+- **Stateless preview routing** — `AgoraClient.PreviewRequestOptions(features...)` returns per-call options that route a generated-client call, such as `Agents.Stop` by agent ID, to the preview endpoint with the `agora-feature` gate pinned in the HTTP client. It matches TypeScript `createPreviewRoute` and Python `create_preview_session_clients`.
+
+### Changed
+
+- EAP preview routing now targets `https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent`. The legacy `https://partner.ai.agora.io/preview/api/conversational-ai-agent` preview environment is deprecated.
+
+### Fixed
+
+- **MLLM RTM metrics** — MLLM sessions now enable MLLM mode with `advanced_features.enable_mllm: true` and no longer send `mllm.enable`. With `mllm.enable` in the start body, alone or together with `enable_mllm`, the agent never published RTM `message.metrics` (TTFB) events, although audio and transcripts worked. This applies to every MLLM vendor (Gemini Live GA and EAP models, OpenAI Realtime, GPT Live, Vertex AI, Azure, xAI, Qwen Omni) in every area, on production and preview routes. `enable_mllm` is merged into caller-supplied `advanced_features` without dropping keys such as `enable_rtm` or `enable_tools`; an `enable` key in a hand-written MLLM config is dropped; cascading sessions never receive `enable_mllm`. This reverses the v1.4.0 change that moved the flag to `mllm.enable`. The metrics suppression is currently a known Conversational AI API bug and has been reported to the API team; the SDK may return to `mllm.enable` once it is fixed. Only Gemini Live was verified.
+
 ## [v2.15.0] — 2026-11-19
 
 ### Breaking Changes
