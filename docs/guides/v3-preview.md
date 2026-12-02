@@ -16,7 +16,7 @@ Set the project App ID and a REST token. The default API origin is `https://prev
 export AGORA_APP_ID='your-project-app-id'
 export AGORA_REST_TOKEN='your-rest-token'
 # Optional origin override; omit to use https://preview.ai.agora.io
-export AGORA_V3_BASE_URL='https://preview.ai.agora.io'
+export AGORA_AGENTS_V3_BASE_URL='https://preview.ai.agora.io'
 ```
 
 Save as `main.go` and run `go run main.go`. This makes a read-only list request:
@@ -40,7 +40,7 @@ func main() {
         Area: option.AreaUS,
         AppID: os.Getenv("AGORA_APP_ID"),
         Token: os.Getenv("AGORA_REST_TOKEN"),
-        V3: &agentkit.V3Options{BaseURL: os.Getenv("AGORA_V3_BASE_URL")},
+        V3: &agentkit.V3Options{BaseURL: os.Getenv("AGORA_AGENTS_V3_BASE_URL")},
     })
     page, err := c.V3.Agents.List(context.Background(), v3.ListOptions{Limit: 10})
     if err != nil { log.Fatal(err) }

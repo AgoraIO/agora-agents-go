@@ -258,3 +258,28 @@ func TestVariableOptionsRequireJSONSemanticUniqueness(t *testing.T) {
 		})
 	}
 }
+
+func TestConvertTurnMapMaxWaitAcceptsNoTimeoutSentinel(t *testing.T) {
+	build := func(wait float64) (map[string]any, []string) {
+		return convertTurnMap(map[string]interface{}{
+			"config": map[string]interface{}{
+				"end_of_speech": map[string]interface{}{
+					"mode":            "semantic",
+					"semantic_config": map[string]interface{}{"max_wait_ms": wait},
+				},
+			},
+		}, nil)
+	}
+	for _, wait := range []float64{-1, 500} {
+		out, bad := build(wait)
+		if len(bad) != 0 {
+			t.Fatalf("max_wait_ms %v rejected: %v", wait, bad)
+		}
+		if got := out["end_of_speech"].(map[string]any)["max_wait_ms"]; got != wait {
+			t.Fatalf("max_wait_ms = %v, want %v", got, wait)
+		}
+	}
+	if _, bad := build(499); len(bad) != 1 || bad[0] != "turnDetection.config.end_of_speech.max_wait_ms" {
+		t.Fatalf("max_wait_ms 499 should be rejected, got %v", bad)
+	}
+}
