@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [v2.17.0] — 2026-12-03
+
+### Added
+
+- **Speko ASR and TTS** — Added the global `NewSpekoSTT` and `NewSpekoTTS` providers and typed Speko variants in the generated SDK. Recognition language follows the agent's turn-detection configuration. TTS requires an output sample rate and supports optional skip patterns.
+- **Speko LLM** — Added the global `NewSpekoLLM` provider with an OpenAI-compatible configuration. It defaults to the `auto` model and reasoning effort `none`. The generated LLM parameters also expose `ReasoningEffort`.
+
+### Breaking Changes
+
+- **Generated visitor interfaces** — Implementations of `AsrVisitor` and `TtsVisitor` now require `VisitSpeko(*SpekoAsr) error` and `VisitSpeko(*SpekoTts) error`, respectively.
+
 ## [v2.16.0] — 2026-12-03
 
 ### Added
