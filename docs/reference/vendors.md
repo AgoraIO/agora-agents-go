@@ -216,14 +216,14 @@ Panics if `APIKey`, `Model`, or `BaseURL` is empty.
 
 Use `NewXaiLLM` for xAI Grok chat-completions style LLM integrations in the global/default vendor package. It emits `vendor: "xai"` with OpenAI-compatible request formatting.
 
-### NewSpekoRouter
+### NewSpekoLLM
 
 <!-- snippet: fragment -->
 ```go
-func NewSpekoRouter(opts SpekoRouterOptions) *SpekoRouter
+func NewSpekoLLM(opts SpekoLLMOptions) *SpekoLLM
 ```
 
-Speko Router uses `llm.vendor = "custom"` and `llm.style = "openai"`. The default reasoning effort `none` disables reasoning for low-latency voice interactions.
+Speko LLM uses `llm.vendor = "custom"` and `llm.style = "openai"`. The default reasoning effort `none` disables reasoning for low-latency voice interactions.
 
 | Field | Type | Required | Default |
 |---|---|---|---|
@@ -237,7 +237,7 @@ Speko Router uses `llm.vendor = "custom"` and `llm.style = "openai"`. The defaul
 
 <!-- snippet: fragment -->
 ```go
-llm := vendors.NewSpekoRouter(vendors.SpekoRouterOptions{APIKey: "<speko-key>"})
+llm := vendors.NewSpekoLLM(vendors.SpekoLLMOptions{APIKey: "<speko-key>"})
 ```
 
 ---

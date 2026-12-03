@@ -54,7 +54,7 @@ type Avatar interface {
 | `NewAmazonBedrock` | `AmazonBedrockOptions` | `AccessKey`, `SecretKey`, `Region`, `Model` | — |
 | `NewDify` | `DifyOptions` | `APIKey`, `URL`, `Model` | — |
 | `NewCustomLLM` | `CustomLLMOptions` | `APIKey`, `BaseURL`, `Model` | — |
-| `NewSpekoRouter` | `SpekoRouterOptions` | `APIKey` | `auto` |
+| `NewSpekoLLM` | `SpekoLLMOptions` | `APIKey` | `auto` |
 
 <!-- snippet: fragment -->
 ```go
