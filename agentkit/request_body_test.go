@@ -104,7 +104,7 @@ func TestSpekoVendorStartRequest(t *testing.T) {
 		AdditionalParams: map[string]any{"api_key": "ignored", "sample_rate": 16000, "custom_option": false},
 		SkipPatterns:     []int{},
 	})
-	llm := vendors.NewSpekoRouter(vendors.SpekoRouterOptions{APIKey: "llm-key"})
+	llm := vendors.NewSpekoLLM(vendors.SpekoLLMOptions{APIKey: "llm-key"})
 	agent := NewAgent(testAgoraClient()).WithStt(stt).WithTts(tts).WithLlm(llm).
 		WithTurnDetection(&TurnDetectionConfig{Language: Agora.AsrLanguageZhCn.Ptr()})
 
