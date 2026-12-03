@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
 	"github.com/AgoraIO/agora-agents-go/v2/core"
 	"github.com/AgoraIO/agora-agents-go/v2/option"
 )
@@ -18,7 +19,7 @@ import (
 // corresponding production vendor module.
 
 // PreviewAPIBaseURL is the base URL that serves the preview providers.
-const PreviewAPIBaseURL = "https://partner.ai.agora.io/preview/api/conversational-ai-agent"
+const PreviewAPIBaseURL = "https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent"
 
 // PreviewFeatureHeader opts a request into a preview provider family.
 //
@@ -26,6 +27,9 @@ const PreviewAPIBaseURL = "https://partner.ai.agora.io/preview/api/conversationa
 // gateway without it is not rejected — it is routed to the production
 // environment, where the preview providers do not exist.
 const PreviewFeatureHeader = "agora-feature"
+
+// PreviewFeatureGemini gates the Gemini Live EAP models.
+const PreviewFeatureGemini = "gemini"
 
 // PreviewFeatureGeminiLive is retained for source compatibility with former
 // Gemini preview integrations. Gemini ASR, Live, and TTS use production routing
@@ -104,6 +108,13 @@ func requiredPreviewFeatures(properties map[string]interface{}, previewVendors m
 		if vendor, ok := asr["vendor"].(string); ok {
 			if feature, found := previewVendors[vendor]; found {
 				add(feature)
+			}
+		}
+	}
+	if mllm, ok := properties["mllm"].(map[string]interface{}); ok && mllm["vendor"] == "gemini" {
+		if params, ok := mllm["params"].(map[string]interface{}); ok {
+			if model, ok := params["model"].(string); ok && vendors.IsGeminiLiveEAPModel(model) {
+				add(PreviewFeatureGemini)
 			}
 		}
 	}

@@ -190,3 +190,25 @@ func (c *AgoraClient) StopAgent(ctx context.Context, agentID string) error {
 	}
 	return nil
 }
+
+// PreviewRequestOptions returns per-call options that route a request to
+// PreviewAPIBaseURL with the agora-feature gate set to features. It is the Go
+// counterpart of the TypeScript createPreviewRoute and the Python
+// create_preview_session_clients helpers.
+//
+// AgentSession applies this routing automatically. Use these options for
+// stateless calls that have no session body to detect preview models from,
+// such as stopping a Gemini Live EAP agent by ID after a server restart:
+//
+//	opts := append([]option.RequestOption{option.WithToken(token)},
+//	    c.PreviewRequestOptions(agentkit.PreviewFeatureGemini)...)
+//	err := c.Agents.Stop(ctx, &Agora.StopAgentsRequest{Appid: appID, AgentID: id}, opts...)
+//
+// The gate is pinned by a wrapper around the client's HTTPClient, so a per-call
+// option.WithHTTPHeader cannot remove it. Pass these options after any
+// option.WithHTTPClient or option.WithBaseURL of your own, because a later
+// option of either kind replaces the preview routing. With no features it
+// returns nil and the request stays on the production endpoint.
+func (c *AgoraClient) PreviewRequestOptions(features ...string) []option.RequestOption {
+	return previewRequestOptions(features, c.httpClient, false)
+}

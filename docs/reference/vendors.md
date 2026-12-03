@@ -1159,7 +1159,7 @@ Panics if `APIKey` or `URL` is empty, or if `TurnDetection` is nil. Azure OpenAI
 
 ### NewGeminiLive
 
-`NewGeminiLive` supports existing Gemini Live models and both public Gemini 3.8 voice models. Every model ID uses production routing and `greeting_message`. `GeminiLivePreviewURL` remains exported for source compatibility only; it does not enable preview routing. See [Preview Endpoint](../guides/preview-endpoint.md).
+`NewGeminiLive` supports existing Gemini Live models, both public Gemini 3.8 voice models, and the preview models `gemini-4-live` (`GeminiLiveModel4Live`) and `gemini-4-live-translate` (`GeminiLiveModel4LiveTranslate`). The preview models route to the preview endpoint with `agora-feature: gemini`; every other model ID uses production routing. All use `greeting_message`. `GeminiLivePreviewURL` remains exported for source compatibility only; it does not enable preview routing. See [Preview Endpoint](../guides/preview-endpoint.md).
 
 <!-- snippet: fragment -->
 ```go
@@ -1174,7 +1174,7 @@ Panics if `APIKey` is empty. An empty `Model` defaults to `models/gemini-3.8-liv
 | ------------------ | -------------------------- | -------- | ------- | ----------- |
 | `APIKey`           | `string`                   | Yes      | —       | Google AI API key |
 | `Model`            | `string`                   | No       | `models/gemini-3.8-live` | Gemini Live model identifier |
-| `ThinkingLevel`    | `string`                   | No       | —       | `low`, `medium`, or `high`; sent only for the 3.8 Extended Thinking ID |
+| `ThinkingLevel`    | `string`                   | No       | —       | `low`, `medium`, or `high`; sent as `params.thinking_level` only for `models/gemini-3.8-live-extended-thinking` and `gemini-4-live`, omitted when empty |
 | `LanguageCodes`    | `[]string`                 | No       | —       | 3.8 language codes in `mllm.params.language_codes` |
 | `URL`              | `string`                   | No       | Model-specific endpoint | Custom endpoint; 3.8 defaults to the Gemini Developer API host without preview gateway routing |
 | `Instructions`     | `string`                   | No       | —       | System instruction |
@@ -1185,6 +1185,8 @@ Panics if `APIKey` is empty. An empty `Model` defaults to `models/gemini-3.8-liv
 | `OutputModalities` | `[]string`                 | No       | —       | Output modalities |
 | `Messages`         | `[]map[string]interface{}` | No       | —       | Conversation messages |
 | `AdditionalParams` | `map[string]interface{}`   | No       | —       | Additional Gemini params |
+| `TranslateTo`      | `string`                   | No       | —       | Target language, sent as `params.translate_to`; used by `gemini-4-live-translate` |
+| `EchoTargetLanguage` | `*bool`                  | No       | —       | Sent as `params.echo_target_language`; used by `gemini-4-live-translate` |
 | `Tools`            | `[]*Agora.LlmTool`          | No       | —       | Inline REST tools exposed to the MLLM |
 | `McpServers`       | `[]*Agora.McpServer`        | No       | —       | MCP servers exposed to the MLLM |
 | `TurnDetection`    | `*Agora.MllmTurnDetection` | No | — | MLLM turn detection configuration; overrides top-level turn detection |
