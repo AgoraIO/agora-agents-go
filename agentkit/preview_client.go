@@ -28,7 +28,7 @@ const PreviewAPIBaseURL = "https://us-west-1-preview.ai.agora.io/api/conversatio
 // environment, where the preview providers do not exist.
 const PreviewFeatureHeader = "agora-feature"
 
-// PreviewFeatureGemini gates the Gemini Live EAP models.
+// PreviewFeatureGemini gates the Gemini ASR and Gemini Live MLLM EAP models.
 const PreviewFeatureGemini = "gemini"
 
 // PreviewFeatureGeminiLive is retained for source compatibility with former
@@ -75,8 +75,10 @@ func previewRequestOptions(features []string, inner core.HTTPClient, debug bool)
 	}
 }
 
-// previewASRVendors are served only by the preview endpoint.
-var previewASRVendors = map[string]string{}
+// previewASRVendors maps ASR vendors to their preview features.
+var previewASRVendors = map[string]string{
+	"gemini": PreviewFeatureGemini,
+}
 
 // ApplyPreviewShape is retained for source compatibility with the former
 // Gemini preview integration. Gemini Live requests now keep the production
@@ -104,9 +106,12 @@ func requiredPreviewFeatures(properties map[string]interface{}, previewVendors m
 		features = append(features, feature)
 	}
 
-	if asr, ok := properties["asr"].(map[string]interface{}); ok {
-		if vendor, ok := asr["vendor"].(string); ok {
-			if feature, found := previewVendors[vendor]; found {
+	asr, _ := properties["asr"].(map[string]interface{})
+	if vendor, ok := asr["vendor"].(string); ok {
+		if feature, found := previewVendors[vendor]; found {
+			params, _ := asr["params"].(map[string]interface{})
+			model, _ := params["model"].(string)
+			if vendor != "gemini" || vendors.IsGeminiASREAPModel(model) {
 				add(feature)
 			}
 		}

@@ -336,6 +336,18 @@ func (g *GoogleSTT) ToConfig() map[string]interface{} {
 // The name is retained for compatibility with the Gemini ASR preview API.
 const GeminiSTTModel35Live = "gemini-3.5-transcribe-live"
 
+// geminiASRPreviewModels lists the Gemini ASR model IDs that use the preview endpoint.
+var geminiASRPreviewModels = map[string]struct{}{
+	"gemini-transcribe-live-1": {},
+	"gemini-transcribe-1":      {},
+}
+
+// IsGeminiASREAPModel reports whether the model requires the preview endpoint.
+func IsGeminiASREAPModel(model string) bool {
+	_, allowed := geminiASRPreviewModels[model]
+	return allowed
+}
+
 // GeminiTranscriptionMode controls how Gemini formats ASR transcripts.
 type GeminiTranscriptionMode = Agora.GeminiAsrParamsMode
 
