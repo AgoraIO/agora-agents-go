@@ -815,6 +815,8 @@ func NewGeminiSTT(opts GeminiSTTOptions) *GeminiSTT
 
 Panics if `APIKey` is empty. `Model` defaults to `gemini-3.5-transcribe-live`.
 
+Set `Model` to `gemini-transcribe-live-1` or `gemini-transcribe-1` to route the session to the preview endpoint with `agora-feature: gemini`. Other model IDs use the configured regional production endpoint. [Gemini ASR preview models](../guides/preview-endpoint.md#gemini-asr-preview-models)
+
 #### GeminiSTTOptions
 
 | Field | Type | Required | Description |
