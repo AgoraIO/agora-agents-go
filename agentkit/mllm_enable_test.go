@@ -33,8 +33,8 @@ func TestMLLMEnabledViaAdvancedFeaturesOnWire(t *testing.T) {
 		"gemini-ga/" + vendors.GeminiLiveModel38Live:                 {Model: vendors.GeminiLiveModel38Live},
 		"gemini-ga/" + vendors.GeminiLiveModel38LiveExtendedThinking: {Model: vendors.GeminiLiveModel38LiveExtendedThinking},
 	}
-	for _, model := range geminiEAPModels {
-		cases["gemini-eap/"+model] = vendors.GeminiLiveOptions{Model: model}
+	for _, model := range geminiPreviewModels {
+		cases["gemini-preview/"+model] = vendors.GeminiLiveOptions{Model: model}
 	}
 	for name, opts := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -119,7 +119,7 @@ func TestMLLMEnableFlagMergesWithCallerAdvancedFeatures(t *testing.T) {
 		assertMLLMEnabledViaAdvancedFeatures(t, props, map[string]interface{}{"enable_mllm": true, "enable_rtm": true})
 	})
 
-	t.Run("gemini eap session keeps tools and rtm", func(t *testing.T) {
+	t.Run("gemini preview session keeps tools and rtm", func(t *testing.T) {
 		_, body := startGeminiLive(t, func(a *Agent) *Agent {
 			return a.WithAdvancedFeatures(&AdvancedFeatures{EnableRtm: &enableRTM}).WithTools(true)
 		}, vendors.GeminiLiveOptions{Model: vendors.GeminiLiveModel4Live})
@@ -195,10 +195,10 @@ func TestCascadingSessionHasNoEnableMLLM(t *testing.T) {
 	})
 }
 
-// TestGeminiEAPRoutingWithEnableMLLM checks that the EAP models still go to the
+// TestGeminiPreviewRoutingWithEnableMLLM checks that the preview models still go to the
 // preview host with agora-feature: gemini, and that their body, including
 // advanced_features.enable_mllm, equals the GA body apart from params.model.
-func TestGeminiEAPRoutingWithEnableMLLM(t *testing.T) {
+func TestGeminiPreviewRoutingWithEnableMLLM(t *testing.T) {
 	enableRTM := true
 	configure := func(a *Agent) *Agent {
 		return a.WithAdvancedFeatures(&AdvancedFeatures{EnableRtm: &enableRTM})
@@ -207,7 +207,7 @@ func TestGeminiEAPRoutingWithEnableMLLM(t *testing.T) {
 	if got := gaRec.requests[0].Header.Get(PreviewFeatureHeader); got != "" {
 		t.Fatalf("GA request sent %s = %q", PreviewFeatureHeader, got)
 	}
-	for _, model := range geminiEAPModels {
+	for _, model := range geminiPreviewModels {
 		t.Run(model, func(t *testing.T) {
 			rec, body := startGeminiLive(t, configure, vendors.GeminiLiveOptions{Model: model})
 			req := rec.requests[0]
@@ -223,7 +223,7 @@ func TestGeminiEAPRoutingWithEnableMLLM(t *testing.T) {
 			if !reflect.DeepEqual(body, gaBody) {
 				gotJSON, _ := json.Marshal(body)
 				wantJSON, _ := json.Marshal(gaBody)
-				t.Fatalf("EAP body differs from GA body beyond model:\n got %s\nwant %s", gotJSON, wantJSON)
+				t.Fatalf("preview body differs from GA body beyond model:\n got %s\nwant %s", gotJSON, wantJSON)
 			}
 		})
 	}

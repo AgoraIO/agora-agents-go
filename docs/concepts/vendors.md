@@ -142,6 +142,8 @@ Use `TurnDetectionConfig.Language` for Agora interaction language; it defaults t
 
 For Gemini ASR, use `LanguageHints` for candidate transcription languages. The deprecated `LanguageCodes` field remains as a fallback and is ignored when `LanguageHints` is set. `Mode` accepts the generated `GeminiTranscriptionModeSmart` and `GeminiTranscriptionModeVerbatim` values; SMART cannot be combined with word timestamps or diarization.
 
+Set the Gemini ASR model to `gemini-transcribe-live-1` or `gemini-transcribe-1` to use Preview. [Gemini ASR preview models](../guides/preview-endpoint.md#gemini-asr-preview-models)
+
 For Ares, `Keywords` is emitted as top-level `asr.keywords`, while `AdditionalParams` is copied unchanged under `asr.params`.
 
 <!-- snippet: fragment -->
@@ -155,13 +157,14 @@ stt := vendors.NewDeepgramSTT(vendors.DeepgramSTTOptions{
 agent = agent.WithStt(stt)
 ```
 
-> **Gemini Live routing** — All Gemini Live model IDs use the production gateway. `GeminiLivePreviewURL` remains exported for source compatibility, but does not opt requests into preview routing. See [Preview Endpoint](../guides/preview-endpoint.md).
+> **Gemini 3.8 Live routing.** Both Gemini 3.8 Live model IDs use the production gateway. `GeminiLivePreviewURL` remains exported for source compatibility, but does not opt requests into preview routing. See [Preview Endpoint](../guides/preview-endpoint.md).
 
 ## MLLM Vendors
 
 | Constructor | Options Struct | Required Fields | Default Model |
 |---|---|---|---|
 | `NewOpenAIRealtime` | `OpenAIRealtimeOptions` | `APIKey` | `gpt-4o-realtime-preview` |
+| `NewFishAudioRealtime` | `FishAudioRealtimeOptions` | `APIKey`, `Voice` | `realtime-1-mini` (preview; sends `vendor: openai`) |
 | `NewOpenAIGPTLive` | `OpenAIGPTLiveOptions` | `APIKey` | `gpt-live-1` |
 | `NewAzureOpenAIRealtime` (global) | `AzureOpenAIRealtimeOptions` | `APIKey`, `URL`, `TurnDetection` | — |
 | `NewXaiGrok` | `XaiGrokOptions` | `APIKey`, `Model` | — |

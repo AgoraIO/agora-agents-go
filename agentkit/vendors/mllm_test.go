@@ -342,3 +342,64 @@ func TestAzureOpenAIRealtimeValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestFishAudioRealtimeMinimumConfig(t *testing.T) {
+	got := NewFishAudioRealtime(FishAudioRealtimeOptions{APIKey: "fish-key", Voice: "voice-1"}).ToConfig()
+	want := NewOpenAIRealtime(OpenAIRealtimeOptions{
+		APIKey: "fish-key", URL: FishAudioRealtimeURL, Model: FishAudioRealtimeModelMini, Voice: "voice-1",
+		InputAudioTranscription: map[string]interface{}{"model": "whisper-1"},
+	}).ToConfig()
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("config = %#v, want %#v", got, want)
+	}
+	if got["vendor"] != "openai" || got["api_key"] != "fish-key" || got["url"] != "wss://api.fish.audio/v1/realtime" {
+		t.Fatalf("unexpected top level: %#v", got)
+	}
+	params, _ := got["params"].(map[string]interface{})
+	wantParams := map[string]interface{}{
+		"model": "realtime-1-mini", "voice": "voice-1",
+		"input_audio_transcription": map[string]interface{}{"model": "whisper-1"},
+	}
+	if !reflect.DeepEqual(params, wantParams) {
+		t.Fatalf("params = %#v, want %#v", params, wantParams)
+	}
+}
+
+func TestFishAudioRealtimeOverrides(t *testing.T) {
+	msgs := []map[string]interface{}{{"role": "user", "content": "hi"}}
+	transcription := map[string]interface{}{"model": "other"}
+	got := NewFishAudioRealtime(FishAudioRealtimeOptions{
+		APIKey: "k", Voice: "v", InputAudioTranscription: transcription,
+		GreetingMessage: "hello", Messages: msgs,
+	}).ToConfig()
+	want := NewOpenAIRealtime(OpenAIRealtimeOptions{
+		APIKey: "k", URL: FishAudioRealtimeURL, Model: FishAudioRealtimeModelMini, Voice: "v",
+		InputAudioTranscription: transcription, GreetingMessage: "hello", Messages: msgs,
+	}).ToConfig()
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("config = %#v, want %#v", got, want)
+	}
+	if got["greeting_message"] != "hello" {
+		t.Fatalf("greeting_message = %v", got["greeting_message"])
+	}
+	params := got["params"].(map[string]interface{})
+	if !reflect.DeepEqual(params["input_audio_transcription"], transcription) {
+		t.Fatalf("transcription = %v", params["input_audio_transcription"])
+	}
+}
+
+func TestFishAudioRealtimeValidation(t *testing.T) {
+	for name, opts := range map[string]FishAudioRealtimeOptions{
+		"missing APIKey": {Voice: "v"},
+		"missing Voice":  {APIKey: "k"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			defer func() {
+				if recover() == nil {
+					t.Fatal("expected panic")
+				}
+			}()
+			NewFishAudioRealtime(opts)
+		})
+	}
+}

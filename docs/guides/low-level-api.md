@@ -50,13 +50,15 @@ func main() {
 
 ## Stopping By Agent ID
 
-If you need to stop an agent from a separate request handler and do not have the original `AgentSession`, use `StopAgent`. It uses the same app credentials to mint the required ConvoAI REST auth header.
+To stop a production agent by ID from a separate request handler, use `StopAgent`. It uses the same app credentials to mint the required ConvoAI REST auth header.
 
 ```go
 if err := client.StopAgent(ctx, agentID); err != nil {
     return err
 }
 ```
+
+For a preview agent, call `session.Stop(ctx)` when you have the session. When you only have the agent ID, call the generated `Agents.Stop` method with `AgoraClient.PreviewRequestOptions` and the appropriate preview feature. [Preview Endpoint](./preview-endpoint.md#the-header-is-not-overridable)
 
 ## Raw Types
 

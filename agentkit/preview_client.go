@@ -28,8 +28,11 @@ const PreviewAPIBaseURL = "https://us-west-1-preview.ai.agora.io/api/conversatio
 // environment, where the preview providers do not exist.
 const PreviewFeatureHeader = "agora-feature"
 
-// PreviewFeatureGemini gates the Gemini Live EAP models.
+// PreviewFeatureGemini gates the Gemini ASR and Gemini Live MLLM preview models.
 const PreviewFeatureGemini = "gemini"
+
+// PreviewFeatureFishAudio gates Fish Realtime-1 Mini MLLM sessions.
+const PreviewFeatureFishAudio = "fish-audio"
 
 // PreviewFeatureGeminiLive is retained for source compatibility with former
 // Gemini preview integrations. Gemini ASR, Live, and TTS use production routing
@@ -75,8 +78,10 @@ func previewRequestOptions(features []string, inner core.HTTPClient, debug bool)
 	}
 }
 
-// previewASRVendors are served only by the preview endpoint.
-var previewASRVendors = map[string]string{}
+// previewASRVendors maps ASR vendors to their preview features.
+var previewASRVendors = map[string]string{
+	"gemini": PreviewFeatureGemini,
+}
 
 // ApplyPreviewShape is retained for source compatibility with the former
 // Gemini preview integration. Gemini Live requests now keep the production
@@ -104,19 +109,25 @@ func requiredPreviewFeatures(properties map[string]interface{}, previewVendors m
 		features = append(features, feature)
 	}
 
-	if asr, ok := properties["asr"].(map[string]interface{}); ok {
-		if vendor, ok := asr["vendor"].(string); ok {
-			if feature, found := previewVendors[vendor]; found {
+	asr, _ := properties["asr"].(map[string]interface{})
+	if vendor, ok := asr["vendor"].(string); ok {
+		if feature, found := previewVendors[vendor]; found {
+			params, _ := asr["params"].(map[string]interface{})
+			model, _ := params["model"].(string)
+			if vendor != "gemini" || vendors.IsGeminiASRPreviewModel(model) {
 				add(feature)
 			}
 		}
 	}
-	if mllm, ok := properties["mllm"].(map[string]interface{}); ok && mllm["vendor"] == "gemini" {
-		if params, ok := mllm["params"].(map[string]interface{}); ok {
-			if model, ok := params["model"].(string); ok && vendors.IsGeminiLiveEAPModel(model) {
-				add(PreviewFeatureGemini)
-			}
-		}
+	mllm, _ := properties["mllm"].(map[string]interface{})
+	vendor, _ := mllm["vendor"].(string)
+	params, _ := mllm["params"].(map[string]interface{})
+	model, _ := params["model"].(string)
+	if vendor == "gemini" && vendors.IsGeminiLivePreviewModel(model) {
+		add(PreviewFeatureGemini)
+	} else if vendor == "openai" && mllm["url"] == "wss://api.fish.audio/v1/realtime" &&
+		vendors.IsFishAudioRealtimePreviewModel(model) {
+		add(PreviewFeatureFishAudio)
 	}
 	return features
 }

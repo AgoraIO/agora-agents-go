@@ -57,16 +57,16 @@ func startAliasSession(t *testing.T, model string) (*http.Request, map[string]in
 }
 
 // TestGeminiLiveModelAliasRoutesAndBuildsLikeItsTarget registers a future
-// public name as an alias of an EAP model and proves the alias resolves to
+// public name as an alias of an preview model and proves the alias resolves to
 // the same table row: same route, same header, same body except params.model.
 func TestGeminiLiveModelAliasRoutesAndBuildsLikeItsTarget(t *testing.T) {
 	const alias = "gemini-live-public-name"
-	if vendors.IsGeminiLiveEAPModel(alias) {
+	if vendors.IsGeminiLivePreviewModel(alias) {
 		t.Fatal("alias is routed before it is registered")
 	}
 	vendors.AddGeminiLiveModelAliasForTest(t, alias, vendors.GeminiLiveModel4Live)
-	if !vendors.IsGeminiLiveEAPModel(alias) {
-		t.Fatal("registered alias is not an EAP model")
+	if !vendors.IsGeminiLivePreviewModel(alias) {
+		t.Fatal("registered alias is not an preview model")
 	}
 
 	targetConfig := vendors.NewGeminiLive(vendors.GeminiLiveOptions{APIKey: "k", Model: vendors.GeminiLiveModel4Live}).ToConfig()
