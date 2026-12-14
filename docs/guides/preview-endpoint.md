@@ -12,7 +12,10 @@ Everything in this guide is temporary by design. When a preview provider goes GA
 
 ## Using a preview provider
 
-OpenAI GPT Live, Gemini ASR, Gemini TTS, and Gemini Live MLLM models use the production endpoint, except the [Gemini Live EAP models](#gemini-live-eap-models). Historical preview exports remain available for source compatibility and do not enable preview routing.
+OpenAI GPT Live, Gemini TTS, and Gemini Live MLLM models use the production endpoint, except the [Gemini Live EAP models](#gemini-live-eap-models). Historical preview exports remain available for source compatibility and do not enable preview routing.
+
+Select one of the [Gemini ASR preview models](#gemini-asr-preview-models) to use the preview endpoint for Gemini ASR.
+Use [Fish Realtime-1 Mini](#fish-realtime-1-mini) for speech-to-speech over the OpenAI Realtime protocol.
 
 ```go
 agent := agentkit.NewAgent(client).WithMllm(
@@ -45,9 +48,10 @@ agora-feature: <feature-name>
 | `PreviewFeatureLiveModels` | `live-models`   |
 | `PreviewFeatureGeminiLive` | `gemini-live`  |
 | `PreviewFeatureGemini`     | `gemini`        |
+| `PreviewFeatureFishAudio`  | `fish-audio`    |
 
-`PreviewFeatureGemini` gates the Gemini Live EAP models. `PreviewFeatureGeminiLive`, `PreviewFeatureLiveModels`, and `GeminiLivePreviewURL`
-remain exported for source compatibility. Gemini ASR, TTS, and non-EAP Live, as well as
+`PreviewFeatureGemini` gates the Gemini ASR and Gemini Live MLLM EAP models.
+`PreviewFeatureGeminiLive`, `PreviewFeatureLiveModels`, and `GeminiLivePreviewURL` remain exported for source compatibility. Gemini TTS and non-EAP Live, as well as
 GPT Live, use the configured regional production endpoint without an automatic
 gate header. Gemini Live keeps the production `greeting_message` field.
 
@@ -114,14 +118,58 @@ The SDK cannot control the intake node, and this does not affect SDK users becau
 
 ## Session-scoped detection
 
-`RequiredPreviewFeatures` reads the resolved request body rather than the vendor types, so hand-written configs and preset-enriched bodies are covered too. Future ASR preview vendors can be registered in `previewASRVendors`; GPT Live is production-routed and is not registered there. Gemini Live EAP models are detected separately by `IsGeminiLiveEAPModel`, which reads the [Gemini Live model table](#model-table).
+`RequiredPreviewFeatures` reads the resolved request body rather than the vendor types, so hand-written configs and preset-enriched bodies are covered too. Gemini Live EAP models are detected separately by `IsGeminiLiveEAPModel`, which reads the [Gemini Live model table](#model-table).
 
 Routing state is stored on the `AgentSession`, not `AgoraClient`. One client can therefore start GA and preview sessions without leaking the preview host or gate header between them.
 
 ## Preview vendors
 
-Gemini ASR, TTS, non-EAP Live, and GPT Live are production-routed. The preview registry is reserved
-for provider families that have not reached the production gateway yet.
+Gemini TTS, non-EAP Live, and GPT Live are production-routed.
+
+## Gemini ASR preview models
+
+Use `NewGeminiSTT` as the ASR stage in a cascading session. Set `GeminiSTTOptions.Model` to one of these IDs.
+
+- `gemini-transcribe-live-1`
+- `gemini-transcribe-1`
+
+<!-- snippet: fragment -->
+```go
+agent = agent.WithStt(vendors.NewGeminiSTT(vendors.GeminiSTTOptions{
+    APIKey: os.Getenv("GOOGLE_API_KEY"),
+    Model:  "gemini-transcribe-live-1",
+}))
+```
+
+The SDK checks `asr.vendor` and `asr.params.model` in the resolved start request. When the vendor is `gemini` and the model ID matches one of the two IDs exactly, it sends all session requests to the preview endpoint with `agora-feature: gemini`. Both `NewGeminiSTT` and raw ASR configs in `AgentSession` use this rule. Other Gemini ASR model IDs, including the default `gemini-3.5-transcribe-live`, use the configured regional production endpoint. [Preview base URL](#base-url)
+
+Use `session.Stop(ctx)` to stop a preview agent from its session. To stop a Gemini ASR preview agent by ID, pass `PreviewFeatureGemini` to `AgoraClient.PreviewRequestOptions` and call the generated `Agents.Stop` method. With App Credentials, supply a Convo AI REST token on the request. [Request options example](#the-header-is-not-overridable)
+
+## Fish Realtime-1 Mini
+
+Use `NewFishAudioRealtime` with your Fish Audio API key and Fish voice ID.
+
+<!-- snippet: fragment -->
+```go
+agent := agentkit.NewAgent(client).WithMllm(
+    vendors.NewFishAudioRealtime(vendors.FishAudioRealtimeOptions{
+        APIKey: os.Getenv("FISH_AUDIO_API_KEY"),
+        Voice:  os.Getenv("FISH_AUDIO_VOICE_ID"),
+    }),
+)
+session := agent.CreateSession(agentkit.CreateSessionOptions{
+    Channel: "demo", AgentUID: "1", RemoteUIDs: []string{"100"},
+})
+agentID, err := session.Start(ctx)
+```
+
+`Model` defaults to `realtime-1-mini` (`vendors.FishAudioRealtimeModelMini`), `URL` defaults to `wss://api.fish.audio/v1/realtime` (`vendors.FishAudioRealtimeURL`), and `InputAudioTranscription` defaults to `{"model": "whisper-1"}`. `NewFishAudioRealtime` sends `mllm.vendor: "openai"` underneath. `NewOpenAIRealtime` with the Fish URL, the `realtime-1-mini` model, and the same `InputAudioTranscription` produces an identical request body and is equivalent.
+
+The SDK sends `agora-feature: fish-audio` for the full session lifecycle when the resolved start request has `mllm.vendor` set to `openai`, `mllm.params.model` set to `realtime-1-mini`, and `mllm.url` set to `wss://api.fish.audio/v1/realtime`. Hand-written MLLM configurations use the same rule.
+
+`InputAudioTranscription` with `model: whisper-1` enables transcription of the caller's speech, and `NewFishAudioRealtime` sets it by default. A value you pass replaces the default. Fish omits the caller's transcript for spoken turns without it. For real-time transcript delivery over RTM, pass an `agentkit.AdvancedFeatures` with `EnableRtm` set to a pointer to `true` to `agent.WithAdvancedFeatures`.
+
+Use `session.Stop(ctx)` from a running session. When you only have the agent ID, pass `client.PreviewRequestOptions(agentkit.PreviewFeatureFishAudio)` to the generated `Agents.Get` or `Agents.Stop` call. With App Credentials, include a Convo AI REST token in those request options. [Request options example](#the-header-is-not-overridable)
 
 ## The vendor type is not the whole wire shape
 
@@ -163,11 +211,11 @@ The shared routing mechanism remains in `agentkit/preview_client.go`; provider-s
 
 1. Add a `PreviewFeature*` constant in `preview_client.go`. The value is what goes in the `agora-feature` header.
 2. Add a dedicated vendor implementation under `agentkit/vendors`, returning the same config shape as production vendors so the builder accepts it unchanged.
-3. Register the detection keys — for an ASR family, the vendor name in `previewASRVendors` — so `RequiredPreviewFeatures()` recognises configs that need the new family.
+3. Register ASR vendors and their features in `previewASRVendors`. For model-specific routing, also check the model ID in the ASR branch of `requiredPreviewFeatures()`.
 4. **Diff the resolved request body against the payload the provider documented**, not the vendor constructor output — see [The vendor type is not the whole wire shape](#the-vendor-type-is-not-the-whole-wire-shape).
 5. Add an end-to-end test that starts a session and asserts on the captured body, alongside the vendor unit test.
 
-Generated files are overwritten on the next Fern run; `.fernignore` protects `agentkit/`. At GA, remove the provider's registry entry and move its constructor into the appropriate production vendor file.
+Generated files are overwritten on the next Fern run; `.fernignore` protects `agentkit/`. At GA, remove the provider's preview check and move its constructor into the appropriate production vendor file.
 
 ## Gemini Live EAP models
 

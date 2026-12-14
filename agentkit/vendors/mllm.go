@@ -33,6 +33,91 @@ type OpenAIRealtime struct {
 	options OpenAIRealtimeOptions
 }
 
+// Fish Audio Realtime defaults.
+const (
+	// FishAudioRealtimeURL is the Fish Audio Realtime WebSocket endpoint.
+	FishAudioRealtimeURL = "wss://api.fish.audio/v1/realtime"
+	// FishAudioRealtimeModelMini is the Fish Realtime-1 Mini model ID.
+	FishAudioRealtimeModelMini = "realtime-1-mini"
+)
+
+// IsFishAudioRealtimeEAPModel reports whether the model requires the Fish Audio preview endpoint.
+func IsFishAudioRealtimeEAPModel(model string) bool {
+	return model == FishAudioRealtimeModelMini
+}
+
+// FishAudioRealtimeOptions configures Fish Realtime-1 Mini (preview).
+type FishAudioRealtimeOptions struct {
+	// APIKey is the Fish Audio API key (required).
+	APIKey string
+	// Voice is the Fish voice ID (required).
+	Voice string
+	// Model defaults to FishAudioRealtimeModelMini.
+	Model string
+	// URL defaults to FishAudioRealtimeURL.
+	URL string
+	// InputAudioTranscription defaults to {"model": "whisper-1"}; a caller value replaces it.
+	InputAudioTranscription map[string]interface{}
+	Instructions            string
+	GreetingMessage         string
+	FailureMessage          string
+	InputModalities         []string
+	OutputModalities        []string
+	Messages                []map[string]interface{}
+	Params                  map[string]interface{}
+	Tools                   []*Agora.LlmTool
+	McpServers              []*Agora.McpServer
+	TurnDetection           *Agora.MllmTurnDetection
+}
+
+// FishAudioRealtime is the Fish Realtime-1 Mini MLLM vendor. It speaks the
+// OpenAI Realtime protocol and is sent as mllm.vendor "openai".
+type FishAudioRealtime struct {
+	inner *OpenAIRealtime
+}
+
+// NewFishAudioRealtime creates a Fish Realtime-1 Mini MLLM configuration.
+// It panics if APIKey or Voice is empty.
+func NewFishAudioRealtime(opts FishAudioRealtimeOptions) *FishAudioRealtime {
+	if opts.APIKey == "" {
+		panic("FishAudioRealtime requires APIKey")
+	}
+	if opts.Voice == "" {
+		panic("FishAudioRealtime requires Voice")
+	}
+	if opts.Model == "" {
+		opts.Model = FishAudioRealtimeModelMini
+	}
+	if opts.URL == "" {
+		opts.URL = FishAudioRealtimeURL
+	}
+	if opts.InputAudioTranscription == nil {
+		opts.InputAudioTranscription = map[string]interface{}{"model": "whisper-1"}
+	}
+	return &FishAudioRealtime{inner: NewOpenAIRealtime(OpenAIRealtimeOptions{
+		APIKey:                  opts.APIKey,
+		Model:                   opts.Model,
+		Voice:                   opts.Voice,
+		Instructions:            opts.Instructions,
+		InputAudioTranscription: opts.InputAudioTranscription,
+		URL:                     opts.URL,
+		GreetingMessage:         opts.GreetingMessage,
+		FailureMessage:          opts.FailureMessage,
+		InputModalities:         opts.InputModalities,
+		OutputModalities:        opts.OutputModalities,
+		Messages:                opts.Messages,
+		Params:                  opts.Params,
+		Tools:                   opts.Tools,
+		McpServers:              opts.McpServers,
+		TurnDetection:           opts.TurnDetection,
+	})}
+}
+
+// ToConfig returns the OpenAI Realtime body (vendor "openai") for Fish.
+func (f *FishAudioRealtime) ToConfig() map[string]interface{} {
+	return f.inner.ToConfig()
+}
+
 func NewOpenAIRealtime(opts OpenAIRealtimeOptions) *OpenAIRealtime {
 	if opts.APIKey == "" {
 		panic("OpenAIRealtime requires APIKey")

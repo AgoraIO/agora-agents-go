@@ -14,6 +14,8 @@ import (
 	Agora "github.com/AgoraIO/agora-agents-go/v2"
 	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
 	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // Wire-shape expectations are copied from the TypeScript suite so the three
@@ -272,10 +274,10 @@ func TestCustomVocabularyAllowsExplicitlyDisabledWordTimestamps(t *testing.T) {
 
 // --- Routing ----------------------------------------------------------------
 
-func newGeminiASRSession(rec *recordingClient) *AgentSession {
+func newGeminiASRSession(rec *recordingClient, model string) *AgentSession {
 	client := newTestPreviewClient(rec)
 	agent := NewAgent(client).
-		WithStt(vendors.NewGeminiSTT(vendors.GeminiSTTOptions{APIKey: previewAPIKey})).
+		WithStt(vendors.NewGeminiSTT(vendors.GeminiSTTOptions{APIKey: previewAPIKey, Model: model})).
 		WithLlm(vendors.NewGemini(vendors.GeminiOptions{
 			APIKey: previewAPIKey,
 			Model:  "gemini-2.0-flash",
@@ -292,7 +294,7 @@ func newGeminiASRSession(rec *recordingClient) *AgentSession {
 
 func TestGeminiASRSessionLifecycleUsesProductionRouting(t *testing.T) {
 	rec := &recordingClient{}
-	session := newGeminiASRSession(rec)
+	session := newGeminiASRSession(rec, "")
 	ctx := context.Background()
 	if _, err := session.Start(ctx); err != nil {
 		t.Fatal(err)
@@ -326,9 +328,42 @@ func TestGeminiASRSessionLifecycleUsesProductionRouting(t *testing.T) {
 	}
 }
 
+var geminiASRPreviewTestModels = []string{"gemini-transcribe-live-1", "gemini-transcribe-1"}
+
+func TestGeminiASRPreviewModelsUsePreviewForSessionLifecycle(t *testing.T) {
+	for _, model := range geminiASRPreviewTestModels {
+		t.Run(model, func(t *testing.T) {
+			is := assert.New(t)
+			must := require.New(t)
+			rec := &recordingClient{}
+			session := newGeminiASRSession(rec, model)
+			ctx := context.Background()
+
+			_, err := session.Start(ctx)
+			must.NoError(err)
+			must.NoError(session.Stop(ctx))
+			must.Len(rec.requests, 2)
+			for _, request := range rec.requests {
+				is.True(strings.HasPrefix(request.URL.String(), PreviewAPIBaseURL+"/"), "URL: %s", request.URL)
+				is.Equal("gemini", request.Header.Get(PreviewFeatureHeader))
+			}
+
+			var startBody struct {
+				Properties struct {
+					ASR struct {
+						Params map[string]any `json:"params"`
+					} `json:"asr"`
+				} `json:"properties"`
+			}
+			must.NoError(json.Unmarshal(rec.bodies[0], &startBody))
+			is.Equal(model, startBody.Properties.ASR.Params["model"])
+		})
+	}
+}
+
 func TestGeminiASRSessionPreservesPerCallHeaders(t *testing.T) {
 	rec := &recordingClient{}
-	session := newGeminiASRSession(rec)
+	session := newGeminiASRSession(rec, "")
 	if _, err := session.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -387,11 +422,77 @@ func TestGASessionRemainsOnProductionRouting(t *testing.T) {
 
 // --- Preview feature detection ---------------------------------------------
 
+func TestRequiredPreviewFeaturesUsesSuppliedASRVendors(t *testing.T) {
+	properties := map[string]any{"asr": map[string]any{"vendor": "test-asr"}}
+	previewVendors := map[string]string{"test-asr": "test-feature"}
+
+	assert.Equal(t, []string{"test-feature"}, requiredPreviewFeatures(properties, previewVendors))
+	assert.Empty(t, RequiredPreviewFeatures(properties))
+}
+
+func TestRequiredPreviewFeaturesUsesSuppliedGeminiASRFeature(t *testing.T) {
+	properties := map[string]any{
+		"asr": map[string]any{
+			"vendor": "gemini",
+			"params": map[string]any{"model": "gemini-transcribe-live-1"},
+		},
+	}
+	assert.Empty(t, requiredPreviewFeatures(properties, nil))
+	assert.Equal(t, []string{"test-feature"}, requiredPreviewFeatures(properties, map[string]string{
+		"gemini": "test-feature",
+	}))
+}
+
 func TestRequiredPreviewFeaturesLeavesGeminiASROnGA(t *testing.T) {
 	asr := map[string]interface{}{"asr": map[string]interface{}{"vendor": "gemini"}}
 	if got := RequiredPreviewFeatures(asr); len(got) != 0 {
 		t.Errorf("RequiredPreviewFeatures(gemini asr) = %v, want none", got)
 	}
+}
+
+func TestRequiredPreviewFeaturesMatchesGeminiASRVendorAndModel(t *testing.T) {
+	type testCase struct {
+		vendor   string
+		model    string
+		features []string
+	}
+	tests := []testCase{
+		{vendor: "gemini", model: "gemini-3.5-transcribe-live"},
+		{vendor: "gemini", model: "gemini-3.7-transcribe-live"},
+		{vendor: "gemini", model: "unknown-transcribe-model"},
+	}
+	for _, model := range geminiASRPreviewTestModels {
+		tests = append(tests,
+			testCase{vendor: "gemini", model: model, features: []string{"gemini"}},
+			testCase{vendor: "gemini", model: "models/" + model},
+			testCase{vendor: "microsoft", model: model},
+		)
+	}
+	for _, tt := range tests {
+		t.Run(tt.vendor+"/"+tt.model, func(t *testing.T) {
+			properties := map[string]any{
+				"asr": map[string]any{
+					"vendor": tt.vendor,
+					"params": map[string]any{"model": tt.model},
+				},
+			}
+			assert.Equal(t, tt.features, RequiredPreviewFeatures(properties))
+		})
+	}
+}
+
+func TestRequiredPreviewFeaturesDeduplicatesGeminiEAPFeature(t *testing.T) {
+	properties := map[string]any{
+		"asr": map[string]any{
+			"vendor": "gemini",
+			"params": map[string]any{"model": "gemini-transcribe-live-1"},
+		},
+		"mllm": map[string]any{
+			"vendor": "gemini",
+			"params": map[string]any{"model": vendors.GeminiLiveModel4Live},
+		},
+	}
+	assert.Equal(t, []string{"gemini"}, RequiredPreviewFeatures(properties))
 }
 
 func TestRequiredPreviewFeaturesLeavesAGAPipelineAlone(t *testing.T) {

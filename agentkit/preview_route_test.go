@@ -11,6 +11,7 @@ import (
 	Agora "github.com/AgoraIO/agora-agents-go/v2"
 	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
 	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/stretchr/testify/require"
 )
 
 func TestPreviewRequestOptionsRouteStatelessStopToPreviewHost(t *testing.T) {
@@ -224,6 +225,149 @@ func TestGeminiEAPRoutingIsDerivedFromTheModelName(t *testing.T) {
 	}
 }
 
+func TestFishAudioRealtimeSessionLifecycle(t *testing.T) {
+	const fishURL = "wss://api.fish.audio/v1/realtime"
+	const fishModel = "realtime-1-mini"
+	transcription := map[string]interface{}{"model": "whisper-1"}
+
+	tests := []struct {
+		name          string
+		configure     func(*Agent) *Agent
+		transcription bool
+	}{
+		{
+			name: "OpenAI Realtime builder",
+			configure: func(a *Agent) *Agent {
+				return a.WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{
+					APIKey: "fish-key", URL: fishURL, Model: fishModel, Voice: "fish-voice",
+					InputAudioTranscription: transcription,
+				}))
+			},
+			transcription: true,
+		},
+		{
+			name: "hand-written config without transcription",
+			configure: func(a *Agent) *Agent {
+				return a.WithMllm(rawMLLM{
+					"vendor": "openai", "api_key": "fish-key", "url": fishURL,
+					"params": map[string]interface{}{"model": fishModel, "voice": "fish-voice"},
+				})
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := &recordingClient{}
+			client := newTestPreviewClient(rec)
+			session := tt.configure(NewAgent(client)).CreateSession(CreateSessionOptions{
+				Channel: "preview", AgentUID: "1", RemoteUIDs: []string{"100"},
+			})
+			ctx := context.Background()
+			_, err := session.Start(ctx)
+			require.NoError(t, err)
+			require.NoError(t, session.Say(ctx, "hello", nil, nil))
+			require.NoError(t, session.Interrupt(ctx))
+			_, err = session.ThinkWithOptions(ctx, "hello", nil)
+			require.NoError(t, err)
+			require.NoError(t, session.Update(ctx, &Agora.UpdateAgentsRequestProperties{}))
+			_, err = session.GetHistory(ctx)
+			require.NoError(t, err)
+			_, err = session.GetInfo(ctx)
+			require.NoError(t, err)
+			_, err = session.GetTurns(ctx)
+			require.NoError(t, err)
+			require.NoError(t, session.Stop(ctx))
+
+			require.Len(t, rec.requests, 9)
+			for _, req := range rec.requests {
+				require.True(t, strings.HasPrefix(req.URL.String(), PreviewAPIBaseURL+"/"), "URL: %s", req.URL)
+				require.Equal(t, "fish-audio", req.Header.Get(PreviewFeatureHeader))
+			}
+			require.Equal(t, PreviewAPIBaseURL+"/v2/projects/"+client.AppID()+"/join", rec.requests[0].URL.String())
+
+			var body struct {
+				Properties map[string]interface{} `json:"properties"`
+			}
+			require.NoError(t, json.Unmarshal(rec.bodies[0], &body))
+			assertMLLMEnabledViaAdvancedFeatures(t, body.Properties, map[string]interface{}{"enable_mllm": true})
+			params := map[string]interface{}{"model": fishModel, "voice": "fish-voice"}
+			if tt.transcription {
+				params["input_audio_transcription"] = transcription
+			}
+			require.Equal(t, map[string]interface{}{
+				"vendor": "openai", "api_key": "fish-key", "url": fishURL, "params": params,
+			}, body.Properties["mllm"])
+		})
+	}
+}
+
+func TestFishAudioRealtimePreviewMatchesVendorModelAndURL(t *testing.T) {
+	const fishURL = "wss://api.fish.audio/v1/realtime"
+	const fishModel = "realtime-1-mini"
+	tests := []struct {
+		name, vendor, url, model string
+		features                 []string
+	}{
+		{name: "Fish Realtime", vendor: "openai", url: fishURL, model: fishModel, features: []string{PreviewFeatureFishAudio}},
+		{name: "different vendor", vendor: "azure", url: fishURL, model: fishModel},
+		{name: "omitted vendor", url: fishURL, model: fishModel},
+		{name: "different endpoint", vendor: "openai", url: "wss://api.openai.com/v1/realtime", model: fishModel},
+		{name: "omitted endpoint", vendor: "openai", model: fishModel},
+		{name: "different model", vendor: "openai", url: fishURL, model: "gpt-realtime"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mllm := map[string]interface{}{
+				"params": map[string]interface{}{"model": tt.model},
+			}
+			if tt.vendor != "" {
+				mllm["vendor"] = tt.vendor
+			}
+			if tt.url != "" {
+				mllm["url"] = tt.url
+			}
+			properties := map[string]interface{}{"mllm": mllm}
+			require.Equal(t, tt.features, RequiredPreviewFeatures(properties))
+		})
+	}
+}
+
+func TestFishAudioPreviewKeepsOtherSessionsOnProduction(t *testing.T) {
+	tests := []struct {
+		name      string
+		configure func(*Agent) *Agent
+	}{
+		{name: "OpenAI Realtime", configure: func(a *Agent) *Agent {
+			return a.WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{APIKey: "openai-key"}))
+		}},
+		{name: "Fish model with a different endpoint", configure: func(a *Agent) *Agent {
+			return a.WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{
+				APIKey: "openai-key", Model: "realtime-1-mini", URL: "wss://api.openai.com/v1/realtime",
+			}))
+		}},
+		{name: "Fish Audio ASR and TTS", configure: func(a *Agent) *Agent {
+			return a.WithStt(vendors.NewFishAudioSTT(vendors.FishAudioSTTOptions{APIKey: "fish-key"})).
+				WithLlm(stubLLM).
+				WithTts(vendors.NewFishAudioTTS(vendors.FishAudioTTSOptions{
+					Key: "fish-key", ReferenceID: "fish-reference", Backend: "speech-1.5",
+				}))
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := &recordingClient{}
+			session := tt.configure(NewAgent(newTestPreviewClient(rec))).CreateSession(CreateSessionOptions{
+				Channel: "production", AgentUID: "1", RemoteUIDs: []string{"100"},
+			})
+			_, err := session.Start(context.Background())
+			require.NoError(t, err)
+			require.Len(t, rec.requests, 1)
+			require.Equal(t, "api-us-west-1.agora.io", rec.requests[0].URL.Host)
+			require.Empty(t, rec.requests[0].Header.Get(PreviewFeatureHeader))
+		})
+	}
+}
+
 func mllmParams(body map[string]interface{}) map[string]interface{} {
 	return body["properties"].(map[string]interface{})["mllm"].(map[string]interface{})["params"].(map[string]interface{})
 }
@@ -272,4 +416,60 @@ func TestGemini4LiveTranslateWireBody(t *testing.T) {
 	if got := mllmParams(body); !reflect.DeepEqual(got, want) {
 		t.Fatalf("mllm.params = %#v, want %#v", got, want)
 	}
+}
+
+func TestFishAudioRealtimeVendorSessionRouting(t *testing.T) {
+	rec := &recordingClient{}
+	client := newTestPreviewClient(rec)
+	session := NewAgent(client).
+		WithMllm(vendors.NewFishAudioRealtime(vendors.FishAudioRealtimeOptions{APIKey: "fish-key", Voice: "fish-voice"})).
+		CreateSession(CreateSessionOptions{Channel: "preview", AgentUID: "1", RemoteUIDs: []string{"100"}})
+	ctx := context.Background()
+	_, err := session.Start(ctx)
+	require.NoError(t, err)
+	require.NoError(t, session.Stop(ctx))
+	require.Len(t, rec.requests, 2)
+	for _, req := range rec.requests {
+		require.True(t, strings.HasPrefix(req.URL.String(), PreviewAPIBaseURL+"/"), "URL: %s", req.URL)
+		require.Equal(t, PreviewFeatureFishAudio, req.Header.Get(PreviewFeatureHeader))
+	}
+	var body struct {
+		Properties map[string]interface{} `json:"properties"`
+	}
+	require.NoError(t, json.Unmarshal(rec.bodies[0], &body))
+	require.Equal(t, map[string]interface{}{
+		"vendor": "openai", "api_key": "fish-key", "url": vendors.FishAudioRealtimeURL,
+		"params": map[string]interface{}{
+			"model": vendors.FishAudioRealtimeModelMini, "voice": "fish-voice",
+			"input_audio_transcription": map[string]interface{}{"model": "whisper-1"},
+		},
+	}, body.Properties["mllm"])
+}
+
+func TestFishAudioRealtimeCustomURLStaysOnProduction(t *testing.T) {
+	rec := &recordingClient{}
+	session := NewAgent(newTestPreviewClient(rec)).
+		WithMllm(vendors.NewFishAudioRealtime(vendors.FishAudioRealtimeOptions{
+			APIKey: "fish-key", Voice: "fish-voice", URL: "wss://proxy.example.com/v1/realtime",
+		})).
+		CreateSession(CreateSessionOptions{Channel: "production", AgentUID: "1", RemoteUIDs: []string{"100"}})
+	_, err := session.Start(context.Background())
+	require.NoError(t, err)
+	require.Len(t, rec.requests, 1)
+	require.Equal(t, "api-us-west-1.agora.io", rec.requests[0].URL.Host)
+	require.Empty(t, rec.requests[0].Header.Get(PreviewFeatureHeader))
+}
+
+func TestPreviewRequestOptionsRouteFishAudioStopByID(t *testing.T) {
+	rec := &recordingClient{}
+	client := newTestPreviewClient(rec)
+	err := client.Agents.Stop(context.Background(),
+		&Agora.StopAgentsRequest{Appid: client.AppID(), AgentID: "agent-1"},
+		client.PreviewRequestOptions(PreviewFeatureFishAudio)...)
+	require.NoError(t, err)
+	require.Len(t, rec.requests, 1)
+	req := rec.requests[0]
+	require.Equal(t, PreviewAPIBaseURL+"/v2/projects/"+client.AppID()+"/agents/agent-1/leave", req.URL.String())
+	require.Equal(t, http.MethodPost, req.Method)
+	require.Equal(t, "fish-audio", req.Header.Get(PreviewFeatureHeader))
 }

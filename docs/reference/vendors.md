@@ -815,6 +815,8 @@ func NewGeminiSTT(opts GeminiSTTOptions) *GeminiSTT
 
 Panics if `APIKey` is empty. `Model` defaults to `gemini-3.5-transcribe-live`.
 
+Set `Model` to `gemini-transcribe-live-1` or `gemini-transcribe-1` to route the session to the preview endpoint with `agora-feature: gemini`. Other model IDs use the configured regional production endpoint. [Gemini ASR preview models](../guides/preview-endpoint.md#gemini-asr-preview-models)
+
 #### GeminiSTTOptions
 
 | Field | Type | Required | Description |
@@ -1015,6 +1017,35 @@ Panics if `APIKey` is empty.
 | `Tools`           | `[]*Agora.LlmTool`          | No       | —                           | Inline REST tools exposed to the MLLM               |
 | `McpServers`      | `[]*Agora.McpServer`        | No       | —                           | MCP servers exposed to the MLLM                     |
 | `TurnDetection`   | `*Agora.MllmTurnDetection` | No | — | MLLM turn detection configuration; overrides top-level turn detection |
+
+### NewFishAudioRealtime
+
+<!-- snippet: fragment -->
+```go
+func NewFishAudioRealtime(opts FishAudioRealtimeOptions) *FishAudioRealtime
+```
+
+Fish Realtime-1 Mini (preview). Sends `mllm.vendor: "openai"` and delegates to `NewOpenAIRealtime`; the body equals `NewOpenAIRealtime` with the Fish URL and model. Panics if `APIKey` or `Voice` is empty. Routes to the preview endpoint with `agora-feature: fish-audio`; see [Preview Endpoint](../guides/preview-endpoint.md).
+
+#### FishAudioRealtimeOptions
+
+| Field                     | Type                       | Required | Default                              | Description                                                        |
+| ------------------------- | -------------------------- | -------- | ------------------------------------ | ------------------------------------------------------------------ |
+| `APIKey`                  | `string`                   | Yes      | —                                    | Fish Audio API key                                                 |
+| `Voice`                   | `string`                   | Yes      | —                                    | Fish voice ID                                                      |
+| `Model`                   | `string`                   | No       | `"realtime-1-mini"`                  | Model identifier (`FishAudioRealtimeModelMini`)                    |
+| `URL`                     | `string`                   | No       | `"wss://api.fish.audio/v1/realtime"` | Realtime WebSocket URL (`FishAudioRealtimeURL`)                    |
+| `InputAudioTranscription` | `map[string]interface{}`   | No       | `{"model": "whisper-1"}`             | Caller transcription; a value replaces the default                 |
+| `Instructions`            | `string`                   | No       | —                                    | System instructions                                                |
+| `GreetingMessage`         | `string`                   | No       | —                                    | Initial greeting                                                   |
+| `FailureMessage`          | `string`                   | No       | —                                    | Fallback message                                                   |
+| `InputModalities`         | `[]string`                 | No       | —                                    | Input modalities                                                   |
+| `OutputModalities`        | `[]string`                 | No       | —                                    | Output modalities                                                  |
+| `Messages`                | `[]map[string]interface{}` | No       | —                                    | Conversation messages for short-term memory                        |
+| `Params`                  | `map[string]interface{}`   | No       | —                                    | Additional realtime params                                         |
+| `Tools`                   | `[]*Agora.LlmTool`         | No       | —                                    | Inline REST tools exposed to the MLLM                              |
+| `McpServers`              | `[]*Agora.McpServer`       | No       | —                                    | MCP servers exposed to the MLLM                                    |
+| `TurnDetection`           | `*Agora.MllmTurnDetection` | No       | —                                    | MLLM turn detection configuration                                  |
 
 ### NewOpenAIGPTLive
 
