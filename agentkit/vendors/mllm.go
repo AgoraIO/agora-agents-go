@@ -55,19 +55,17 @@ type FishAudioRealtimeOptions struct {
 	// Model defaults to FishAudioRealtimeModelMini.
 	Model string
 	// URL defaults to FishAudioRealtimeURL.
-	URL string
-	// InputAudioTranscription defaults to {"model": "whisper-1"}; a caller value replaces it.
-	InputAudioTranscription map[string]interface{}
-	Instructions            string
-	GreetingMessage         string
-	FailureMessage          string
-	InputModalities         []string
-	OutputModalities        []string
-	Messages                []map[string]interface{}
-	Params                  map[string]interface{}
-	Tools                   []*Agora.LlmTool
-	McpServers              []*Agora.McpServer
-	TurnDetection           *Agora.MllmTurnDetection
+	URL              string
+	Instructions     string
+	GreetingMessage  string
+	FailureMessage   string
+	InputModalities  []string
+	OutputModalities []string
+	Messages         []map[string]interface{}
+	Params           map[string]interface{}
+	Tools            []*Agora.LlmTool
+	McpServers       []*Agora.McpServer
+	TurnDetection    *Agora.MllmTurnDetection
 }
 
 // FishAudioRealtime is the Fish Realtime-1 Mini MLLM vendor. It speaks the
@@ -91,15 +89,20 @@ func NewFishAudioRealtime(opts FishAudioRealtimeOptions) *FishAudioRealtime {
 	if opts.URL == "" {
 		opts.URL = FishAudioRealtimeURL
 	}
-	if opts.InputAudioTranscription == nil {
-		opts.InputAudioTranscription = map[string]interface{}{"model": "whisper-1"}
+	// An empty input_audio_transcription object turns caller transcripts on.
+	// Fish uses its own transcription model, so no model is sent. The Agora
+	// start request needs the object present until product makes transcription
+	// on by default. A value the caller supplies through Params is left alone.
+	var transcription map[string]interface{}
+	if _, ok := opts.Params["input_audio_transcription"]; !ok {
+		transcription = map[string]interface{}{}
 	}
 	return &FishAudioRealtime{inner: NewOpenAIRealtime(OpenAIRealtimeOptions{
 		APIKey:                  opts.APIKey,
 		Model:                   opts.Model,
 		Voice:                   opts.Voice,
 		Instructions:            opts.Instructions,
-		InputAudioTranscription: opts.InputAudioTranscription,
+		InputAudioTranscription: transcription,
 		URL:                     opts.URL,
 		GreetingMessage:         opts.GreetingMessage,
 		FailureMessage:          opts.FailureMessage,

@@ -347,7 +347,7 @@ func TestFishAudioRealtimeMinimumConfig(t *testing.T) {
 	got := NewFishAudioRealtime(FishAudioRealtimeOptions{APIKey: "fish-key", Voice: "voice-1"}).ToConfig()
 	want := NewOpenAIRealtime(OpenAIRealtimeOptions{
 		APIKey: "fish-key", URL: FishAudioRealtimeURL, Model: FishAudioRealtimeModelMini, Voice: "voice-1",
-		InputAudioTranscription: map[string]interface{}{"model": "whisper-1"},
+		InputAudioTranscription: map[string]interface{}{},
 	}).ToConfig()
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("config = %#v, want %#v", got, want)
@@ -358,23 +358,30 @@ func TestFishAudioRealtimeMinimumConfig(t *testing.T) {
 	params, _ := got["params"].(map[string]interface{})
 	wantParams := map[string]interface{}{
 		"model": "realtime-1-mini", "voice": "voice-1",
-		"input_audio_transcription": map[string]interface{}{"model": "whisper-1"},
+		"input_audio_transcription": map[string]interface{}{},
 	}
 	if !reflect.DeepEqual(params, wantParams) {
 		t.Fatalf("params = %#v, want %#v", params, wantParams)
+	}
+	raw, err := json.Marshal(params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"input_audio_transcription":{},"model":"realtime-1-mini","voice":"voice-1"}`; string(raw) != want {
+		t.Fatalf("params JSON = %s, want %s", raw, want)
 	}
 }
 
 func TestFishAudioRealtimeOverrides(t *testing.T) {
 	msgs := []map[string]interface{}{{"role": "user", "content": "hi"}}
-	transcription := map[string]interface{}{"model": "other"}
 	got := NewFishAudioRealtime(FishAudioRealtimeOptions{
-		APIKey: "k", Voice: "v", InputAudioTranscription: transcription,
+		APIKey: "k", Voice: "v",
 		GreetingMessage: "hello", Messages: msgs,
 	}).ToConfig()
 	want := NewOpenAIRealtime(OpenAIRealtimeOptions{
 		APIKey: "k", URL: FishAudioRealtimeURL, Model: FishAudioRealtimeModelMini, Voice: "v",
-		InputAudioTranscription: transcription, GreetingMessage: "hello", Messages: msgs,
+		InputAudioTranscription: map[string]interface{}{},
+		GreetingMessage:         "hello", Messages: msgs,
 	}).ToConfig()
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("config = %#v, want %#v", got, want)
@@ -383,7 +390,18 @@ func TestFishAudioRealtimeOverrides(t *testing.T) {
 		t.Fatalf("greeting_message = %v", got["greeting_message"])
 	}
 	params := got["params"].(map[string]interface{})
-	if !reflect.DeepEqual(params["input_audio_transcription"], transcription) {
+	if !reflect.DeepEqual(params["input_audio_transcription"], map[string]interface{}{}) {
+		t.Fatalf("transcription = %v", params["input_audio_transcription"])
+	}
+}
+
+func TestFishAudioRealtimeParamsTranscriptionEscapeHatch(t *testing.T) {
+	custom := map[string]interface{}{"model": "custom"}
+	got := NewFishAudioRealtime(FishAudioRealtimeOptions{
+		APIKey: "k", Voice: "v", Params: map[string]interface{}{"input_audio_transcription": custom},
+	}).ToConfig()
+	params := got["params"].(map[string]interface{})
+	if !reflect.DeepEqual(params["input_audio_transcription"], custom) {
 		t.Fatalf("transcription = %v", params["input_audio_transcription"])
 	}
 }

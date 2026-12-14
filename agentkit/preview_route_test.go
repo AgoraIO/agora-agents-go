@@ -228,7 +228,7 @@ func TestGeminiPreviewRoutingIsDerivedFromTheModelName(t *testing.T) {
 func TestFishAudioRealtimeSessionLifecycle(t *testing.T) {
 	const fishURL = "wss://api.fish.audio/v1/realtime"
 	const fishModel = "realtime-1-mini"
-	transcription := map[string]interface{}{"model": "whisper-1"}
+	transcription := map[string]interface{}{}
 
 	tests := []struct {
 		name          string
@@ -441,7 +441,7 @@ func TestFishAudioRealtimeVendorSessionRouting(t *testing.T) {
 		"vendor": "openai", "api_key": "fish-key", "url": vendors.FishAudioRealtimeURL,
 		"params": map[string]interface{}{
 			"model": vendors.FishAudioRealtimeModelMini, "voice": "fish-voice",
-			"input_audio_transcription": map[string]interface{}{"model": "whisper-1"},
+			"input_audio_transcription": map[string]interface{}{},
 		},
 	}, body.Properties["mllm"])
 }
