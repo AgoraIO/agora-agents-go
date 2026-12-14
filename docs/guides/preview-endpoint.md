@@ -163,11 +163,11 @@ session := agent.CreateSession(agentkit.CreateSessionOptions{
 agentID, err := session.Start(ctx)
 ```
 
-`Model` defaults to `realtime-1-mini` (`vendors.FishAudioRealtimeModelMini`), `URL` defaults to `wss://api.fish.audio/v1/realtime` (`vendors.FishAudioRealtimeURL`), and `InputAudioTranscription` defaults to `{"model": "whisper-1"}`. `NewFishAudioRealtime` sends `mllm.vendor: "openai"` underneath. `NewOpenAIRealtime` with the Fish URL, the `realtime-1-mini` model, and the same `InputAudioTranscription` produces an identical request body and is equivalent.
+`Model` defaults to `realtime-1-mini` (`vendors.FishAudioRealtimeModelMini`), `URL` defaults to `wss://api.fish.audio/v1/realtime` (`vendors.FishAudioRealtimeURL`). `NewFishAudioRealtime` sends `mllm.vendor: "openai"` underneath. `NewOpenAIRealtime` with the Fish URL, the `realtime-1-mini` model, and `input_audio_transcription` set to `{}` produces an identical request body and is equivalent.
 
 The SDK sends `agora-feature: fish-audio` for the full session lifecycle when the resolved start request has `mllm.vendor` set to `openai`, `mllm.params.model` set to `realtime-1-mini`, and `mllm.url` set to `wss://api.fish.audio/v1/realtime`. Hand-written MLLM configurations use the same rule.
 
-`InputAudioTranscription` with `model: whisper-1` enables transcription of the caller's speech, and `NewFishAudioRealtime` sets it by default. A value you pass replaces the default. Fish omits the caller's transcript for spoken turns without it. For real-time transcript delivery over RTM, pass an `agentkit.AdvancedFeatures` with `EnableRtm` set to a pointer to `true` to `agent.WithAdvancedFeatures`.
+Caller transcripts are on by default. Fish transcribes with its own model, and caller transcripts arrive once per completed turn, with no partial results. For real-time transcript delivery over RTM, pass an `agentkit.AdvancedFeatures` with `EnableRtm` set to a pointer to `true` to `agent.WithAdvancedFeatures`.
 
 Use `session.Stop(ctx)` from a running session. When you only have the agent ID, pass `client.PreviewRequestOptions(agentkit.PreviewFeatureFishAudio)` to the generated `Agents.Get` or `Agents.Stop` call. With App Credentials, include a Convo AI REST token in those request options. [Request options example](#the-header-is-not-overridable)
 

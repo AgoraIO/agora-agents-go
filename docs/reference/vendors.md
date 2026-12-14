@@ -1035,7 +1035,6 @@ Fish Realtime-1 Mini (preview). Sends `mllm.vendor: "openai"` and delegates to `
 | `Voice`                   | `string`                   | Yes      | —                                    | Fish voice ID                                                      |
 | `Model`                   | `string`                   | No       | `"realtime-1-mini"`                  | Model identifier (`FishAudioRealtimeModelMini`)                    |
 | `URL`                     | `string`                   | No       | `"wss://api.fish.audio/v1/realtime"` | Realtime WebSocket URL (`FishAudioRealtimeURL`)                    |
-| `InputAudioTranscription` | `map[string]interface{}`   | No       | `{"model": "whisper-1"}`             | Caller transcription; a value replaces the default                 |
 | `Instructions`            | `string`                   | No       | —                                    | System instructions                                                |
 | `GreetingMessage`         | `string`                   | No       | —                                    | Initial greeting                                                   |
 | `FailureMessage`          | `string`                   | No       | —                                    | Fallback message                                                   |
