@@ -33,6 +33,11 @@ type OpenAIRealtime struct {
 	options OpenAIRealtimeOptions
 }
 
+// IsFishAudioRealtimeEAPModel reports whether the model requires the Fish Audio preview endpoint.
+func IsFishAudioRealtimeEAPModel(model string) bool {
+	return model == "realtime-1-mini"
+}
+
 func NewOpenAIRealtime(opts OpenAIRealtimeOptions) *OpenAIRealtime {
 	if opts.APIKey == "" {
 		panic("OpenAIRealtime requires APIKey")

@@ -15,6 +15,7 @@ Everything in this guide is temporary by design. When a preview provider goes GA
 OpenAI GPT Live, Gemini TTS, and Gemini Live MLLM models use the production endpoint, except the [Gemini Live EAP models](#gemini-live-eap-models). Historical preview exports remain available for source compatibility and do not enable preview routing.
 
 Select one of the [Gemini ASR preview models](#gemini-asr-preview-models) to use the preview endpoint for Gemini ASR.
+Use [Fish Realtime-1 Mini](#fish-realtime-1-mini) for speech-to-speech over the OpenAI Realtime protocol.
 
 ```go
 agent := agentkit.NewAgent(client).WithMllm(
@@ -47,6 +48,7 @@ agora-feature: <feature-name>
 | `PreviewFeatureLiveModels` | `live-models`   |
 | `PreviewFeatureGeminiLive` | `gemini-live`  |
 | `PreviewFeatureGemini`     | `gemini`        |
+| `PreviewFeatureFishAudio`  | `fish-audio`    |
 
 `PreviewFeatureGemini` gates the Gemini ASR and Gemini Live MLLM EAP models.
 `PreviewFeatureGeminiLive`, `PreviewFeatureLiveModels`, and `GeminiLivePreviewURL` remain exported for source compatibility. Gemini TTS and non-EAP Live, as well as
@@ -142,6 +144,35 @@ agent = agent.WithStt(vendors.NewGeminiSTT(vendors.GeminiSTTOptions{
 The SDK checks `asr.vendor` and `asr.params.model` in the resolved start request. When the vendor is `gemini` and the model ID matches one of the two IDs exactly, it sends all session requests to the preview endpoint with `agora-feature: gemini`. Both `NewGeminiSTT` and raw ASR configs in `AgentSession` use this rule. Other Gemini ASR model IDs, including the default `gemini-3.5-transcribe-live`, use the configured regional production endpoint. [Preview base URL](#base-url)
 
 Use `session.Stop(ctx)` to stop a preview agent from its session. To stop a Gemini ASR preview agent by ID, pass `PreviewFeatureGemini` to `AgoraClient.PreviewRequestOptions` and call the generated `Agents.Stop` method. With App Credentials, supply a Convo AI REST token on the request. [Request options example](#the-header-is-not-overridable)
+
+## Fish Realtime-1 Mini
+
+Use `NewOpenAIRealtime` with your Fish Audio API key and Fish voice ID.
+
+<!-- snippet: fragment -->
+```go
+agent := agentkit.NewAgent(client).WithMllm(
+    vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{
+        APIKey: os.Getenv("FISH_AUDIO_API_KEY"),
+        URL:    "wss://api.fish.audio/v1/realtime",
+        Model:  "realtime-1-mini",
+        Voice:  os.Getenv("FISH_AUDIO_VOICE_ID"),
+        InputAudioTranscription: map[string]interface{}{
+            "model": "whisper-1",
+        },
+    }),
+)
+session := agent.CreateSession(agentkit.CreateSessionOptions{
+    Channel: "demo", AgentUID: "1", RemoteUIDs: []string{"100"},
+})
+agentID, err := session.Start(ctx)
+```
+
+The SDK sends `agora-feature: fish-audio` for the full session lifecycle when the resolved start request has `mllm.vendor` set to `openai`, `mllm.params.model` set to `realtime-1-mini`, and `mllm.url` set to `wss://api.fish.audio/v1/realtime`. Hand-written MLLM configurations use the same rule.
+
+`InputAudioTranscription` with `model: whisper-1` enables transcription of the caller's speech. Fish omits the caller's transcript for spoken turns if you omit this option. For real-time transcript delivery over RTM, pass an `agentkit.AdvancedFeatures` with `EnableRtm` set to a pointer to `true` to `agent.WithAdvancedFeatures`.
+
+Use `session.Stop(ctx)` from a running session. When you only have the agent ID, pass `client.PreviewRequestOptions(agentkit.PreviewFeatureFishAudio)` to the generated `Agents.Get` or `Agents.Stop` call. With App Credentials, include a Convo AI REST token in those request options. [Request options example](#the-header-is-not-overridable)
 
 ## The vendor type is not the whole wire shape
 

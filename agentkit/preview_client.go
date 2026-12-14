@@ -31,6 +31,9 @@ const PreviewFeatureHeader = "agora-feature"
 // PreviewFeatureGemini gates the Gemini ASR and Gemini Live MLLM EAP models.
 const PreviewFeatureGemini = "gemini"
 
+// PreviewFeatureFishAudio gates Fish Realtime-1 Mini MLLM sessions.
+const PreviewFeatureFishAudio = "fish-audio"
+
 // PreviewFeatureGeminiLive is retained for source compatibility with former
 // Gemini preview integrations. Gemini ASR, Live, and TTS use production routing
 // and no longer request this feature.
@@ -116,12 +119,15 @@ func requiredPreviewFeatures(properties map[string]interface{}, previewVendors m
 			}
 		}
 	}
-	if mllm, ok := properties["mllm"].(map[string]interface{}); ok && mllm["vendor"] == "gemini" {
-		if params, ok := mllm["params"].(map[string]interface{}); ok {
-			if model, ok := params["model"].(string); ok && vendors.IsGeminiLiveEAPModel(model) {
-				add(PreviewFeatureGemini)
-			}
-		}
+	mllm, _ := properties["mllm"].(map[string]interface{})
+	vendor, _ := mllm["vendor"].(string)
+	params, _ := mllm["params"].(map[string]interface{})
+	model, _ := params["model"].(string)
+	if vendor == "gemini" && vendors.IsGeminiLiveEAPModel(model) {
+		add(PreviewFeatureGemini)
+	} else if vendor == "openai" && mllm["url"] == "wss://api.fish.audio/v1/realtime" &&
+		vendors.IsFishAudioRealtimeEAPModel(model) {
+		add(PreviewFeatureFishAudio)
 	}
 	return features
 }
