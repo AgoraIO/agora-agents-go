@@ -330,6 +330,18 @@ func TestGeminiASRSessionLifecycleUsesProductionRouting(t *testing.T) {
 
 var geminiASRPreviewTestModels = []string{"gemini-transcribe-live-1", "gemini-transcribe-1"}
 
+func TestGeminiSTTPreviewModelConstantsRouteToPreview(t *testing.T) {
+	assert.Equal(t, "gemini-transcribe-live-1", vendors.GeminiSTTModelTranscribeLive1)
+	assert.Equal(t, "gemini-transcribe-1", vendors.GeminiSTTModelTranscribe1)
+	for _, model := range []string{vendors.GeminiSTTModelTranscribeLive1, vendors.GeminiSTTModelTranscribe1} {
+		rec := &recordingClient{}
+		_, err := newGeminiASRSession(rec, model).Start(context.Background())
+		require.NoError(t, err)
+		require.NotEmpty(t, rec.requests)
+		assert.Equal(t, "gemini", rec.requests[0].Header.Get(PreviewFeatureHeader), model)
+	}
+}
+
 func TestGeminiASRPreviewModelsUsePreviewForSessionLifecycle(t *testing.T) {
 	for _, model := range geminiASRPreviewTestModels {
 		t.Run(model, func(t *testing.T) {

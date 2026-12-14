@@ -137,7 +137,7 @@ Use `NewGeminiSTT` as the ASR stage in a cascading session. Set `GeminiSTTOption
 ```go
 agent = agent.WithStt(vendors.NewGeminiSTT(vendors.GeminiSTTOptions{
     APIKey: os.Getenv("GOOGLE_API_KEY"),
-    Model:  "gemini-transcribe-live-1",
+    Model:  vendors.GeminiSTTModelTranscribeLive1,
 }))
 ```
 
