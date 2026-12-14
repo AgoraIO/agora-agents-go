@@ -493,7 +493,7 @@ func TestRequiredPreviewFeaturesMatchesGeminiASRVendorAndModel(t *testing.T) {
 	}
 }
 
-func TestRequiredPreviewFeaturesDeduplicatesGeminiEAPFeature(t *testing.T) {
+func TestRequiredPreviewFeaturesDeduplicatesGeminiPreviewFeature(t *testing.T) {
 	properties := map[string]any{
 		"asr": map[string]any{
 			"vendor": "gemini",

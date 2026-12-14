@@ -28,7 +28,7 @@ const PreviewAPIBaseURL = "https://us-west-1-preview.ai.agora.io/api/conversatio
 // environment, where the preview providers do not exist.
 const PreviewFeatureHeader = "agora-feature"
 
-// PreviewFeatureGemini gates the Gemini ASR and Gemini Live MLLM EAP models.
+// PreviewFeatureGemini gates the Gemini ASR and Gemini Live MLLM preview models.
 const PreviewFeatureGemini = "gemini"
 
 // PreviewFeatureFishAudio gates Fish Realtime-1 Mini MLLM sessions.
@@ -114,7 +114,7 @@ func requiredPreviewFeatures(properties map[string]interface{}, previewVendors m
 		if feature, found := previewVendors[vendor]; found {
 			params, _ := asr["params"].(map[string]interface{})
 			model, _ := params["model"].(string)
-			if vendor != "gemini" || vendors.IsGeminiASREAPModel(model) {
+			if vendor != "gemini" || vendors.IsGeminiASRPreviewModel(model) {
 				add(feature)
 			}
 		}
@@ -123,10 +123,10 @@ func requiredPreviewFeatures(properties map[string]interface{}, previewVendors m
 	vendor, _ := mllm["vendor"].(string)
 	params, _ := mllm["params"].(map[string]interface{})
 	model, _ := params["model"].(string)
-	if vendor == "gemini" && vendors.IsGeminiLiveEAPModel(model) {
+	if vendor == "gemini" && vendors.IsGeminiLivePreviewModel(model) {
 		add(PreviewFeatureGemini)
 	} else if vendor == "openai" && mllm["url"] == "wss://api.fish.audio/v1/realtime" &&
-		vendors.IsFishAudioRealtimeEAPModel(model) {
+		vendors.IsFishAudioRealtimePreviewModel(model) {
 		add(PreviewFeatureFishAudio)
 	}
 	return features

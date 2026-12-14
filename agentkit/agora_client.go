@@ -198,7 +198,7 @@ func (c *AgoraClient) StopAgent(ctx context.Context, agentID string) error {
 //
 // AgentSession applies this routing automatically. Use these options for
 // stateless calls that have no session body to detect preview models from,
-// such as stopping a Gemini Live EAP agent by ID after a server restart:
+// such as stopping a Gemini Live preview agent by ID after a server restart:
 //
 //	opts := append([]option.RequestOption{option.WithToken(token)},
 //	    c.PreviewRequestOptions(agentkit.PreviewFeatureGemini)...)

@@ -52,8 +52,8 @@ func TestPreviewRequestOptionsWithoutFeaturesStayOnProduction(t *testing.T) {
 	}
 }
 
-// geminiEAPModels lists every Gemini Live EAP model.
-var geminiEAPModels = []string{
+// geminiPreviewModels lists every Gemini Live preview model.
+var geminiPreviewModels = []string{
 	vendors.GeminiLiveModel4Live,
 	vendors.GeminiLiveModel4LiveTranslate,
 }
@@ -68,7 +68,7 @@ func startGeminiLive(t *testing.T, agent func(*Agent) *Agent, opts vendors.Gemin
 	if agent != nil {
 		a = agent(a)
 	}
-	session := a.CreateSession(CreateSessionOptions{Name: "eap-test", Channel: "preview", AgentUID: "1", RemoteUIDs: []string{"100"}})
+	session := a.CreateSession(CreateSessionOptions{Name: "preview-test", Channel: "preview", AgentUID: "1", RemoteUIDs: []string{"100"}})
 	if _, err := session.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -93,10 +93,10 @@ func setGeminiModel(body map[string]interface{}, model string) {
 	properties["mllm"].(map[string]interface{})["params"].(map[string]interface{})["model"] = model
 }
 
-// TestGeminiEAPModelsUsePreviewHostWithGABody proves each EAP model goes to the
+// TestGeminiPreviewModelsUsePreviewHostWithGABody proves each preview model goes to the
 // preview host with agora-feature: gemini, and that its body is the GA
 // gemini-3.8-live body with only params.model changed.
-func TestGeminiEAPModelsUsePreviewHostWithGABody(t *testing.T) {
+func TestGeminiPreviewModelsUsePreviewHostWithGABody(t *testing.T) {
 	scenarios := map[string]func(*Agent) *Agent{
 		"minimal": nil,
 		"configured": func(a *Agent) *Agent {
@@ -112,7 +112,7 @@ func TestGeminiEAPModelsUsePreviewHostWithGABody(t *testing.T) {
 		if strings.HasPrefix(gaRec.requests[0].URL.String(), PreviewAPIBaseURL) {
 			t.Fatalf("GA request used preview host: %s", gaRec.requests[0].URL)
 		}
-		for _, model := range geminiEAPModels {
+		for _, model := range geminiPreviewModels {
 			t.Run(scenario+"/"+model, func(t *testing.T) {
 				rec, body := startGeminiLive(t, agent, vendors.GeminiLiveOptions{Model: model, Instructions: "Be brief."})
 				req := rec.requests[0]
@@ -129,14 +129,14 @@ func TestGeminiEAPModelsUsePreviewHostWithGABody(t *testing.T) {
 				if !reflect.DeepEqual(body, gaBody) {
 					gotJSON, _ := json.Marshal(body)
 					wantJSON, _ := json.Marshal(gaBody)
-					t.Fatalf("EAP body differs from GA body beyond model:\n got %s\nwant %s", gotJSON, wantJSON)
+					t.Fatalf("preview body differs from GA body beyond model:\n got %s\nwant %s", gotJSON, wantJSON)
 				}
 			})
 		}
 	}
 }
 
-func TestGeminiEAPBodyUsesGADefaults(t *testing.T) {
+func TestGeminiPreviewBodyUsesGADefaults(t *testing.T) {
 	_, body := startGeminiLive(t, nil, vendors.GeminiLiveOptions{Model: vendors.GeminiLiveModel4Live})
 	properties := body["properties"].(map[string]interface{})
 	if got := properties["advanced_features"]; !reflect.DeepEqual(got, map[string]interface{}{"enable_mllm": true}) {
@@ -176,7 +176,7 @@ func TestGeminiTranslationOptionsAreSentForAnyModel(t *testing.T) {
 	}
 }
 
-func TestGeminiEAPSessionLifecycleStaysOnPreviewRoute(t *testing.T) {
+func TestGeminiPreviewSessionLifecycleStaysOnPreviewRoute(t *testing.T) {
 	rec := &recordingClient{}
 	session := NewAgent(newTestPreviewClient(rec)).
 		WithMllm(vendors.NewGeminiLive(vendors.GeminiLiveOptions{APIKey: previewAPIKey, Model: vendors.GeminiLiveModel4Live})).
@@ -205,11 +205,11 @@ func TestGeminiEAPSessionLifecycleStaysOnPreviewRoute(t *testing.T) {
 	}
 }
 
-func TestGeminiEAPRoutingIsDerivedFromTheModelName(t *testing.T) {
+func TestGeminiPreviewRoutingIsDerivedFromTheModelName(t *testing.T) {
 	gemini := func(model string) map[string]interface{} {
 		return map[string]interface{}{"mllm": map[string]interface{}{"vendor": "gemini", "params": map[string]interface{}{"model": model}}}
 	}
-	for _, model := range geminiEAPModels {
+	for _, model := range geminiPreviewModels {
 		if got := RequiredPreviewFeatures(gemini(model)); !reflect.DeepEqual(got, []string{PreviewFeatureGemini}) {
 			t.Fatalf("hand-written %s config features = %v", model, got)
 		}

@@ -348,8 +348,8 @@ var geminiASRPreviewModels = map[string]struct{}{
 	GeminiSTTModelTranscribe1:     {},
 }
 
-// IsGeminiASREAPModel reports whether the model requires the preview endpoint.
-func IsGeminiASREAPModel(model string) bool {
+// IsGeminiASRPreviewModel reports whether the model requires the preview endpoint.
+func IsGeminiASRPreviewModel(model string) bool {
 	_, allowed := geminiASRPreviewModels[model]
 	return allowed
 }

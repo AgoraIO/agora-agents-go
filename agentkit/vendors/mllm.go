@@ -41,8 +41,8 @@ const (
 	FishAudioRealtimeModelMini = "realtime-1-mini"
 )
 
-// IsFishAudioRealtimeEAPModel reports whether the model requires the Fish Audio preview endpoint.
-func IsFishAudioRealtimeEAPModel(model string) bool {
+// IsFishAudioRealtimePreviewModel reports whether the model requires the Fish Audio preview endpoint.
+func IsFishAudioRealtimePreviewModel(model string) bool {
 	return model == FishAudioRealtimeModelMini
 }
 
@@ -604,7 +604,7 @@ type GeminiLiveOptions struct {
 	McpServers    []*Agora.McpServer
 	TurnDetection *Agora.MllmTurnDetection
 	// TranslateTo is sent as params.translate_to whenever it is set, for any
-	// model. It switches the gemini-4-live-translate EAP model to speech
+	// model. It switches the gemini-4-live-translate preview model to speech
 	// translation. Codes are a vendor allow-list that the SDK does not
 	// validate: es and pt-BR work, es-ES does not. A rejected code closes the
 	// session mid-stream with a 1007.

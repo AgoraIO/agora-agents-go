@@ -12,7 +12,7 @@ Everything in this guide is temporary by design. When a preview provider goes GA
 
 ## Using a preview provider
 
-OpenAI GPT Live, Gemini TTS, and Gemini Live MLLM models use the production endpoint, except the [Gemini Live EAP models](#gemini-live-eap-models). Historical preview exports remain available for source compatibility and do not enable preview routing.
+OpenAI GPT Live, Gemini TTS, and Gemini Live MLLM models use the production endpoint, except the [Gemini Live preview models](#gemini-live-preview-models). Historical preview exports remain available for source compatibility and do not enable preview routing.
 
 Select one of the [Gemini ASR preview models](#gemini-asr-preview-models) to use the preview endpoint for Gemini ASR.
 Use [Fish Realtime-1 Mini](#fish-realtime-1-mini) for speech-to-speech over the OpenAI Realtime protocol.
@@ -30,7 +30,7 @@ session := agent.CreateSession(agentkit.CreateSessionOptions{
 agentID, err := session.Start(ctx)
 ```
 
-This session uses the production endpoint. So do Gemini Live sessions, except the EAP models.
+This session uses the production endpoint. So do Gemini Live sessions, except the preview models.
 
 There is no separate preview client. On `Start`, the SDK calls `RequiredPreviewFeatures` on the resolved body. Preview sessions bind the preview base URL and gate transport for their full lifecycle; GA sessions keep production regional routing.
 
@@ -50,8 +50,8 @@ agora-feature: <feature-name>
 | `PreviewFeatureGemini`     | `gemini`        |
 | `PreviewFeatureFishAudio`  | `fish-audio`    |
 
-`PreviewFeatureGemini` gates the Gemini ASR and Gemini Live MLLM EAP models.
-`PreviewFeatureGeminiLive`, `PreviewFeatureLiveModels`, and `GeminiLivePreviewURL` remain exported for source compatibility. Gemini TTS and non-EAP Live, as well as
+`PreviewFeatureGemini` gates the Gemini ASR and Gemini Live MLLM preview models.
+`PreviewFeatureGeminiLive`, `PreviewFeatureLiveModels`, and `GeminiLivePreviewURL` remain exported for source compatibility. Gemini TTS and non-preview Live, as well as
 GPT Live, use the configured regional production endpoint without an automatic
 gate header. Gemini Live keeps the production `greeting_message` field.
 
@@ -108,7 +108,7 @@ The 503 is the one that misleads. It reads as a partner-side outage and invites 
 Two probes, neither of which allocates an agent:
 
 1. **`GET .../v2/projects/{appId}/agents`** — a `200` proves host, auth, and routing are all healthy. If this succeeds while `join` fails, the problem is specific to the start path.
-2. **A deliberately invalid start body** — send properties with no `llm` and no `mllm` at all. A `400` means you are past the gate; a `503` means you are not. This is what separates "my config is wrong" from "my header is wrong". On the current EAP host the same invalid body also returns `400` without the header, so this probe confirms the path and auth there but does not prove the gate was applied.
+2. **A deliberately invalid start body** — send properties with no `llm` and no `mllm` at all. A `400` means you are past the gate; a `503` means you are not. This is what separates "my config is wrong" from "my header is wrong". On the current preview host the same invalid body also returns `400` without the header, so this probe confirms the path and auth there but does not prove the gate was applied.
 
 ### Known gap (as of 2026-08-09)
 
@@ -118,13 +118,13 @@ The SDK cannot control the intake node, and this does not affect SDK users becau
 
 ## Session-scoped detection
 
-`RequiredPreviewFeatures` reads the resolved request body rather than the vendor types, so hand-written configs and preset-enriched bodies are covered too. Gemini Live EAP models are detected separately by `IsGeminiLiveEAPModel`, which reads the [Gemini Live model table](#model-table).
+`RequiredPreviewFeatures` reads the resolved request body rather than the vendor types, so hand-written configs and preset-enriched bodies are covered too. Gemini Live preview models are detected separately by `IsGeminiLivePreviewModel`, which reads the [Gemini Live model table](#model-table).
 
 Routing state is stored on the `AgentSession`, not `AgoraClient`. One client can therefore start GA and preview sessions without leaking the preview host or gate header between them.
 
 ## Preview vendors
 
-Gemini TTS, non-EAP Live, and GPT Live are production-routed.
+Gemini TTS, non-preview Live, and GPT Live are production-routed.
 
 ## Gemini ASR preview models
 
@@ -186,7 +186,7 @@ Every field the builder injects is listed below. Each one is a candidate for a s
 | `asr`    | `language`                                                                                  | turn detection `language`                                                                 | **always — overwrites any vendor value** |
 | `llm`    | `system_messages`, `greeting_message`, `greeting_configs`, `failure_message`, `max_history` | agent-level `Instructions`, `Greeting`, `GreetingConfigs`, `FailureMessage`, `MaxHistory` | only when the key is absent              |
 
-Gemini Live EAP sessions are not rewritten: they get exactly these injections, like the GA Gemini 3.8 models. See [Start body](#start-body).
+Gemini Live preview sessions are not rewritten: they get exactly these injections, like the GA Gemini 3.8 models. See [Start body](#start-body).
 
 So when a preview provider documents a field that appears in that table, putting it on the vendor options struct is not the whole fix. One of three things applies:
 
@@ -217,7 +217,7 @@ The shared routing mechanism remains in `agentkit/preview_client.go`; provider-s
 
 Generated files are overwritten on the next Fern run; `.fernignore` protects `agentkit/`. At GA, remove the provider's preview check and move its constructor into the appropriate production vendor file.
 
-## Gemini Live EAP models
+## Gemini Live preview models
 
 `gemini-4-live` and `gemini-4-live-translate` run on the preview endpoint behind `agora-feature: gemini`. The SDK detects them from `mllm.params.model` in the resolved body, so `NewGeminiLive` and hand-written configs route the same way. Use the model strings exactly as written, without a `models/` prefix.
 
@@ -260,7 +260,7 @@ These models follow the GA Gemini 3.8 path exactly. `NewGeminiLive` builds them 
 | `gemini-4-live` | true | true |
 | `gemini-4-live-translate` | true | false |
 
-Every decision reads it. `GeminiLive.ToConfig` uses the 3.8 builder for any model in the table and sends `thinking_level` only for `extendedThinking` rows, and `RequiredPreviewFeatures` adds `PreviewFeatureGemini` when `mllm.vendor` is `gemini` and the table marks `mllm.params.model` as preview (`IsGeminiLiveEAPModel`). A model missing from the table uses the legacy builder and the production route.
+Every decision reads it. `GeminiLive.ToConfig` uses the 3.8 builder for any model in the table and sends `thinking_level` only for `extendedThinking` rows, and `RequiredPreviewFeatures` adds `PreviewFeatureGemini` when `mllm.vendor` is `gemini` and the table marks `mllm.params.model` as preview (`IsGeminiLivePreviewModel`). A model missing from the table uses the legacy builder and the production route.
 
 `geminiLiveModelAliases` maps alias names to a row of the table. An alias routes and builds exactly like its target, and `params.model` is sent as the caller wrote it.
 
@@ -285,15 +285,15 @@ have no effect.
 
 ### Start body
 
-An EAP session sends the GA `models/gemini-3.8-live` body with only `params.model` changed (plus `params.thinking_level` for `gemini-4-live` when you set `ThinkingLevel`). Nothing in the SDK rewrites it. `TestGeminiEAPModelsUsePreviewHostWithGABody` starts each EAP model and the GA model against a stub HTTP client and asserts that the bodies are equal apart from `params.model`, and that the EAP request goes to `PreviewAPIBaseURL` with `agora-feature: gemini`.
+An preview session sends the GA `models/gemini-3.8-live` body with only `params.model` changed (plus `params.thinking_level` for `gemini-4-live` when you set `ThinkingLevel`). Nothing in the SDK rewrites it. `TestGeminiPreviewModelsUsePreviewHostWithGABody` starts each preview model and the GA model against a stub HTTP client and asserts that the bodies are equal apart from `params.model`, and that the preview request goes to `PreviewAPIBaseURL` with `agora-feature: gemini`.
 
-Live A/B testing on the EAP host confirmed that it accepts `advanced_features.enable_mllm`, voice `Puck`, an `https://` URL, `parameters.audio_scenario: "default"`, and `params.instructions`. Omitting `mllm.url` returns `500`.
+Live A/B testing on the preview host confirmed that it accepts `advanced_features.enable_mllm`, voice `Puck`, an `https://` URL, `parameters.audio_scenario: "default"`, and `params.instructions`. Omitting `mllm.url` returns `500`.
 
 ### MLLM is enabled with `advanced_features.enable_mllm`, never `mllm.enable`
 
 Every MLLM session, for every vendor, region, and route (GA or preview), sends `advanced_features.enable_mllm: true` and no `mllm.enable`. The SDK adds `enable_mllm` when an MLLM is configured, merges it into any `advanced_features` you set (`enable_rtm`, `enable_tools`, and so on are kept), and drops an `mllm.enable` key from hand-written vendor configs. Cascading ASR/LLM/TTS sessions never get `enable_mllm`.
 
-The reason is RTM metrics. Live A/B tests on production (`models/gemini-3.8-live`) and on the EAP host showed that when `mllm.enable: true` is in the body, the agent never publishes RTM `message.metrics` (TTFB) events. Sending both `mllm.enable` and `advanced_features.enable_mllm` also suppresses them. With `advanced_features.enable_mllm: true` alone, metrics arrive. Audio and transcripts work either way, so the failure is silent. `TestMLLMEnabledViaAdvancedFeaturesOnWire` and `TestGeminiEAPRoutingWithEnableMLLM` guard the wire shape.
+The reason is RTM metrics. Live A/B tests on production (`models/gemini-3.8-live`) and on the preview host showed that when `mllm.enable: true` is in the body, the agent never publishes RTM `message.metrics` (TTFB) events. Sending both `mllm.enable` and `advanced_features.enable_mllm` also suppresses them. With `advanced_features.enable_mllm: true` alone, metrics arrive. Audio and transcripts work either way, so the failure is silent. `TestMLLMEnabledViaAdvancedFeaturesOnWire` and `TestGeminiPreviewRoutingWithEnableMLLM` guard the wire shape.
 
 This is currently a known Conversational AI API bug: the presence of `mllm.enable` suppresses RTM metrics. It has been reported to the API team. Until it is fixed, `advanced_features.enable_mllm` is the only setting that keeps metrics working, and the SDK may switch back to `mllm.enable` once the API is fixed. Only Gemini Live was verified; other MLLM vendors were not tested, and the SDK uses `enable_mllm` for them too.
 
@@ -320,7 +320,7 @@ A minimal session sends exactly this `properties` object:
 
 Anything else in the body is something you configured. For example, `ThinkingLevel` adds `params.thinking_level` for `gemini-4-live`, `TranslateTo` adds `params.translate_to`, `WithGreeting` adds `mllm.greeting_message`, `CreateSessionOptions.IdleTimeout` and `EnableStringUID` add `idle_timeout` and `enable_string_uid`, and `WithAdvancedFeatures(&AdvancedFeatures{EnableRtm: ...})` adds `enable_rtm` next to `enable_mllm` and `parameters.data_channel: "rtm"`. `enable_rtm` is what RTM `message.metrics` and transcripts need.
 
-The reference EAP request also carries keys that the SDK does not send by default. They are session choices, so the SDK does not default them:
+The reference preview request also carries keys that the SDK does not send by default. They are session choices, so the SDK does not default them:
 
 | Key | How to send it |
 | --- | --- |
@@ -335,7 +335,7 @@ The reference EAP request also carries keys that the SDK does not send by defaul
 https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent
 ```
 
-This is the EAP preview environment. Request paths append to it exactly as they do in production — `POST {base}/v2/projects/{appId}/join`. Unlike the legacy host, the base has no `/preview` segment: the service path is `/api/conversational-ai-agent`, the same as production. `{host}/preview/api/conversational-ai-agent`, `{host}/conversational-ai-agent`, and the bare host all return `404 NotFound`.
+This is the preview environment. Request paths append to it exactly as they do in production — `POST {base}/v2/projects/{appId}/join`. Unlike the legacy host, the base has no `/preview` segment: the service path is `/api/conversational-ai-agent`, the same as production. `{host}/preview/api/conversational-ai-agent`, `{host}/conversational-ai-agent`, and the bare host all return `404 NotFound`.
 
 `https://partner.ai.agora.io/preview/api/conversational-ai-agent` is the deprecated legacy preview environment and will be retired. It does not serve `agora-feature: gemini`; `join` there returns `503`.
 

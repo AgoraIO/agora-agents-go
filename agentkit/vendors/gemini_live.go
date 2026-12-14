@@ -13,7 +13,7 @@ const (
 // The low-latency Gemini voice model is the default.
 const GeminiLiveDefaultModel = GeminiLiveModel38Live
 
-// Gemini Live EAP models. They are served only by the preview endpoint.
+// Gemini Live preview models. They are served only by the preview endpoint.
 // GeminiLiveModel4Live accepts GeminiLiveOptions.ThinkingLevel.
 // GeminiLiveModel4LiveTranslate is Live Translate: set
 // GeminiLiveOptions.TranslateTo to use it.
@@ -34,7 +34,7 @@ type geminiLiveModel struct {
 
 // geminiLiveModels is the single source of truth for Gemini Live model names
 // that use the 3.8 wire envelope. ToConfig uses it to pick the 3.8 builder, and
-// agentkit preview routing uses it, through IsGeminiLiveEAPModel, to send
+// agentkit preview routing uses it, through IsGeminiLivePreviewModel, to send
 // preview models to the preview endpoint. A model missing from the table uses
 // the legacy builder and production routing.
 var geminiLiveModels = map[string]geminiLiveModel{
@@ -46,7 +46,7 @@ var geminiLiveModels = map[string]geminiLiveModel{
 
 // geminiLiveModelAliases maps an alternative model name to a row of
 // geminiLiveModels. An alias builds and routes exactly like its target, and
-// params.model is sent as the caller wrote it. When an EAP model gets its
+// params.model is sent as the caller wrote it. When an preview model gets its
 // public name, add the public name to geminiLiveModels and move the old name
 // here, for example:
 //
@@ -64,11 +64,16 @@ func lookupGeminiLiveModel(model string) (geminiLiveModel, bool) {
 	return entry, ok
 }
 
-// IsGeminiLiveEAPModel reports whether a model, or an alias of one, requires
+// IsGeminiLivePreviewModel reports whether a model, or an alias of one, requires
 // the preview endpoint. It reads the Gemini Live model table.
-func IsGeminiLiveEAPModel(model string) bool {
+func IsGeminiLivePreviewModel(model string) bool {
 	entry, ok := lookupGeminiLiveModel(model)
 	return ok && entry.preview
+}
+
+// Deprecated: Use IsGeminiLivePreviewModel.
+func IsGeminiLiveEAPModel(model string) bool {
+	return IsGeminiLivePreviewModel(model)
 }
 
 // Gemini extended-thinking reasoning budgets.
