@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	Agora "github.com/AgoraIO/agora-agents-go/v2"
+	agentcore "github.com/AgoraIO/agora-agents-go/v2/agentkit/core"
 	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
 	"github.com/AgoraIO/agora-agents-go/v2/option"
 	"github.com/stretchr/testify/require"
@@ -472,4 +473,171 @@ func TestPreviewRequestOptionsRouteFishAudioStopByID(t *testing.T) {
 	require.Equal(t, PreviewAPIBaseURL+"/v2/projects/"+client.AppID()+"/agents/agent-1/leave", req.URL.String())
 	require.Equal(t, http.MethodPost, req.Method)
 	require.Equal(t, "fish-audio", req.Header.Get(PreviewFeatureHeader))
+}
+
+func TestSonioxOmnioSessionLifecycle(t *testing.T) {
+	sonioxBody := map[string]interface{}{
+		"vendor": "soniox", "api_key": "soniox-key", "url": vendors.SonioxOmnioURL,
+		"greeting_message": "Hi, I'm Emma. How can I help?",
+		"messages": []interface{}{
+			map[string]interface{}{"role": "system", "content": "system prompt"},
+		},
+		"params": map[string]interface{}{"model": "omnio-v1", "voice": "Emma"},
+	}
+	tests := []struct {
+		name      string
+		configure func(*Agent) *Agent
+	}{
+		{name: "SonioxOmnio vendor", configure: func(a *Agent) *Agent {
+			return a.WithMllm(vendors.NewSonioxOmnio(vendors.SonioxOmnioOptions{
+				APIKey: "soniox-key", Instructions: "system prompt",
+				GreetingMessage: "Hi, I'm Emma. How can I help?",
+			}))
+		}},
+		{name: "hand-written config", configure: func(a *Agent) *Agent {
+			return a.WithMllm(rawMLLM{
+				"vendor": "soniox", "api_key": "soniox-key", "url": vendors.SonioxOmnioURL,
+				"greeting_message": "Hi, I'm Emma. How can I help?",
+				"messages": []interface{}{
+					map[string]interface{}{"role": "system", "content": "system prompt"},
+				},
+				"params": map[string]interface{}{"model": "omnio-v1", "voice": "Emma"},
+			})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := &recordingClient{}
+			client := newTestPreviewClient(rec)
+			enableRTM := true
+			session := tt.configure(NewAgent(client)).
+				WithAdvancedFeatures(&AdvancedFeatures{EnableRtm: &enableRTM}).
+				CreateSession(CreateSessionOptions{Channel: "preview", AgentUID: "1", RemoteUIDs: []string{"100"}})
+			ctx := context.Background()
+			_, err := session.Start(ctx)
+			require.NoError(t, err)
+			require.NoError(t, session.Say(ctx, "hello", nil, nil))
+			require.NoError(t, session.Interrupt(ctx))
+			_, err = session.ThinkWithOptions(ctx, "hello", nil)
+			require.NoError(t, err)
+			require.NoError(t, session.Update(ctx, &Agora.UpdateAgentsRequestProperties{}))
+			_, err = session.GetHistory(ctx)
+			require.NoError(t, err)
+			_, err = session.GetInfo(ctx)
+			require.NoError(t, err)
+			_, err = session.GetTurns(ctx)
+			require.NoError(t, err)
+			require.NoError(t, session.Stop(ctx))
+
+			require.Len(t, rec.requests, 9)
+			for _, req := range rec.requests {
+				require.True(t, strings.HasPrefix(req.URL.String(), PreviewAPIBaseURL+"/"), "URL: %s", req.URL)
+				require.Equal(t, "avatar-actions", req.Header.Get(PreviewFeatureHeader))
+			}
+			require.Equal(t, "https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent/v2/projects/"+client.AppID()+"/join",
+				rec.requests[0].URL.String())
+
+			var body struct {
+				Properties map[string]interface{} `json:"properties"`
+			}
+			require.NoError(t, json.Unmarshal(rec.bodies[0], &body))
+			assertMLLMEnabledViaAdvancedFeatures(t, body.Properties, map[string]interface{}{"enable_rtm": true, "enable_mllm": true})
+			require.Equal(t, sonioxBody, body.Properties["mllm"])
+			for _, key := range []string{"asr", "llm", "tts", "turn_detection"} {
+				require.NotContains(t, body.Properties, key)
+			}
+		})
+	}
+}
+
+func TestSonioxOmnioPreviewMatchesVendor(t *testing.T) {
+	tests := []struct {
+		name, vendor, model string
+		features            []string
+	}{
+		{name: "omnio-v1", vendor: "soniox", model: "omnio-v1", features: []string{PreviewFeatureSonioxOmnio}},
+		{name: "unknown model", vendor: "soniox", model: "omnio-v9", features: []string{PreviewFeatureSonioxOmnio}},
+		{name: "omitted model", vendor: "soniox", features: []string{PreviewFeatureSonioxOmnio}},
+		{name: "different vendor", vendor: "openai", model: "omnio-v1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			params := map[string]interface{}{}
+			if tt.model != "" {
+				params["model"] = tt.model
+			}
+			properties := map[string]interface{}{"mllm": map[string]interface{}{"vendor": tt.vendor, "params": params}}
+			require.Equal(t, tt.features, RequiredPreviewFeatures(properties))
+		})
+	}
+}
+
+func TestSonioxOmnioRoutesToPreviewForAnyModel(t *testing.T) {
+	tests := []struct {
+		name string
+		mllm agentcore.MLLMVendor
+	}{
+		{name: "unknown model", mllm: vendors.NewSonioxOmnio(vendors.SonioxOmnioOptions{APIKey: "soniox-key", Model: "omnio-v9"})},
+		{name: "hand-written config without model", mllm: rawMLLM{
+			"vendor": "soniox", "api_key": "soniox-key", "url": vendors.SonioxOmnioURL,
+		}},
+		{name: "hand-written config with unknown model", mllm: rawMLLM{
+			"vendor": "soniox", "api_key": "soniox-key",
+			"params": map[string]interface{}{"model": "future-model"},
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := &recordingClient{}
+			session := NewAgent(newTestPreviewClient(rec)).
+				WithMllm(tt.mllm).
+				CreateSession(CreateSessionOptions{Channel: "preview", AgentUID: "1", RemoteUIDs: []string{"100"}})
+			ctx := context.Background()
+			_, err := session.Start(ctx)
+			require.NoError(t, err)
+			require.NoError(t, session.Stop(ctx))
+			require.Len(t, rec.requests, 2)
+			for _, req := range rec.requests {
+				require.True(t, strings.HasPrefix(req.URL.String(), PreviewAPIBaseURL+"/"), "URL: %s", req.URL)
+				require.Equal(t, "avatar-actions", req.Header.Get(PreviewFeatureHeader))
+			}
+		})
+	}
+}
+
+func TestOpenAIVendorWithOmnioModelStaysOnProduction(t *testing.T) {
+	rec := &recordingClient{}
+	session := NewAgent(newTestPreviewClient(rec)).
+		WithMllm(rawMLLM{
+			"vendor": "openai", "api_key": "key",
+			"params": map[string]interface{}{"model": "omnio-v1"},
+		}).
+		CreateSession(CreateSessionOptions{Channel: "production", AgentUID: "1", RemoteUIDs: []string{"100"}})
+	_, err := session.Start(context.Background())
+	require.NoError(t, err)
+	require.Len(t, rec.requests, 1)
+	require.Equal(t, "api-us-west-1.agora.io", rec.requests[0].URL.Host)
+	require.Empty(t, rec.requests[0].Header.Get(PreviewFeatureHeader))
+}
+
+func TestPreviewRequestOptionsRouteSonioxOmnioStopByID(t *testing.T) {
+	rec := &recordingClient{}
+	client := newTestPreviewClient(rec)
+	err := client.Agents.Stop(context.Background(),
+		&Agora.StopAgentsRequest{Appid: client.AppID(), AgentID: "agent-1"},
+		client.PreviewRequestOptions(PreviewFeatureSonioxOmnio)...)
+	require.NoError(t, err)
+	require.Len(t, rec.requests, 1)
+	req := rec.requests[0]
+	require.Equal(t, PreviewAPIBaseURL+"/v2/projects/"+client.AppID()+"/agents/agent-1/leave", req.URL.String())
+	require.Equal(t, "avatar-actions", req.Header.Get(PreviewFeatureHeader))
+}
+
+func TestSonioxOmnioDebugRedactsAPIKey(t *testing.T) {
+	const key = "soniox-secret-key"
+	config := vendors.NewSonioxOmnio(vendors.SonioxOmnioOptions{APIKey: key}).ToConfig()
+	raw, err := json.Marshal(RedactSecrets(map[string]interface{}{"properties": map[string]interface{}{"mllm": config}}))
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), key)
+	require.Contains(t, string(raw), `"api_key":"[REDACTED]"`)
 }

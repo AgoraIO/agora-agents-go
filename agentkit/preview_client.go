@@ -34,6 +34,10 @@ const PreviewFeatureGemini = "gemini"
 // PreviewFeatureFishAudio gates Fish Realtime-1 Mini MLLM sessions.
 const PreviewFeatureFishAudio = "fish-audio"
 
+// PreviewFeatureSonioxOmnio gates Soniox Omnio MLLM sessions, which Agora
+// serves through its preview endpoint.
+const PreviewFeatureSonioxOmnio = "avatar-actions"
+
 // PreviewFeatureGeminiLive is retained for source compatibility with former
 // Gemini preview integrations. Gemini ASR, Live, and TTS use production routing
 // and no longer request this feature.
@@ -128,6 +132,10 @@ func requiredPreviewFeatures(properties map[string]interface{}, previewVendors m
 	} else if vendor == "openai" && mllm["url"] == "wss://api.fish.audio/v1/realtime" &&
 		vendors.IsFishAudioRealtimePreviewModel(model) {
 		add(PreviewFeatureFishAudio)
+	} else if vendor == string(vendors.MllmVendorSoniox) {
+		// Route every Soniox MLLM through the preview endpoint, whatever the
+		// model, until Agora serves Soniox in production.
+		add(PreviewFeatureSonioxOmnio)
 	}
 	return features
 }
