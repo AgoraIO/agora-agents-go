@@ -165,7 +165,7 @@ agent = agent.WithStt(stt)
 |---|---|---|---|
 | `NewOpenAIRealtime` | `OpenAIRealtimeOptions` | `APIKey` | `gpt-4o-realtime-preview` |
 | `NewFishAudioRealtime` | `FishAudioRealtimeOptions` | `APIKey`, `Voice` | `realtime-1-mini` (preview; sends `vendor: openai`) |
-| `NewSonioxOmnio` | `SonioxOmnioOptions` | `APIKey` | `omnio-v1-preview` (preview; sends `vendor: soniox`) |
+| `NewSonioxOmnio` | `SonioxOmnioOptions` | `APIKey` | `omnio-v1` (served through the preview endpoint; sends `vendor: soniox`) |
 | `NewOpenAIGPTLive` | `OpenAIGPTLiveOptions` | `APIKey` | `gpt-live-1` |
 | `NewAzureOpenAIRealtime` (global) | `AzureOpenAIRealtimeOptions` | `APIKey`, `URL`, `TurnDetection` | — |
 | `NewXaiGrok` | `XaiGrokOptions` | `APIKey`, `Model` | — |

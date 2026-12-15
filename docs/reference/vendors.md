@@ -1053,25 +1053,27 @@ Fish Realtime-1 Mini (preview). Sends `mllm.vendor: "openai"` and delegates to `
 func NewSonioxOmnio(opts SonioxOmnioOptions) *SonioxOmnio
 ```
 
-Soniox Omnio speech-to-speech MLLM (preview). Sends `mllm.vendor: "soniox"` (`vendors.MllmVendorSoniox`). Panics if `APIKey` is empty. Omnio decides the end of each turn itself, so there is no `TurnDetection` or `InputAudioTranscription` option, and `mllm.enable` is never sent. Routes to the preview endpoint with `agora-feature: avatar-actions` for `omnio-v1-preview` and `omnio-v1` (`IsSonioxOmnioPreviewModel`); see [Preview Endpoint](../guides/preview-endpoint.md#soniox-omnio).
+Soniox Omnio speech-to-speech MLLM, served through Agora's preview endpoint. Sends `mllm.vendor: "soniox"` (`vendors.MllmVendorSoniox`). Panics if `APIKey` is empty or whitespace-only, or if `Params` contains `turn_detection` or `input_audio_transcription`. Omnio decides the end of each turn itself, so there is no `TurnDetection` or `InputAudioTranscription` option, and `mllm.enable` is never sent. Every session with `mllm.vendor: "soniox"` routes to the preview endpoint with `agora-feature: avatar-actions`, whatever the model; see [Preview Endpoint](../guides/preview-endpoint.md#soniox-omnio).
+
+`Params` entries are sent in `mllm.params` unchanged; typed fields win on conflict. Set other Soniox Omnio session fields there, for example `timezone`, `recognition_context`, `max_duration_ms`, or `voice_isolation_enabled`. Soniox ignores fields it doesn't recognise, so check spelling against the [Soniox Omnio configuration reference](https://docs.soniox.com/omnio/configuration).
 
 #### SonioxOmnioOptions
 
 | Field             | Type                       | Required | Default                                                        | Wire / description                                                      |
 | ----------------- | -------------------------- | -------- | -------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | `APIKey`          | `string`                   | Yes      | —                                                              | `mllm.api_key`                                                          |
-| `Voice`           | `string`                   | No       | `"Emma"`                                                       | `mllm.params.voice`                                                     |
-| `Model`           | `string`                   | No       | `"omnio-v1-preview"`                                           | `mllm.params.model` (`SonioxOmnioModelV1Preview`, `SonioxOmnioModelV1`) |
-| `URL`             | `string`                   | No       | `"wss://interactions-rt.soniox.com/v1/interactions-websocket"` | `mllm.url` (`SonioxOmnioURL`), always sent                              |
-| `Instructions`    | `string`                   | No       | —                                                              | Leading `{"role": "system"}` entry in `mllm.messages`                   |
-| `Messages`        | `[]map[string]interface{}` | No       | —                                                              | `mllm.messages`, after the `Instructions` message                       |
+| `Voice`           | `string`                   | No       | `"Emma"`                                                       | `mllm.params.voice`; empty or whitespace-only uses the default          |
+| `Model`           | `string`                   | No       | `"omnio-v1"`                                                   | `mllm.params.model` (`SonioxOmnioModelV1`); empty or whitespace-only uses the default |
+| `URL`             | `string`                   | No       | `"wss://interactions-rt.soniox.com/v1/interactions-websocket"` | `mllm.url` (`SonioxOmnioURL`), always sent; empty or whitespace-only uses the default |
+| `Instructions`    | `string`                   | No       | —                                                              | Optional; leading `{"role": "system"}` entry in `mllm.messages`         |
+| `Messages`        | `[]map[string]interface{}` | No       | —                                                              | `mllm.messages`, after the `Instructions` message; omitted when both are empty |
 | `GreetingMessage` | `string`                   | No       | —                                                              | `mllm.greeting_message`                                                 |
 | `FailureMessage`  | `string`                   | No       | —                                                              | `mllm.failure_message`                                                  |
 | `SingleLanguage`  | `*bool`                    | No       | —                                                              | `mllm.params.single_language`; keeps the whole call in the initial language |
 | `InitialLanguage` | `string`                   | No       | —                                                              | `mllm.params.initial_language`, a language code such as `"en"`          |
 | `LanguageHints`   | `[]string`                 | No       | —                                                              | `mllm.params.language_hints`                                            |
-| `Speed`           | `*float64`                 | No       | —                                                              | `mllm.params.speed`, from 0.7 to 1.3                                    |
-| `Params`          | `map[string]interface{}`   | No       | —                                                              | Extra `mllm.params` entries; typed fields win                           |
+| `Speed`           | `*float64`                 | No       | —                                                              | `mllm.params.speed`; Soniox accepts 0.7 to 1.3 and rejects other values (no SDK range check) |
+| `Params`          | `map[string]interface{}`   | No       | —                                                              | Extra `mllm.params` entries, sent unchanged; typed fields win. Must not contain `turn_detection` or `input_audio_transcription` |
 | `Tools`           | `[]*Agora.LlmTool`         | No       | —                                                              | `mllm.tools`                                                            |
 | `McpServers`      | `[]*Agora.McpServer`       | No       | —                                                              | `mllm.mcp_servers`                                                      |
 

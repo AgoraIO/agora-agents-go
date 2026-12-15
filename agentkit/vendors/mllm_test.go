@@ -434,7 +434,7 @@ func TestSonioxOmnioDefaultConfig(t *testing.T) {
 	}
 	want := `{"api_key":"soniox-key","greeting_message":"Hi, I'm Emma. How can I help?",` +
 		`"messages":[{"content":"You are Emma.","role":"system"}],` +
-		`"params":{"model":"omnio-v1-preview","voice":"Emma"},` +
+		`"params":{"model":"omnio-v1","voice":"Emma"},` +
 		`"url":"wss://interactions-rt.soniox.com/v1/interactions-websocket","vendor":"soniox"}`
 	if string(raw) != want {
 		t.Fatalf("config JSON = %s, want %s", raw, want)
@@ -453,7 +453,7 @@ func TestSonioxOmnioMinimumConfig(t *testing.T) {
 	got := NewSonioxOmnio(SonioxOmnioOptions{APIKey: "k"}).ToConfig()
 	want := map[string]interface{}{
 		"vendor": "soniox", "api_key": "k", "url": SonioxOmnioURL,
-		"params": map[string]interface{}{"model": SonioxOmnioModelV1Preview, "voice": SonioxOmnioDefaultVoice},
+		"params": map[string]interface{}{"model": SonioxOmnioModelV1, "voice": SonioxOmnioDefaultVoice},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("config = %#v, want %#v", got, want)
@@ -466,7 +466,7 @@ func TestSonioxOmnioAllOptions(t *testing.T) {
 	tools := []*Agora.LlmTool{{Function: &Agora.LlmToolFunction{Name: "lookup"}}}
 	mcp := []*Agora.McpServer{{Name: "docs", Endpoint: "https://mcp.example.com"}}
 	got := NewSonioxOmnio(SonioxOmnioOptions{
-		APIKey: "k", Voice: "Noah", Model: SonioxOmnioModelV1, URL: "wss://proxy.example.com/omnio",
+		APIKey: "k", Voice: "Noah", Model: "omnio-v2", URL: "wss://proxy.example.com/omnio",
 		Instructions:    "system prompt",
 		Messages:        []map[string]interface{}{{"role": "user", "content": "hi"}},
 		GreetingMessage: "hello", FailureMessage: "sorry",
@@ -482,7 +482,7 @@ func TestSonioxOmnioAllOptions(t *testing.T) {
 			{"role": "user", "content": "hi"},
 		},
 		"params": map[string]interface{}{
-			"model": SonioxOmnioModelV1, "voice": "Noah", "extra": 1,
+			"model": "omnio-v2", "voice": "Noah", "extra": 1,
 			"single_language": true, "initial_language": "en",
 			"language_hints": []string{"en", "es"}, "speed": 1.1,
 		},
@@ -493,21 +493,56 @@ func TestSonioxOmnioAllOptions(t *testing.T) {
 	}
 }
 
-func TestSonioxOmnioPreviewModels(t *testing.T) {
-	for model, want := range map[string]bool{
-		SonioxOmnioModelV1Preview: true, SonioxOmnioModelV1: true, "omnio-v2": false, "": false,
-	} {
-		if got := IsSonioxOmnioPreviewModel(model); got != want {
-			t.Errorf("IsSonioxOmnioPreviewModel(%q) = %v, want %v", model, got, want)
+func TestSonioxOmnioBlankValuesUseDefaults(t *testing.T) {
+	for _, blank := range []string{"", "   ", "\t\n"} {
+		got := NewSonioxOmnio(SonioxOmnioOptions{
+			APIKey: "k", Voice: blank, Model: blank, URL: blank,
+			Messages: []map[string]interface{}{},
+		}).ToConfig()
+		want := map[string]interface{}{
+			"vendor": "soniox", "api_key": "k", "url": SonioxOmnioURL,
+			"params": map[string]interface{}{"model": "omnio-v1", "voice": "Emma"},
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("blank %q: config = %#v, want %#v", blank, got, want)
 		}
 	}
 }
 
+func TestSonioxOmnioEmptyMessagesOmitted(t *testing.T) {
+	got := NewSonioxOmnio(SonioxOmnioOptions{APIKey: "k", Messages: []map[string]interface{}{}}).ToConfig()
+	if _, ok := got["messages"]; ok {
+		t.Fatalf("messages must be omitted, got %#v", got["messages"])
+	}
+}
+
 func TestSonioxOmnioValidation(t *testing.T) {
-	defer func() {
-		if recover() != "SonioxOmnio requires APIKey" {
-			t.Fatal("expected APIKey panic")
-		}
-	}()
-	NewSonioxOmnio(SonioxOmnioOptions{})
+	tests := []struct {
+		name string
+		opts SonioxOmnioOptions
+		want string
+	}{
+		{name: "empty APIKey", opts: SonioxOmnioOptions{}, want: "SonioxOmnio requires APIKey"},
+		{name: "whitespace APIKey", opts: SonioxOmnioOptions{APIKey: "  \t"}, want: "SonioxOmnio requires APIKey"},
+		{
+			name: "params.turn_detection",
+			opts: SonioxOmnioOptions{APIKey: "k", Params: map[string]interface{}{"turn_detection": map[string]interface{}{}}},
+			want: "SonioxOmnio does not support params.turn_detection; Omnio handles turn-taking itself",
+		},
+		{
+			name: "params.input_audio_transcription",
+			opts: SonioxOmnioOptions{APIKey: "k", Params: map[string]interface{}{"input_audio_transcription": nil}},
+			want: "SonioxOmnio does not support params.input_audio_transcription; Omnio transcribes the caller with its own model",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			defer func() {
+				if got := recover(); got != tt.want {
+					t.Fatalf("panic = %v, want %q", got, tt.want)
+				}
+			}()
+			NewSonioxOmnio(tt.opts)
+		})
+	}
 }

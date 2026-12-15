@@ -128,38 +128,36 @@ const (
 	MllmVendorSoniox Agora.MllmVendor = "soniox"
 	// SonioxOmnioURL is the Soniox Omnio WebSocket endpoint.
 	SonioxOmnioURL = "wss://interactions-rt.soniox.com/v1/interactions-websocket"
-	// SonioxOmnioModelV1Preview is the Soniox Omnio preview model ID (default).
-	SonioxOmnioModelV1Preview = "omnio-v1-preview"
-	// SonioxOmnioModelV1 is the Soniox Omnio v1 model ID.
+	// SonioxOmnioModelV1 is the Soniox Omnio v1 model ID (default).
 	SonioxOmnioModelV1 = "omnio-v1"
 	// SonioxOmnioDefaultVoice is the voice used when Voice is empty.
 	SonioxOmnioDefaultVoice = "Emma"
 )
 
-// IsSonioxOmnioPreviewModel reports whether the model requires the preview
-// endpoint. Agora serves every Soniox Omnio model on the preview host.
-func IsSonioxOmnioPreviewModel(model string) bool {
-	return model == SonioxOmnioModelV1Preview || model == SonioxOmnioModelV1
-}
-
-// SonioxOmnioOptions configures the Soniox Omnio speech-to-speech MLLM (preview).
+// SonioxOmnioOptions configures the Soniox Omnio speech-to-speech MLLM.
+// Agora serves Soniox Omnio through its preview endpoint.
 //
 // Omnio decides the end of each turn itself, so there is no TurnDetection or
-// InputAudioTranscription option.
+// InputAudioTranscription option, and Params must not contain
+// turn_detection or input_audio_transcription.
 type SonioxOmnioOptions struct {
 	// APIKey is the Soniox API key (required).
 	APIKey string
-	// Voice defaults to SonioxOmnioDefaultVoice ("Emma").
+	// Voice defaults to SonioxOmnioDefaultVoice ("Emma") when empty or
+	// whitespace-only.
 	Voice string
-	// Model defaults to SonioxOmnioModelV1Preview.
+	// Model defaults to SonioxOmnioModelV1 ("omnio-v1") when empty or
+	// whitespace-only.
 	Model string
-	// URL defaults to SonioxOmnioURL.
+	// URL defaults to SonioxOmnioURL when empty or whitespace-only.
 	URL string
-	// Instructions is sent as a leading system message in mllm.messages.
+	// Instructions is optional and is sent as a leading system message in
+	// mllm.messages.
 	Instructions    string
 	GreetingMessage string
 	FailureMessage  string
 	// Messages is sent as mllm.messages, after the Instructions system message.
+	// mllm.messages is omitted when both are empty.
 	Messages []map[string]interface{}
 	// SingleLanguage keeps the whole call in the initial language.
 	SingleLanguage *bool
@@ -167,9 +165,13 @@ type SonioxOmnioOptions struct {
 	InitialLanguage string
 	// LanguageHints lists language codes the caller is expected to speak.
 	LanguageHints []string
-	// Speed sets the speaking rate, from 0.7 to 1.3.
+	// Speed sets the speaking rate. Soniox accepts 0.7 to 1.3 and rejects other
+	// values; the SDK does not check the range.
 	Speed *float64
-	// Params holds extra mllm.params entries. Typed options win on conflict.
+	// Params holds extra mllm.params entries, sent unchanged. Typed options win
+	// on conflict. Use it for other Soniox Omnio session fields, for example
+	// timezone, recognition_context, max_duration_ms or
+	// voice_isolation_enabled. Soniox ignores fields it does not recognise.
 	Params map[string]interface{}
 	// Tools configures inline REST tools exposed to Soniox Omnio.
 	Tools []*Agora.LlmTool
@@ -177,25 +179,32 @@ type SonioxOmnioOptions struct {
 	McpServers []*Agora.McpServer
 }
 
-// SonioxOmnio is the Soniox Omnio speech-to-speech MLLM vendor (preview).
-// It is sent as mllm.vendor "soniox".
+// SonioxOmnio is the Soniox Omnio speech-to-speech MLLM vendor, served through
+// Agora's preview endpoint. It is sent as mllm.vendor "soniox".
 type SonioxOmnio struct {
 	options SonioxOmnioOptions
 }
 
 // NewSonioxOmnio creates a Soniox Omnio MLLM configuration.
-// It panics if APIKey is empty.
+// It panics if APIKey is empty or whitespace-only, or if Params contains
+// turn_detection or input_audio_transcription.
 func NewSonioxOmnio(opts SonioxOmnioOptions) *SonioxOmnio {
-	if opts.APIKey == "" {
+	if strings.TrimSpace(opts.APIKey) == "" {
 		panic("SonioxOmnio requires APIKey")
 	}
-	if opts.Voice == "" {
+	if _, ok := opts.Params["turn_detection"]; ok {
+		panic("SonioxOmnio does not support params.turn_detection; Omnio handles turn-taking itself")
+	}
+	if _, ok := opts.Params["input_audio_transcription"]; ok {
+		panic("SonioxOmnio does not support params.input_audio_transcription; Omnio transcribes the caller with its own model")
+	}
+	if strings.TrimSpace(opts.Voice) == "" {
 		opts.Voice = SonioxOmnioDefaultVoice
 	}
-	if opts.Model == "" {
-		opts.Model = SonioxOmnioModelV1Preview
+	if strings.TrimSpace(opts.Model) == "" {
+		opts.Model = SonioxOmnioModelV1
 	}
-	if opts.URL == "" {
+	if strings.TrimSpace(opts.URL) == "" {
 		opts.URL = SonioxOmnioURL
 	}
 	return &SonioxOmnio{options: opts}

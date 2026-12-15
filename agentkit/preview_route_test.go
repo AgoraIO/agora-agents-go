@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	Agora "github.com/AgoraIO/agora-agents-go/v2"
+	agentcore "github.com/AgoraIO/agora-agents-go/v2/agentkit/core"
 	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
 	"github.com/AgoraIO/agora-agents-go/v2/option"
 	"github.com/stretchr/testify/require"
@@ -481,7 +482,7 @@ func TestSonioxOmnioSessionLifecycle(t *testing.T) {
 		"messages": []interface{}{
 			map[string]interface{}{"role": "system", "content": "system prompt"},
 		},
-		"params": map[string]interface{}{"model": "omnio-v1-preview", "voice": "Emma"},
+		"params": map[string]interface{}{"model": "omnio-v1", "voice": "Emma"},
 	}
 	tests := []struct {
 		name      string
@@ -500,7 +501,7 @@ func TestSonioxOmnioSessionLifecycle(t *testing.T) {
 				"messages": []interface{}{
 					map[string]interface{}{"role": "system", "content": "system prompt"},
 				},
-				"params": map[string]interface{}{"model": "omnio-v1-preview", "voice": "Emma"},
+				"params": map[string]interface{}{"model": "omnio-v1", "voice": "Emma"},
 			})
 		}},
 	}
@@ -549,16 +550,15 @@ func TestSonioxOmnioSessionLifecycle(t *testing.T) {
 	}
 }
 
-func TestSonioxOmnioPreviewMatchesVendorAndModel(t *testing.T) {
+func TestSonioxOmnioPreviewMatchesVendor(t *testing.T) {
 	tests := []struct {
 		name, vendor, model string
 		features            []string
 	}{
-		{name: "omnio-v1-preview", vendor: "soniox", model: "omnio-v1-preview", features: []string{PreviewFeatureSonioxOmnio}},
 		{name: "omnio-v1", vendor: "soniox", model: "omnio-v1", features: []string{PreviewFeatureSonioxOmnio}},
-		{name: "unknown model", vendor: "soniox", model: "omnio-v9"},
-		{name: "omitted model", vendor: "soniox"},
-		{name: "different vendor", vendor: "openai", model: "omnio-v1-preview"},
+		{name: "unknown model", vendor: "soniox", model: "omnio-v9", features: []string{PreviewFeatureSonioxOmnio}},
+		{name: "omitted model", vendor: "soniox", features: []string{PreviewFeatureSonioxOmnio}},
+		{name: "different vendor", vendor: "openai", model: "omnio-v1"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -572,10 +572,46 @@ func TestSonioxOmnioPreviewMatchesVendorAndModel(t *testing.T) {
 	}
 }
 
-func TestSonioxOmnioUnknownModelStaysOnProduction(t *testing.T) {
+func TestSonioxOmnioRoutesToPreviewForAnyModel(t *testing.T) {
+	tests := []struct {
+		name string
+		mllm agentcore.MLLMVendor
+	}{
+		{name: "unknown model", mllm: vendors.NewSonioxOmnio(vendors.SonioxOmnioOptions{APIKey: "soniox-key", Model: "omnio-v9"})},
+		{name: "hand-written config without model", mllm: rawMLLM{
+			"vendor": "soniox", "api_key": "soniox-key", "url": vendors.SonioxOmnioURL,
+		}},
+		{name: "hand-written config with unknown model", mllm: rawMLLM{
+			"vendor": "soniox", "api_key": "soniox-key",
+			"params": map[string]interface{}{"model": "future-model"},
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := &recordingClient{}
+			session := NewAgent(newTestPreviewClient(rec)).
+				WithMllm(tt.mllm).
+				CreateSession(CreateSessionOptions{Channel: "preview", AgentUID: "1", RemoteUIDs: []string{"100"}})
+			ctx := context.Background()
+			_, err := session.Start(ctx)
+			require.NoError(t, err)
+			require.NoError(t, session.Stop(ctx))
+			require.Len(t, rec.requests, 2)
+			for _, req := range rec.requests {
+				require.True(t, strings.HasPrefix(req.URL.String(), PreviewAPIBaseURL+"/"), "URL: %s", req.URL)
+				require.Equal(t, "avatar-actions", req.Header.Get(PreviewFeatureHeader))
+			}
+		})
+	}
+}
+
+func TestOpenAIVendorWithOmnioModelStaysOnProduction(t *testing.T) {
 	rec := &recordingClient{}
 	session := NewAgent(newTestPreviewClient(rec)).
-		WithMllm(vendors.NewSonioxOmnio(vendors.SonioxOmnioOptions{APIKey: "soniox-key", Model: "omnio-v9"})).
+		WithMllm(rawMLLM{
+			"vendor": "openai", "api_key": "key",
+			"params": map[string]interface{}{"model": "omnio-v1"},
+		}).
 		CreateSession(CreateSessionOptions{Channel: "production", AgentUID: "1", RemoteUIDs: []string{"100"}})
 	_, err := session.Start(context.Background())
 	require.NoError(t, err)

@@ -175,7 +175,7 @@ Use `session.Stop(ctx)` from a running session. When you only have the agent ID,
 
 ## Soniox Omnio
 
-Use `NewSonioxOmnio` with your Soniox API key. Omnio is a speech-to-speech model that decides the end of each turn itself.
+Use `NewSonioxOmnio` with your Soniox API key. Soniox Omnio is a speech-to-speech model that decides the end of each turn itself. Agora serves it through the preview endpoint.
 
 <!-- snippet: fragment -->
 ```go
@@ -203,13 +203,15 @@ The session starts with `POST https://us-west-1-preview.ai.agora.io/api/conversa
   "api_key": "<soniox-api-key>",
   "greeting_message": "Hi, I'm Emma. How can I help?",
   "messages": [ { "role": "system", "content": "You are Emma, a friendly assistant." } ],
-  "params": { "model": "omnio-v1-preview", "voice": "Emma" }
+  "params": { "model": "omnio-v1", "voice": "Emma" }
 }
 ```
 
-`Model` defaults to `omnio-v1-preview` (`vendors.SonioxOmnioModelV1Preview`); `omnio-v1` is available as `vendors.SonioxOmnioModelV1`. `Voice` defaults to `Emma`. `URL` defaults to `wss://interactions-rt.soniox.com/v1/interactions-websocket` (`vendors.SonioxOmnioURL`) and is always sent. `Instructions` becomes a leading `system` message in `mllm.messages`, before any `Messages`. `SingleLanguage`, `InitialLanguage`, `LanguageHints`, and `Speed` (0.7 to 1.3) are sent as `mllm.params.single_language`, `initial_language`, `language_hints`, and `speed` only when set. The SDK never sends `mllm.enable`, `turn_detection`, or `input_audio_transcription` for Omnio.
+`Model` defaults to `omnio-v1` (`vendors.SonioxOmnioModelV1`). `Voice` defaults to `Emma`. `URL` defaults to `wss://interactions-rt.soniox.com/v1/interactions-websocket` (`vendors.SonioxOmnioURL`) and is always sent. Empty or whitespace-only `Model`, `Voice`, and `URL` values use the defaults. `Instructions` is optional; when set it becomes a leading `system` message in `mllm.messages`, before any `Messages`, and `mllm.messages` is omitted when both are empty. `SingleLanguage`, `InitialLanguage`, `LanguageHints`, and `Speed` are sent as `mllm.params.single_language`, `initial_language`, `language_hints`, and `speed` only when set. `Speed` accepts 0.7 to 1.3; Soniox rejects other values, and the SDK does not check the range. The SDK never sends `mllm.enable`, `turn_detection`, or `input_audio_transcription` for Omnio, and `NewSonioxOmnio` panics if `Params` contains `turn_detection` or `input_audio_transcription`.
 
-The SDK sends `agora-feature: avatar-actions` for the full session lifecycle when the resolved start request has `mllm.vendor` set to `soniox` and `mllm.params.model` set to `omnio-v1-preview` or `omnio-v1`. Hand-written MLLM configurations use the same rule. Other model IDs stay on production.
+`Params` entries are sent in `mllm.params` unchanged; typed options win on conflict. Set other Soniox Omnio session fields there, for example `timezone`, `recognition_context`, `max_duration_ms`, or `voice_isolation_enabled`. Soniox ignores fields it doesn't recognise, so check spelling against the [Soniox Omnio configuration reference](https://docs.soniox.com/omnio/configuration).
+
+The SDK sends `agora-feature: avatar-actions` for the full session lifecycle whenever the resolved start request has `mllm.vendor` set to `soniox`, whatever the model. Hand-written MLLM configurations use the same rule. Every Soniox MLLM session uses the preview endpoint until Agora serves Soniox in production.
 
 Use `session.Stop(ctx)` from a running session. When you only have the agent ID, pass `client.PreviewRequestOptions(agentkit.PreviewFeatureSonioxOmnio)` to the generated `Agents.Get` or `Agents.Stop` call. [Request options example](#the-header-is-not-overridable)
 
