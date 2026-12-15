@@ -16,6 +16,7 @@ OpenAI GPT Live, Gemini TTS, and Gemini Live MLLM models use the production endp
 
 Select one of the [Gemini ASR preview models](#gemini-asr-preview-models) to use the preview endpoint for Gemini ASR.
 Use [Fish Realtime-1 Mini](#fish-realtime-1-mini) for speech-to-speech over the OpenAI Realtime protocol.
+Use [Soniox Omnio](#soniox-omnio) for Soniox speech-to-speech.
 
 ```go
 agent := agentkit.NewAgent(client).WithMllm(
@@ -49,6 +50,7 @@ agora-feature: <feature-name>
 | `PreviewFeatureGeminiLive` | `gemini-live`  |
 | `PreviewFeatureGemini`     | `gemini`        |
 | `PreviewFeatureFishAudio`  | `fish-audio`    |
+| `PreviewFeatureSonioxOmnio` | `avatar-actions` |
 
 `PreviewFeatureGemini` gates the Gemini ASR and Gemini Live MLLM preview models.
 `PreviewFeatureGeminiLive`, `PreviewFeatureLiveModels`, and `GeminiLivePreviewURL` remain exported for source compatibility. Gemini TTS and non-preview Live, as well as
@@ -170,6 +172,46 @@ The SDK sends `agora-feature: fish-audio` for the full session lifecycle when th
 Caller transcripts are on by default. Fish transcribes with its own model, and caller transcripts arrive once per completed turn, with no partial results. For real-time transcript delivery over RTM, pass an `agentkit.AdvancedFeatures` with `EnableRtm` set to a pointer to `true` to `agent.WithAdvancedFeatures`.
 
 Use `session.Stop(ctx)` from a running session. When you only have the agent ID, pass `client.PreviewRequestOptions(agentkit.PreviewFeatureFishAudio)` to the generated `Agents.Get` or `Agents.Stop` call. With App Credentials, include a Convo AI REST token in those request options. [Request options example](#the-header-is-not-overridable)
+
+## Soniox Omnio
+
+Use `NewSonioxOmnio` with your Soniox API key. Omnio is a speech-to-speech model that decides the end of each turn itself.
+
+<!-- snippet: fragment -->
+```go
+enableRTM := true
+agent := agentkit.NewAgent(client).
+    WithMllm(vendors.NewSonioxOmnio(vendors.SonioxOmnioOptions{
+        APIKey:          os.Getenv("SONIOX_API_KEY"),
+        Instructions:    "You are Emma, a friendly assistant.",
+        GreetingMessage: "Hi, I'm Emma. How can I help?",
+    })).
+    WithAdvancedFeatures(&agentkit.AdvancedFeatures{EnableRtm: &enableRTM})
+session := agent.CreateSession(agentkit.CreateSessionOptions{
+    Channel: "demo", AgentUID: "1", RemoteUIDs: []string{"100"},
+})
+agentID, err := session.Start(ctx)
+```
+
+The session starts with `POST https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent/v2/projects/<appid>/join` and the header `agora-feature: avatar-actions`. The start body contains:
+
+```json
+"advanced_features": { "enable_rtm": true, "enable_mllm": true },
+"mllm": {
+  "vendor": "soniox",
+  "url": "wss://interactions-rt.soniox.com/v1/interactions-websocket",
+  "api_key": "<soniox-api-key>",
+  "greeting_message": "Hi, I'm Emma. How can I help?",
+  "messages": [ { "role": "system", "content": "You are Emma, a friendly assistant." } ],
+  "params": { "model": "omnio-v1-preview", "voice": "Emma" }
+}
+```
+
+`Model` defaults to `omnio-v1-preview` (`vendors.SonioxOmnioModelV1Preview`); `omnio-v1` is available as `vendors.SonioxOmnioModelV1`. `Voice` defaults to `Emma`. `URL` defaults to `wss://interactions-rt.soniox.com/v1/interactions-websocket` (`vendors.SonioxOmnioURL`) and is always sent. `Instructions` becomes a leading `system` message in `mllm.messages`, before any `Messages`. `SingleLanguage`, `InitialLanguage`, `LanguageHints`, and `Speed` (0.7 to 1.3) are sent as `mllm.params.single_language`, `initial_language`, `language_hints`, and `speed` only when set. The SDK never sends `mllm.enable`, `turn_detection`, or `input_audio_transcription` for Omnio.
+
+The SDK sends `agora-feature: avatar-actions` for the full session lifecycle when the resolved start request has `mllm.vendor` set to `soniox` and `mllm.params.model` set to `omnio-v1-preview` or `omnio-v1`. Hand-written MLLM configurations use the same rule. Other model IDs stay on production.
+
+Use `session.Stop(ctx)` from a running session. When you only have the agent ID, pass `client.PreviewRequestOptions(agentkit.PreviewFeatureSonioxOmnio)` to the generated `Agents.Get` or `Agents.Stop` call. [Request options example](#the-header-is-not-overridable)
 
 ## The vendor type is not the whole wire shape
 

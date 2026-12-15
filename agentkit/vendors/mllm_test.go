@@ -421,3 +421,93 @@ func TestFishAudioRealtimeValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestSonioxOmnioDefaultConfig(t *testing.T) {
+	got := NewSonioxOmnio(SonioxOmnioOptions{
+		APIKey:          "soniox-key",
+		Instructions:    "You are Emma.",
+		GreetingMessage: "Hi, I'm Emma. How can I help?",
+	}).ToConfig()
+	raw, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"api_key":"soniox-key","greeting_message":"Hi, I'm Emma. How can I help?",` +
+		`"messages":[{"content":"You are Emma.","role":"system"}],` +
+		`"params":{"model":"omnio-v1-preview","voice":"Emma"},` +
+		`"url":"wss://interactions-rt.soniox.com/v1/interactions-websocket","vendor":"soniox"}`
+	if string(raw) != want {
+		t.Fatalf("config JSON = %s, want %s", raw, want)
+	}
+	for _, key := range []string{"enable", "turn_detection", "input_audio_transcription"} {
+		if _, ok := got[key]; ok {
+			t.Fatalf("%s must not be sent", key)
+		}
+		if _, ok := got["params"].(map[string]interface{})[key]; ok {
+			t.Fatalf("params.%s must not be sent", key)
+		}
+	}
+}
+
+func TestSonioxOmnioMinimumConfig(t *testing.T) {
+	got := NewSonioxOmnio(SonioxOmnioOptions{APIKey: "k"}).ToConfig()
+	want := map[string]interface{}{
+		"vendor": "soniox", "api_key": "k", "url": SonioxOmnioURL,
+		"params": map[string]interface{}{"model": SonioxOmnioModelV1Preview, "voice": SonioxOmnioDefaultVoice},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("config = %#v, want %#v", got, want)
+	}
+}
+
+func TestSonioxOmnioAllOptions(t *testing.T) {
+	single := true
+	speed := 1.1
+	tools := []*Agora.LlmTool{{Function: &Agora.LlmToolFunction{Name: "lookup"}}}
+	mcp := []*Agora.McpServer{{Name: "docs", Endpoint: "https://mcp.example.com"}}
+	got := NewSonioxOmnio(SonioxOmnioOptions{
+		APIKey: "k", Voice: "Noah", Model: SonioxOmnioModelV1, URL: "wss://proxy.example.com/omnio",
+		Instructions:    "system prompt",
+		Messages:        []map[string]interface{}{{"role": "user", "content": "hi"}},
+		GreetingMessage: "hello", FailureMessage: "sorry",
+		SingleLanguage: &single, InitialLanguage: "en", LanguageHints: []string{"en", "es"}, Speed: &speed,
+		Params: map[string]interface{}{"model": "ignored", "voice": "ignored", "extra": 1},
+		Tools:  tools, McpServers: mcp,
+	}).ToConfig()
+	want := map[string]interface{}{
+		"vendor": "soniox", "api_key": "k", "url": "wss://proxy.example.com/omnio",
+		"greeting_message": "hello", "failure_message": "sorry",
+		"messages": []map[string]interface{}{
+			{"role": "system", "content": "system prompt"},
+			{"role": "user", "content": "hi"},
+		},
+		"params": map[string]interface{}{
+			"model": SonioxOmnioModelV1, "voice": "Noah", "extra": 1,
+			"single_language": true, "initial_language": "en",
+			"language_hints": []string{"en", "es"}, "speed": 1.1,
+		},
+		"tools": tools, "mcp_servers": mcp,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("config = %#v, want %#v", got, want)
+	}
+}
+
+func TestSonioxOmnioPreviewModels(t *testing.T) {
+	for model, want := range map[string]bool{
+		SonioxOmnioModelV1Preview: true, SonioxOmnioModelV1: true, "omnio-v2": false, "": false,
+	} {
+		if got := IsSonioxOmnioPreviewModel(model); got != want {
+			t.Errorf("IsSonioxOmnioPreviewModel(%q) = %v, want %v", model, got, want)
+		}
+	}
+}
+
+func TestSonioxOmnioValidation(t *testing.T) {
+	defer func() {
+		if recover() != "SonioxOmnio requires APIKey" {
+			t.Fatal("expected APIKey panic")
+		}
+	}()
+	NewSonioxOmnio(SonioxOmnioOptions{})
+}

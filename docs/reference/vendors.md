@@ -1046,6 +1046,35 @@ Fish Realtime-1 Mini (preview). Sends `mllm.vendor: "openai"` and delegates to `
 | `McpServers`              | `[]*Agora.McpServer`       | No       | —                                    | MCP servers exposed to the MLLM                                    |
 | `TurnDetection`           | `*Agora.MllmTurnDetection` | No       | —                                    | MLLM turn detection configuration                                  |
 
+### NewSonioxOmnio
+
+<!-- snippet: fragment -->
+```go
+func NewSonioxOmnio(opts SonioxOmnioOptions) *SonioxOmnio
+```
+
+Soniox Omnio speech-to-speech MLLM (preview). Sends `mllm.vendor: "soniox"` (`vendors.MllmVendorSoniox`). Panics if `APIKey` is empty. Omnio decides the end of each turn itself, so there is no `TurnDetection` or `InputAudioTranscription` option, and `mllm.enable` is never sent. Routes to the preview endpoint with `agora-feature: avatar-actions` for `omnio-v1-preview` and `omnio-v1` (`IsSonioxOmnioPreviewModel`); see [Preview Endpoint](../guides/preview-endpoint.md#soniox-omnio).
+
+#### SonioxOmnioOptions
+
+| Field             | Type                       | Required | Default                                                        | Wire / description                                                      |
+| ----------------- | -------------------------- | -------- | -------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `APIKey`          | `string`                   | Yes      | —                                                              | `mllm.api_key`                                                          |
+| `Voice`           | `string`                   | No       | `"Emma"`                                                       | `mllm.params.voice`                                                     |
+| `Model`           | `string`                   | No       | `"omnio-v1-preview"`                                           | `mllm.params.model` (`SonioxOmnioModelV1Preview`, `SonioxOmnioModelV1`) |
+| `URL`             | `string`                   | No       | `"wss://interactions-rt.soniox.com/v1/interactions-websocket"` | `mllm.url` (`SonioxOmnioURL`), always sent                              |
+| `Instructions`    | `string`                   | No       | —                                                              | Leading `{"role": "system"}` entry in `mllm.messages`                   |
+| `Messages`        | `[]map[string]interface{}` | No       | —                                                              | `mllm.messages`, after the `Instructions` message                       |
+| `GreetingMessage` | `string`                   | No       | —                                                              | `mllm.greeting_message`                                                 |
+| `FailureMessage`  | `string`                   | No       | —                                                              | `mllm.failure_message`                                                  |
+| `SingleLanguage`  | `*bool`                    | No       | —                                                              | `mllm.params.single_language`; keeps the whole call in the initial language |
+| `InitialLanguage` | `string`                   | No       | —                                                              | `mllm.params.initial_language`, a language code such as `"en"`          |
+| `LanguageHints`   | `[]string`                 | No       | —                                                              | `mllm.params.language_hints`                                            |
+| `Speed`           | `*float64`                 | No       | —                                                              | `mllm.params.speed`, from 0.7 to 1.3                                    |
+| `Params`          | `map[string]interface{}`   | No       | —                                                              | Extra `mllm.params` entries; typed fields win                           |
+| `Tools`           | `[]*Agora.LlmTool`         | No       | —                                                              | `mllm.tools`                                                            |
+| `McpServers`      | `[]*Agora.McpServer`       | No       | —                                                              | `mllm.mcp_servers`                                                      |
+
 ### NewOpenAIGPTLive
 
 GPT Live v3 uses `mllm.vendor: "openai_gpt_live"`, model `gpt-live-1`, and `wss://api.openai.com/v1/live/sessions`. Sessions use the production regional gateway and do not require a preview feature header.

@@ -121,6 +121,132 @@ func (f *FishAudioRealtime) ToConfig() map[string]interface{} {
 	return f.inner.ToConfig()
 }
 
+// Soniox Omnio defaults.
+const (
+	// MllmVendorSoniox is the mllm.vendor value for Soniox Omnio. The generated
+	// MllmVendor enum does not list it yet, so the agent kit defines it here.
+	MllmVendorSoniox Agora.MllmVendor = "soniox"
+	// SonioxOmnioURL is the Soniox Omnio WebSocket endpoint.
+	SonioxOmnioURL = "wss://interactions-rt.soniox.com/v1/interactions-websocket"
+	// SonioxOmnioModelV1Preview is the Soniox Omnio preview model ID (default).
+	SonioxOmnioModelV1Preview = "omnio-v1-preview"
+	// SonioxOmnioModelV1 is the Soniox Omnio v1 model ID.
+	SonioxOmnioModelV1 = "omnio-v1"
+	// SonioxOmnioDefaultVoice is the voice used when Voice is empty.
+	SonioxOmnioDefaultVoice = "Emma"
+)
+
+// IsSonioxOmnioPreviewModel reports whether the model requires the preview
+// endpoint. Agora serves every Soniox Omnio model on the preview host.
+func IsSonioxOmnioPreviewModel(model string) bool {
+	return model == SonioxOmnioModelV1Preview || model == SonioxOmnioModelV1
+}
+
+// SonioxOmnioOptions configures the Soniox Omnio speech-to-speech MLLM (preview).
+//
+// Omnio decides the end of each turn itself, so there is no TurnDetection or
+// InputAudioTranscription option.
+type SonioxOmnioOptions struct {
+	// APIKey is the Soniox API key (required).
+	APIKey string
+	// Voice defaults to SonioxOmnioDefaultVoice ("Emma").
+	Voice string
+	// Model defaults to SonioxOmnioModelV1Preview.
+	Model string
+	// URL defaults to SonioxOmnioURL.
+	URL string
+	// Instructions is sent as a leading system message in mllm.messages.
+	Instructions    string
+	GreetingMessage string
+	FailureMessage  string
+	// Messages is sent as mllm.messages, after the Instructions system message.
+	Messages []map[string]interface{}
+	// SingleLanguage keeps the whole call in the initial language.
+	SingleLanguage *bool
+	// InitialLanguage is the language code the call starts in, for example "en".
+	InitialLanguage string
+	// LanguageHints lists language codes the caller is expected to speak.
+	LanguageHints []string
+	// Speed sets the speaking rate, from 0.7 to 1.3.
+	Speed *float64
+	// Params holds extra mllm.params entries. Typed options win on conflict.
+	Params map[string]interface{}
+	// Tools configures inline REST tools exposed to Soniox Omnio.
+	Tools []*Agora.LlmTool
+	// McpServers configures MCP servers available to Soniox Omnio.
+	McpServers []*Agora.McpServer
+}
+
+// SonioxOmnio is the Soniox Omnio speech-to-speech MLLM vendor (preview).
+// It is sent as mllm.vendor "soniox".
+type SonioxOmnio struct {
+	options SonioxOmnioOptions
+}
+
+// NewSonioxOmnio creates a Soniox Omnio MLLM configuration.
+// It panics if APIKey is empty.
+func NewSonioxOmnio(opts SonioxOmnioOptions) *SonioxOmnio {
+	if opts.APIKey == "" {
+		panic("SonioxOmnio requires APIKey")
+	}
+	if opts.Voice == "" {
+		opts.Voice = SonioxOmnioDefaultVoice
+	}
+	if opts.Model == "" {
+		opts.Model = SonioxOmnioModelV1Preview
+	}
+	if opts.URL == "" {
+		opts.URL = SonioxOmnioURL
+	}
+	return &SonioxOmnio{options: opts}
+}
+
+// ToConfig returns the Soniox Omnio mllm body (vendor "soniox").
+func (s *SonioxOmnio) ToConfig() map[string]interface{} {
+	o := s.options
+	params := make(map[string]interface{}, len(o.Params)+6)
+	for k, v := range o.Params {
+		params[k] = v
+	}
+	params["model"] = o.Model
+	params["voice"] = o.Voice
+	if o.SingleLanguage != nil {
+		params["single_language"] = *o.SingleLanguage
+	}
+	if o.InitialLanguage != "" {
+		params["initial_language"] = o.InitialLanguage
+	}
+	if o.LanguageHints != nil {
+		params["language_hints"] = o.LanguageHints
+	}
+	if o.Speed != nil {
+		params["speed"] = *o.Speed
+	}
+
+	config := map[string]interface{}{
+		"vendor":  string(MllmVendorSoniox),
+		"api_key": o.APIKey,
+		"url":     o.URL,
+		"params":  params,
+	}
+	if o.GreetingMessage != "" {
+		config["greeting_message"] = o.GreetingMessage
+	}
+	if o.FailureMessage != "" {
+		config["failure_message"] = o.FailureMessage
+	}
+	var messages []map[string]interface{}
+	if o.Instructions != "" {
+		messages = append(messages, map[string]interface{}{"role": "system", "content": o.Instructions})
+	}
+	messages = append(messages, o.Messages...)
+	if len(messages) > 0 {
+		config["messages"] = messages
+	}
+	addMllmTools(config, o.Tools, o.McpServers)
+	return config
+}
+
 func NewOpenAIRealtime(opts OpenAIRealtimeOptions) *OpenAIRealtime {
 	if opts.APIKey == "" {
 		panic("OpenAIRealtime requires APIKey")
