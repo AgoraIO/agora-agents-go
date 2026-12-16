@@ -57,6 +57,7 @@ func TestPreviewRequestOptionsWithoutFeaturesStayOnProduction(t *testing.T) {
 var geminiPreviewModels = []string{
 	vendors.GeminiLiveModel4Live,
 	vendors.GeminiLiveModel4LiveTranslate,
+	vendors.GeminiLiveModelLive1,
 }
 
 // startGeminiLive starts a session with a fixed name and returns the captured
@@ -215,7 +216,7 @@ func TestGeminiPreviewRoutingIsDerivedFromTheModelName(t *testing.T) {
 			t.Fatalf("hand-written %s config features = %v", model, got)
 		}
 	}
-	for _, model := range []string{vendors.GeminiLiveModel38Live, vendors.GeminiLiveModel38LiveExtendedThinking, "future-live-model", "models/gemini-4-live"} {
+	for _, model := range []string{vendors.GeminiLiveModel38Live, vendors.GeminiLiveModel38LiveExtendedThinking, "future-live-model", "models/gemini-4-live", "gemini-live-1", "models/gemini-live-duplex-1"} {
 		if got := RequiredPreviewFeatures(gemini(model)); len(got) != 0 {
 			t.Fatalf("%s features = %v", model, got)
 		}
@@ -391,6 +392,26 @@ func TestGemini4LiveThinkingLevel(t *testing.T) {
 	_, body := startGeminiLive(t, nil, vendors.GeminiLiveOptions{Model: vendors.GeminiLiveModel4Live})
 	if v, exists := mllmParams(body)["thinking_level"]; exists {
 		t.Fatalf("thinking_level = %v sent without ThinkingLevel", v)
+	}
+
+	for _, model := range []string{vendors.GeminiLiveModelLive1} {
+		for _, level := range []string{vendors.GeminiThinkingLevelLow, vendors.GeminiThinkingLevelMedium, vendors.GeminiThinkingLevelHigh} {
+			rec, body := startGeminiLive(t, nil, vendors.GeminiLiveOptions{Model: model, ThinkingLevel: level})
+			req := rec.requests[0]
+			if got := req.Header.Get(PreviewFeatureHeader); got != PreviewFeatureGemini || !strings.HasPrefix(req.URL.String(), PreviewAPIBaseURL+"/") {
+				t.Fatalf("%s: start = %s with %s = %q, want preview route", model, req.URL, PreviewFeatureHeader, got)
+			}
+			if got := mllmParams(body)["model"]; got != model {
+				t.Fatalf("model = %v, want %q", got, model)
+			}
+			if got := mllmParams(body)["thinking_level"]; got != level {
+				t.Fatalf("%s thinking_level = %v, want %q", model, got, level)
+			}
+		}
+		_, body := startGeminiLive(t, nil, vendors.GeminiLiveOptions{Model: model})
+		if v, exists := mllmParams(body)["thinking_level"]; exists {
+			t.Fatalf("%s sent thinking_level = %v without ThinkingLevel", model, v)
+		}
 	}
 
 	// Models without the extended-thinking flag never send thinking_level.
@@ -640,4 +661,74 @@ func TestSonioxOmnioDebugRedactsAPIKey(t *testing.T) {
 	require.NoError(t, err)
 	require.NotContains(t, string(raw), key)
 	require.Contains(t, string(raw), `"api_key":"[REDACTED]"`)
+}
+
+func TestGeminiLiveDuplexSessionLifecycleUsesPreviewRoute(t *testing.T) {
+	tests := []struct {
+		name string
+		mllm agentcore.MLLMVendor
+	}{
+		{name: "GeminiLiveDuplex vendor", mllm: vendors.NewGeminiLiveDuplex(vendors.GeminiLiveDuplexOptions{APIKey: previewAPIKey})},
+		{name: "hand-written config", mllm: rawMLLM{
+			"vendor": "gemini_duplex", "api_key": previewAPIKey, "url": vendors.GeminiLiveDuplexURL,
+			"params": map[string]interface{}{"model": "any-model"},
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := &recordingClient{}
+			session := NewAgent(newTestPreviewClient(rec)).
+				WithMllm(tt.mllm).
+				CreateSession(CreateSessionOptions{Channel: "preview", AgentUID: "1", RemoteUIDs: []string{"100"}})
+			ctx := context.Background()
+			_, err := session.Start(ctx)
+			require.NoError(t, err)
+			_ = session.Say(ctx, "hello", nil, nil)
+			_ = session.Interrupt(ctx)
+			_ = session.Update(ctx, &Agora.UpdateAgentsRequestProperties{})
+			_, _ = session.GetHistory(ctx)
+			_, _ = session.GetInfo(ctx)
+			require.NoError(t, session.Stop(ctx))
+			require.Len(t, rec.requests, 7)
+			for i, req := range rec.requests {
+				require.Equal(t, PreviewFeatureGemini, req.Header.Get(PreviewFeatureHeader), "request %d", i)
+				require.True(t, strings.HasPrefix(req.URL.String(), PreviewAPIBaseURL+"/"), "request %d URL: %s", i, req.URL)
+			}
+			var body struct {
+				Properties map[string]interface{} `json:"properties"`
+			}
+			require.NoError(t, json.Unmarshal(rec.bodies[0], &body))
+			mllm := body.Properties["mllm"].(map[string]interface{})
+			require.Equal(t, "gemini_duplex", mllm["vendor"])
+			require.Equal(t, vendors.GeminiLiveDuplexURL, mllm["url"])
+		})
+	}
+}
+
+func TestGeminiLiveDuplexBodyOnTheWire(t *testing.T) {
+	rec := &recordingClient{}
+	_, err := NewAgent(newTestPreviewClient(rec)).
+		WithMllm(vendors.NewGeminiLiveDuplex(vendors.GeminiLiveDuplexOptions{APIKey: previewAPIKey})).
+		CreateSession(CreateSessionOptions{Channel: "preview", AgentUID: "1", RemoteUIDs: []string{"100"}}).
+		Start(context.Background())
+	require.NoError(t, err)
+	var body struct {
+		Properties map[string]interface{} `json:"properties"`
+	}
+	require.NoError(t, json.Unmarshal(rec.bodies[0], &body))
+	require.Equal(t, map[string]interface{}{
+		"vendor":         "gemini_duplex",
+		"url":            "wss://generativelanguage.googleapis.com/v1beta/interactions/live",
+		"api_key":        previewAPIKey,
+		"params":         map[string]interface{}{"model": "models/gemini-live-duplex-1"},
+		"turn_detection": map[string]interface{}{"mode": "server_vad"},
+	}, body.Properties["mllm"])
+}
+
+func TestGeminiDuplexVendorRoutesToGeminiFeature(t *testing.T) {
+	mllm := func(vendor string) map[string]interface{} {
+		return map[string]interface{}{"mllm": map[string]interface{}{"vendor": vendor}}
+	}
+	require.Equal(t, []string{PreviewFeatureGemini}, RequiredPreviewFeatures(mllm("gemini_duplex")))
+	require.Empty(t, RequiredPreviewFeatures(mllm("gemini")))
 }
