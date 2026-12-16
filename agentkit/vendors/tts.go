@@ -1,7 +1,9 @@
 package vendors
 
 import (
+	"maps"
 	"net/url"
+	"slices"
 	"strings"
 
 	Agora "github.com/AgoraIO/agora-agents-go/v2"
@@ -844,6 +846,52 @@ func (s *SonioxTTS) ToConfig() map[string]interface{} {
 	config := map[string]interface{}{"vendor": "soniox", "params": params}
 	if s.options.SkipPatterns != nil {
 		config["skip_patterns"] = s.options.SkipPatterns
+	}
+	return config
+}
+
+// SpekoTTSOptions configures Speko speech synthesis for global deployments.
+type SpekoTTSOptions struct {
+	APIKey           string
+	SampleRate       SampleRate
+	AdditionalParams map[string]any
+	SkipPatterns     []int
+}
+
+// SpekoTTS is the global Speko speech synthesis provider.
+type SpekoTTS struct {
+	options SpekoTTSOptions
+}
+
+var _ TTS = (*SpekoTTS)(nil)
+
+// NewSpekoTTS creates a Speko TTS configuration.
+// It panics if APIKey is empty or SampleRate is not positive.
+func NewSpekoTTS(opts SpekoTTSOptions) *SpekoTTS {
+	if opts.APIKey == "" {
+		panic("SpekoTTS requires APIKey")
+	}
+	if opts.SampleRate <= 0 {
+		panic("SpekoTTS requires a positive SampleRate")
+	}
+	return &SpekoTTS{options: opts}
+}
+
+// GetSampleRate returns the configured output sample rate in Hz.
+func (s *SpekoTTS) GetSampleRate() *SampleRate {
+	rate := s.options.SampleRate
+	return &rate
+}
+
+// ToConfig returns the Speko TTS configuration expected by the API.
+func (s *SpekoTTS) ToConfig() map[string]any {
+	params := make(map[string]any, len(s.options.AdditionalParams)+2)
+	maps.Copy(params, s.options.AdditionalParams)
+	params["api_key"] = s.options.APIKey
+	params["sample_rate"] = int(s.options.SampleRate)
+	config := map[string]any{"vendor": "speko", "params": params}
+	if s.options.SkipPatterns != nil {
+		config["skip_patterns"] = slices.Clone(s.options.SkipPatterns)
 	}
 	return config
 }

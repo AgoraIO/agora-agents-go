@@ -2,6 +2,7 @@ package vendors
 
 import (
 	"fmt"
+	"maps"
 	neturl "net/url"
 	"strings"
 
@@ -552,6 +553,55 @@ func (c *CustomLLM) ToConfig() map[string]interface{} {
 		opts.Vendor = "custom"
 	}
 	return (&OpenAI{options: opts}).ToConfig()
+}
+
+// SpekoLLMOptions configures the OpenAI-compatible Speko LLM.
+type SpekoLLMOptions struct {
+	APIKey          string
+	BaseURL         string
+	Model           string
+	ReasoningEffort string
+	Params          map[string]any
+}
+
+// SpekoLLM is the global Speko LLM provider.
+type SpekoLLM struct {
+	llm *CustomLLM
+}
+
+var _ LLM = (*SpekoLLM)(nil)
+
+// NewSpekoLLM creates a Speko LLM configuration and panics if APIKey is empty.
+// It defaults to the Speko chat completions endpoint, the auto model, and reasoning effort none.
+func NewSpekoLLM(opts SpekoLLMOptions) *SpekoLLM {
+	if opts.APIKey == "" {
+		panic("SpekoLLM requires APIKey")
+	}
+	if opts.BaseURL == "" {
+		opts.BaseURL = "https://router.speko.dev/v1/chat/completions"
+	}
+	if opts.Model == "" {
+		opts.Model = "auto"
+	}
+	params := make(map[string]any, len(opts.Params)+1)
+	maps.Copy(params, opts.Params)
+	if opts.ReasoningEffort != "" {
+		params["reasoning_effort"] = opts.ReasoningEffort
+	} else if _, exists := params["reasoning_effort"]; !exists {
+		params["reasoning_effort"] = "none"
+	}
+
+	return &SpekoLLM{llm: NewCustomLLM(CustomLLMOptions{
+		APIKey:  opts.APIKey,
+		BaseURL: opts.BaseURL,
+		Model:   opts.Model,
+		Params:  params,
+	})}
+}
+
+// ToConfig returns the OpenAI-compatible custom LLM configuration expected by the API.
+func (s *SpekoLLM) ToConfig() map[string]any {
+	return s.llm.ToConfig()
 }
 
 type XaiLLMOptions = OpenAIOptions
