@@ -15,8 +15,8 @@ import (
 )
 
 func TestSaveMappingAndStrictFields(t *testing.T) {
-	a := NewAgent(NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token"}), WithVariable("result", VariableDefinition{Type: "bool", Extract: true, Description: "Resolved?"}))
-	a.base.LLM = map[string]interface{}{"vendor": "openai", "api_key": SecretRef("prod", "openai"), "params": map[string]interface{}{"model": "gpt-4o"}, "system_messages": []map[string]string{{"role": "system", "content": "Help"}, {"role": "user", "content": "Hi"}}}
+	a := NewAgent(NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token"}), WithInstructions("Help"), WithVariable("result", VariableDefinition{Type: "bool", Extract: true, Description: "Resolved?"}))
+	a.base.LLM = map[string]interface{}{"vendor": "openai", "api_key": SecretRef("prod", "openai"), "params": map[string]interface{}{"model": "gpt-4o"}, "messages": []map[string]string{{"role": "user", "content": "Hi"}}}
 	a.base.TTS = map[string]interface{}{"vendor": "elevenlabs", "params": map[string]interface{}{"key": "tts-key", "voice_id": "v1"}}
 	body, err := a.toV3("Support")
 	if err != nil {
@@ -191,7 +191,7 @@ func TestUpdateClearsNestedStaleFieldsAndKeepsMetadataOut(t *testing.T) {
 func TestActualRealtimeVendorTurnDetection(t *testing.T) {
 	mode := Agora.MllmTurnDetectionMode("server_vad")
 	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token"})
-	a := NewAgent(c).WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{APIKey: "key", Instructions: "vendor instruction", TurnDetection: &Agora.MllmTurnDetection{Mode: &mode}}))
+	a := NewAgent(c).WithInstructions("vendor instruction").WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{APIKey: "key", TurnDetection: &Agora.MllmTurnDetection{Mode: &mode}}))
 	_, err := a.toV3("Realtime")
 	if !errors.Is(err, ErrUnsupportedField) {
 		t.Fatalf("expected unsupported realtime preview pipeline: %v", err)

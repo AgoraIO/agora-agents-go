@@ -10,7 +10,7 @@ type OpenAIOptions struct {
 	TopP              *float64
 	MaxTokens         *int
 	MaxHistory        *int
-	SystemMessages    []map[string]interface{}
+	Messages          []map[string]interface{}
 	FailureMessage    string
 	InputModalities   []string
 	Params            map[string]interface{}
@@ -94,8 +94,8 @@ func (o *openAICompatibleLLM) ToConfig() map[string]interface{} {
 	if o.options.Headers != nil {
 		config["headers"] = o.options.Headers
 	}
-	if o.options.SystemMessages != nil {
-		config["system_messages"] = o.options.SystemMessages
+	if o.options.Messages != nil {
+		config["messages"] = o.options.Messages
 	}
 	if o.options.FailureMessage != "" {
 		config["failure_message"] = o.options.FailureMessage

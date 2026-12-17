@@ -29,13 +29,10 @@ The same rule applies to `agentkit/cn`: create `cn.NewAgoraClient` first, then `
 
 <!-- snippet: fragment -->
 ```go
-agent := agentkit.NewAgent(client).WithGreeting("Hello! How can I help?").WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
+agent := agentkit.NewAgent(client).WithGreeting("Hello! How can I help?").WithInstructions("You are a helpful voice assistant.").WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
     APIKey:  "your-openai-key",
     BaseURL: "https://api.openai.com/v1/chat/completions",
     Model:   "gpt-4o-mini",
-    SystemMessages: []map[string]interface{}{
-        {"role": "system", "content": "You are a helpful voice assistant."},
-    },
     FailureMessage:  "Sorry, something went wrong.",
     MaxHistory:      intPtr(10),
 }))
@@ -54,7 +51,7 @@ These are passed to `agentkit.NewAgent(client, opts ...AgentOption)`:
 | Function | Parameter | Description |
 |---|---|---|
 | `WithPipelineID(pipelineID string)` | AI Studio pipeline ID | Default pipeline for sessions created from this agent |
-| `WithInstructions(instructions string)` | System prompt | Deprecated. Use LLM vendor `SystemMessages` instead. |
+| `WithInstructions(instructions string)` | System prompt | Set the agent’s behavioral instructions. |
 | `WithGreeting(text string, options ...GreetingOptions)` | Greeting text | Text spoken when a participant joins. |
 | `WithFailureMessage(msg string)` | Fallback message | Deprecated. Use LLM/MLLM vendor `FailureMessage` instead. |
 | `WithMaxHistory(n int)` | History depth | Deprecated. Use LLM vendor `MaxHistory` instead. |
@@ -81,14 +78,11 @@ After creating an agent with `NewAgent`, attach vendors using method chaining. E
 
 <!-- snippet: fragment -->
 ```go
-agent := agentkit.NewAgent(client).WithLlm(
+agent := agentkit.NewAgent(client).WithInstructions("You are helpful.").WithLlm(
     vendors.NewOpenAI(vendors.OpenAIOptions{
         APIKey:  "<key>",
         BaseURL: "https://api.openai.com/v1/chat/completions",
         Model:   "gpt-4o-mini",
-        SystemMessages: []map[string]interface{}{
-            {"role": "system", "content": "You are helpful."},
-        },
     }),
 ).WithTts(
     vendors.NewElevenLabsTTS(vendors.ElevenLabsTTSOptions{
@@ -112,7 +106,7 @@ agent := agentkit.NewAgent(client).WithLlm(
 | `WithMllm(vendor vendors.MLLM)` | `vendors.MLLM` interface | Set the MLLM vendor (for multimodal flow) |
 | `WithAvatar(vendor vendors.Avatar)` | `vendors.Avatar` interface | Set the avatar vendor (validates sample rate) |
 | `WithTurnDetection(td *TurnDetectionConfig)` | Pointer to config | Configure `turn_detection.language` and cascading-flow SOS/EOS detection; use interruption config for interruption behavior |
-| `WithInstructions(instructions string)` | String | Deprecated. Use LLM vendor `SystemMessages` instead. |
+| `WithInstructions(instructions string)` | String | Set the agent’s behavioral instructions. |
 | `WithGreeting(text string, options ...GreetingOptions)` | String | Text spoken when a participant joins. |
 | `WithSal(sal *SalConfig)` | Pointer to config | Set SAL configuration |
 | `WithAdvancedFeatures(af *AdvancedFeatures)` | Pointer to config | Set advanced features |
@@ -124,7 +118,7 @@ agent := agentkit.NewAgent(client).WithLlm(
 | `WithRtc(rtc *RtcConfig)` | Pointer to config | Set RTC configuration |
 | `WithFillerWords(fw *FillerWordsConfig)` | Pointer to config | Set filler words configuration |
 
-Note: `WithInstructions`, `WithFailureMessage`, and `WithMaxHistory` are compatibility shims. New code should configure instructions and messages on the LLM or MLLM vendor. `WithMaxHistory` applies only to the cascading LLM; Azure MLLM history uses `AzureOpenAIRealtimeOptions.MaxHistory`.
+Use `WithInstructions` to set behavior for any model. Configure failure messages and history limits on the provider.
 
 ## Session name
 

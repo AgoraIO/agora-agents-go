@@ -125,9 +125,8 @@ func startConversation(ctx context.Context) (string, error) {
     ).WithStt(vendors.NewDeepgramSTT(vendors.DeepgramSTTOptions{
         Model: "nova-3",
         Language: "en",
-    })).WithGreeting(greeting).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
+    })).WithGreeting(greeting).WithInstructions(agentPrompt).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
         Model:           "gpt-4o-mini",
-        SystemMessages:  []map[string]interface{}{{"role": "system", "content": agentPrompt}},
         FailureMessage:  "Please wait a moment.",
         MaxHistory:      intPtr(50),
         Params: map[string]interface{}{
@@ -212,11 +211,10 @@ agent := agentkit.NewAgent(client, agentkit.WithTurnDetectionConfig(&agentkit.Tu
     APIKey:   os.Getenv("DEEPGRAM_API_KEY"),
     Model:    "nova-3",
     Language: "en",
-})).WithGreeting(greeting).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
+})).WithGreeting(greeting).WithInstructions(agentPrompt).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
     APIKey:          os.Getenv("OPENAI_API_KEY"),
     BaseURL:         "https://api.openai.com/v1/chat/completions",
     Model:           "gpt-4o-mini",
-    SystemMessages:  []map[string]interface{}{{"role": "system", "content": agentPrompt}},
     MaxTokens:       intPtr(1024),
     Temperature:     float64Ptr(0.7),
     TopP:            float64Ptr(0.95),

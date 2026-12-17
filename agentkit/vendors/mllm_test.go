@@ -224,7 +224,6 @@ func TestAzureOpenAIRealtimeMatchesGeneratedMLLM(t *testing.T) {
 		URL:           azureRealtimeURL,
 		Model:         "gpt-realtime",
 		Voice:         "alloy",
-		Instructions:  "Be concise.",
 		MaxHistory:    &maxHistory,
 		TurnDetection: turnDetection,
 	}).ToConfig()
@@ -279,7 +278,6 @@ func TestAzureOpenAIRealtimeOptionsSurface(t *testing.T) {
 		"APIKey",
 		"URL",
 		"Messages",
-		"Instructions",
 		"Model",
 		"Voice",
 		"OutputModalities",

@@ -44,7 +44,7 @@ Sets the published AI Studio pipeline ID to use as this agent's base configurati
 func WithInstructions(instructions string) AgentOption
 ```
 
-Deprecated. Configure `SystemMessages` on the LLM vendor instead.
+Set the agent’s behavioral instructions.
 
 ### WithGreeting
 
@@ -273,7 +273,7 @@ agent := agentkit.NewAgent(client,
 func (a *Agent) WithInstructions(instructions string) *Agent
 ```
 
-Deprecated. Configure `SystemMessages` on the LLM vendor instead.
+Set the agent’s behavioral instructions.
 
 ### WithGreeting (method)
 

@@ -80,11 +80,10 @@ func main() {
 Use `NewGeminiLive` for existing Gemini Live models and both Gemini 3.8 models. All model IDs use production routing; Extended Thinking also accepts `ThinkingLevel`. The former preview exports remain available for source compatibility only. See the [Preview Endpoint guide](./preview-endpoint.md).
 
 ```go
-agent := agentkit.NewAgent(client).WithMllm(
+agent := agentkit.NewAgent(client).WithInstructions("You are a helpful assistant.").WithMllm(
     vendors.NewGeminiLive(vendors.GeminiLiveOptions{
         APIKey:       "<google_ai_api_key>",
         Model:        "gemini-live-2.5-flash",
-        Instructions: "You are a helpful assistant.",
         Voice:        "Puck",
     }),
 )
@@ -102,13 +101,12 @@ messages := []map[string]interface{}{
         "content": "Can you please count to 3 after greeting?",
     },
 }
-agent := agentkit.NewAgent(client).WithGreeting("Hey There Sir").WithMllm(
+agent := agentkit.NewAgent(client).WithGreeting("Hey There Sir").WithInstructions("You are a Conversational AI Agent, developed by Agora.").WithMllm(
     vendors.NewAzureOpenAIRealtime(vendors.AzureOpenAIRealtimeOptions{
         APIKey:           "<azure_openai_key>",
         URL:              "wss://<resource>.openai.azure.com/openai/realtime?api-version=<version>&deployment=<deployment>",
         Model:            "gpt-realtime-2",
         Voice:            "alloy",
-        Instructions:     "You are a Conversational AI Agent, developed by Agora.",
         Messages:         messages,
         OutputModalities: []string{"audio"},
         MaxHistory:       &maxHistory,

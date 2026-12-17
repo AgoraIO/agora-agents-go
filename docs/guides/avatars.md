@@ -135,14 +135,11 @@ func main() {
 
     sr := vendors.SampleRate24kHz
 
-    agent := agentkit.NewAgent(client).WithGreeting("Hello! I can see you and you can see me!").WithLlm(
+    agent := agentkit.NewAgent(client).WithGreeting("Hello! I can see you and you can see me!").WithInstructions("You are a friendly virtual assistant with a visual avatar.").WithLlm(
         vendors.NewOpenAI(vendors.OpenAIOptions{
             APIKey:  "<openai_key>",
             BaseURL: "https://api.openai.com/v1/chat/completions",
             Model:   "gpt-4o-mini",
-            SystemMessages: []map[string]interface{}{
-                {"role": "system", "content": "You are a friendly virtual assistant with a visual avatar."},
-            },
         }),
     ).WithTts(
         // TTS sample rate MUST match the avatar's required rate (24kHz for LiveAvatar).
@@ -192,14 +189,11 @@ func main() {
 ```go
 sr := vendors.SampleRate16kHz
 
-agent := agentkit.NewAgent(client).WithLlm(
+agent := agentkit.NewAgent(client).WithInstructions("You are a virtual presenter.").WithLlm(
     vendors.NewOpenAI(vendors.OpenAIOptions{
         APIKey:  "<openai_key>",
         BaseURL: "https://api.openai.com/v1/chat/completions",
         Model:   "gpt-4o-mini",
-        SystemMessages: []map[string]interface{}{
-            {"role": "system", "content": "You are a virtual presenter."},
-        },
     }),
 ).WithTts(
     // Akool requires 16kHz

@@ -194,6 +194,12 @@ func NewSession(agent *Agent, opts CreateSessionOptions) *AgentSession {
 
 func (a *Agent) PipelineID() string   { return a.base.PipelineID }
 func (a *Agent) Instructions() string { return a.base.Instructions }
+func (a *Agent) WithInstructions(instructions string) *Agent {
+	clone := a.base.Clone()
+	WithInstructions(instructions)(clone)
+	return &Agent{base: clone}
+}
+
 func (a *Agent) WithGreeting(text string, options ...GreetingOptions) *Agent {
 	clone := a.base.Clone()
 	WithGreeting(text, options...)(clone)

@@ -57,6 +57,7 @@ type BaseAgent struct {
 	Client                   ClientRuntime
 	PipelineID               string
 	Instructions             string
+	InstructionsSet          bool
 	Greeting                 string
 	FailureMessage           string
 	MaxHistory               *int
@@ -130,16 +131,13 @@ func WithPipelineID(pipelineID string) AgentOption {
 func WithInstructions(instructions string) AgentOption {
 	return func(a *BaseAgent) {
 		a.Instructions = instructions
+		a.InstructionsSet = true
 	}
 }
 
 type GreetingOptions struct {
-	// TODO(platform-confirm): Remove audio options if engineering confirms text-only greetings.
-	AudioURL          string
-	DownloadTimeoutMs int
-	PCMSampleRate     int
-	On                string
-	DelayMs           int
+	On      string
+	DelayMs int
 }
 
 const (

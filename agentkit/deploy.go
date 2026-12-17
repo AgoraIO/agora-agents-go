@@ -469,18 +469,13 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 		if x, ok := llm["template_variables"]; ok && x != nil && !emptyValue(x) {
 			unsupported = append(unsupported, "llm.template_variables")
 		}
-		if x, ok := llm["system_messages"]; ok && x != nil {
-			msgs, bad := convertMessages(x)
-			out.Instructions, out.Messages = splitMessages(msgs)
-			unsupported = append(unsupported, bad...)
-		}
 		if x, ok := llm["messages"]; ok && x != nil {
 			msgs, bad := convertMessages(x)
-			out.Instructions, out.Messages = splitMessages(msgs)
+			out.Messages = msgs
 			unsupported = append(unsupported, bad...)
 		}
 	}
-	if out.Instructions == nil && b.Instructions != "" {
+	if b.InstructionsSet || b.Instructions != "" {
 		out.Instructions = &b.Instructions
 	}
 	if pipe.LLM != nil {
@@ -509,20 +504,6 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 		greeting := v3.Greeting{Mode: "text", Text: b.Greeting, On: opts.On}
 		if opts.DelayMs != 0 {
 			greeting.DelayMs = &opts.DelayMs
-		}
-		if opts.AudioURL != "" {
-			if b.Greeting == "" || strings.TrimSpace(opts.AudioURL) == "" {
-				unsupported = append(unsupported, "greeting.audio requires a URL and fallback text")
-			}
-			greeting.Mode, greeting.URL = "audio", opts.AudioURL
-			if opts.DownloadTimeoutMs != 0 {
-				greeting.DownloadTimeoutMs = &opts.DownloadTimeoutMs
-			}
-			if opts.PCMSampleRate != 0 {
-				greeting.PCMSampleRate = &opts.PCMSampleRate
-			}
-		} else if opts.DownloadTimeoutMs != 0 || opts.PCMSampleRate != 0 {
-			unsupported = append(unsupported, "greeting audio options require AudioURL")
 		}
 		out.Greeting = greeting
 	}
@@ -557,7 +538,10 @@ func convertMessages(x any) ([]v3.Message, []string) {
 	}
 	out := make([]v3.Message, 0, len(decoded))
 	for _, m := range decoded {
-		if (m.Role != "system" && m.Role != "user" && m.Role != "assistant") || m.Content == nil {
+		if m.Role == "system" {
+			return nil, []string{"messages (use WithInstructions() for system instructions)"}
+		}
+		if (m.Role != "user" && m.Role != "assistant") || m.Content == nil {
 			return nil, []string{"messages"}
 		}
 		out = append(out, v3.Message{Role: m.Role, Content: *m.Content})
@@ -565,22 +549,6 @@ func convertMessages(x any) ([]v3.Message, []string) {
 	return out, nil
 }
 
-func splitMessages(messages []v3.Message) (*string, []v3.Message) {
-	system := []string{}
-	other := []v3.Message{}
-	for _, m := range messages {
-		if m.Role == "system" {
-			system = append(system, m.Content)
-		} else {
-			other = append(other, m)
-		}
-	}
-	if len(system) == 0 {
-		return nil, other
-	}
-	s := strings.Join(system, "\n")
-	return &s, other
-}
 func emptyValue(x any) bool {
 	switch v := x.(type) {
 	case map[string]any:
@@ -674,7 +642,7 @@ func convertModule(name string, input map[string]interface{}) (map[string]any, [
 	for _, key := range map[string][]string{"asr": {"language", "model"}, "llm": {"style", "model", "input_modalities", "output_modalities", "max_history", "failure_message", "mcp_servers", "tools", "headers"}, "tts": {"headers", "skip_patterns"}}[name] {
 		allowed[key] = true
 	}
-	consumed := map[string]bool{"api_key": true, "system_messages": true, "messages": true, "template_variables": true, "turn_detection": true, "enable": true, "_minimax_preset_model": true, "keywords": name == "asr"}
+	consumed := map[string]bool{"api_key": true, "messages": true, "template_variables": true, "turn_detection": true, "enable": true, "_minimax_preset_model": true, "keywords": name == "asr"}
 	out := map[string]any{}
 	bad := []string{}
 	for k, v := range input {

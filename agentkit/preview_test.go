@@ -514,7 +514,6 @@ func TestGPTLiveV3SessionLifecycleUsesProductionRouting(t *testing.T) {
 		WithTools(true),
 	).WithMllm(vendors.NewOpenAIGPTLive(vendors.OpenAIGPTLiveOptions{
 		APIKey:           "test",
-		Prompt:           "Be brief",
 		OutputIdleEndMs:  &zero,
 		Tools:            []*Agora.LlmTool{tool},
 		McpServerConfigs: []*Agora.McpServer{mcpServer},
@@ -562,7 +561,7 @@ func TestGPTLiveV3SessionLifecycleUsesProductionRouting(t *testing.T) {
 	if advancedFeatures["enable_tools"] != true {
 		t.Fatalf("advanced_features.enable_tools = %#v, want true", advancedFeatures["enable_tools"])
 	}
-	assertJSONEqual(t, mllm["params"], `{"model":"gpt-live-1","prompt":"Be brief","output_idle_end_ms":0}`)
+	assertJSONEqual(t, mllm["params"], `{"model":"gpt-live-1","output_idle_end_ms":0}`)
 	assertJSONEqual(
 		t,
 		mllm["tools"],

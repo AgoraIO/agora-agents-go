@@ -249,21 +249,32 @@ func TestVariableOptionSnapshotsAtConstructionAndCanBeReused(t *testing.T) {
 	}
 }
 
-func TestPendingAudioGreeting(t *testing.T) {
-	a := NewAgent(testAgoraClient())
-	opts := GreetingOptions{PCMSampleRate: 16000, DownloadTimeoutMs: 1000}
-	if _, err := a.WithGreeting("Hi", opts).toV3("Test"); !errors.Is(err, ErrUnsupportedField) {
+func TestV3ManualSpeechBoundaries(t *testing.T) {
+	var body map[string]any
+	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token",
+		V3: &V3Options{BaseURL: "https://stage.example"}, HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Fatal(err)
+			}
+			return v3Reply(201, `{"agent_id":"id","agent_name":"Manual","create_ts":1,"update_ts":1}`, "e1"), nil
+		})})
+	a := NewAgent(c).WithTurnDetection(&TurnDetectionConfig{
+		Config: &Agora.StartAgentsRequestPropertiesTurnDetectionConfig{
+			StartOfSpeech: &Agora.StartAgentsRequestPropertiesTurnDetectionConfigStartOfSpeech{Mode: StartOfSpeechModeManual},
+			EndOfSpeech:   &Agora.StartAgentsRequestPropertiesTurnDetectionConfigEndOfSpeech{Mode: EndOfSpeechModeManual.Ptr()},
+		},
+	})
+	if _, err := a.Save(context.Background(), SaveOptions{Name: "Manual"}); err != nil {
 		t.Fatal(err)
 	}
-	opts.AudioURL = "https://example.test/hi.wav"
-	body, err := a.WithGreeting("Hi", opts).toV3("Test")
-	if err != nil {
-		t.Fatal(err)
+	if body["advanced_features"] != nil || body["parameters"] != nil {
+		t.Fatal(body)
 	}
-	g := body.Greeting.(v3.Greeting)
-	if g.Mode != "audio" || g.Text != "Hi" || g.URL != opts.AudioURL || *g.PCMSampleRate != 16000 || *g.DownloadTimeoutMs != 1000 {
-		t.Fatal(g)
+	pipeline, ok := body["pipeline"].(map[string]any)
+	if !ok {
+		t.Fatal(body)
 	}
+	assertJSONEqual(t, pipeline["turn_detection"], `{"start_of_speech":{"type":"manual"},"end_of_speech":{"type":"manual"}}`)
 }
 
 func TestSaveGreetingOptions(t *testing.T) {
@@ -336,9 +347,9 @@ func TestSaveUnicodeDescriptionsAndEmptyMessages(t *testing.T) {
 				}
 				return v3Reply(201, `{"agent_id":"id","agent_name":"Unicode","create_ts":1,"update_ts":1}`, "e1"), nil
 			})})
-			a := NewAgent(c, WithVariable("outcome", VariableDefinition{Type: "str", Extract: true, Description: description})).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
+			a := NewAgent(c, WithVariable("outcome", VariableDefinition{Type: "str", Extract: true, Description: description})).WithInstructions("").WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
 				APIKey: SecretRef("prod", "openai"), BaseURL: "https://api.openai.com/v1/chat/completions", Model: "gpt-4o-mini",
-				SystemMessages: []map[string]interface{}{{"role": "system", "content": ""}, {"role": "user", "content": ""}},
+				Messages: []map[string]interface{}{{"role": "user", "content": ""}},
 			}))
 			if _, err := a.Save(context.Background(), SaveOptions{Name: "Unicode"}); err != nil {
 				t.Fatal(err)
@@ -362,7 +373,7 @@ func TestSaveRejectsMissingMessageContent(t *testing.T) {
 	for _, message := range []map[string]interface{}{{"role": "user"}, {"role": "user", "content": nil}} {
 		calls := 0
 		c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) { calls++; return nil, errors.New("unexpected request") })})
-		a := NewAgent(c).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{APIKey: SecretRef("prod", "openai"), BaseURL: "https://api.openai.com/v1/chat/completions", Model: "gpt-4o-mini", SystemMessages: []map[string]interface{}{message}}))
+		a := NewAgent(c).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{APIKey: SecretRef("prod", "openai"), BaseURL: "https://api.openai.com/v1/chat/completions", Model: "gpt-4o-mini", Messages: []map[string]interface{}{message}}))
 		_, err := a.Save(context.Background(), SaveOptions{Name: "Missing content"})
 		if !errors.Is(err, ErrUnsupportedField) || calls != 0 {
 			t.Fatalf("message=%#v err=%v calls=%d", message, err, calls)

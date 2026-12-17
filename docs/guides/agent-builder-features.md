@@ -48,13 +48,10 @@ agent := agentkit.NewAgent(client,
             "primary-speaker": "https://example.com/voiceprint.pcm",
         },
     }),
-).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
+).WithInstructions("You are a helpful assistant.").WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
     APIKey:  "<key>",
     BaseURL: "https://api.openai.com/v1/chat/completions",
     Model:   "gpt-4o-mini",
-    SystemMessages: []map[string]interface{}{
-        {"role": "system", "content": "You are a helpful assistant."},
-    },
 })).
   WithTts(vendors.NewElevenLabsTTS(/* ... */)).
   WithStt(vendors.NewDeepgramSTT(/* ... */))
@@ -320,13 +317,10 @@ func main() {
                 },
             },
         }),
-    ).WithGreeting("Hello! How can I help?").WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
+    ).WithGreeting("Hello! How can I help?").WithInstructions("You are a helpful voice assistant.").WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
         APIKey:  "<openai_key>",
         BaseURL: "https://api.openai.com/v1/chat/completions",
         Model:   "gpt-4o-mini",
-        SystemMessages: []map[string]interface{}{
-            {"role": "system", "content": "You are a helpful voice assistant."},
-        },
         FailureMessage:  "Sorry, I had trouble processing that.",
         MaxHistory:      Agora.Int(20),
     })).WithTts(vendors.NewElevenLabsTTS(vendors.ElevenLabsTTSOptions{

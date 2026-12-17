@@ -223,7 +223,7 @@ func (a *Agent) WithInterruption(interruption *InterruptionConfig) *Agent {
 
 func (a *Agent) WithInstructions(instructions string) *Agent {
 	clone := a.base.Clone()
-	clone.Instructions = instructions
+	WithInstructions(instructions)(clone)
 	return &Agent{base: clone}
 }
 

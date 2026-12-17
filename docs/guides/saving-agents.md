@@ -18,11 +18,10 @@ client := agentkit.NewAgoraClient(agentkit.AgoraClientOptions{
     AppID: "your-app-id",
     AppCertificate: "your-app-certificate",
 })
-config := agentkit.NewAgent(client).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
+config := agentkit.NewAgent(client).WithInstructions("You are a helpful voice assistant.").WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
     APIKey: "your-openai-key",
     BaseURL: "https://api.openai.com/v1/chat/completions",
     Model: "gpt-4o-mini",
-    SystemMessages: []map[string]interface{}{{"role": "system", "content": "You are a helpful voice assistant."}},
 }))
 session := config.CreateSession(agentkit.CreateSessionOptions{
     Name: "support-call",
@@ -64,10 +63,9 @@ _, err := client.Secrets.Create(ctx, agentkit.SecretCreate{
 }, "")
 if err != nil { return err }
 
-storedConfig := agentkit.NewAgent(client).WithMllm(vendors.NewOpenAIRealtime(
+storedConfig := agentkit.NewAgent(client).WithInstructions("Help the caller politely.").WithMllm(vendors.NewOpenAIRealtime(
     vendors.OpenAIRealtimeOptions{
         APIKey: agentkit.SecretRef("production", "openai"),
-        Instructions: "Help the caller politely.",
     },
 ))
 saved, err := storedConfig.Save(ctx, agentkit.SaveOptions{Name: "Realtime support"})

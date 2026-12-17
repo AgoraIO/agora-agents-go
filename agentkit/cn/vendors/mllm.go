@@ -8,7 +8,6 @@ type QwenOmniOptions struct {
 	Model            string
 	URL              string
 	Voice            string
-	Instructions     string
 	FailureMessage   string
 	InputModalities  []string
 	OutputModalities []string
@@ -48,9 +47,6 @@ func (q *QwenOmni) ToConfig() map[string]interface{} {
 	}
 	if q.options.Voice != "" {
 		params["voice"] = q.options.Voice
-	}
-	if q.options.Instructions != "" {
-		params["instructions"] = q.options.Instructions
 	}
 
 	config := map[string]interface{}{

@@ -321,12 +321,13 @@ func buildMllmConfigMap(base *BaseAgent) map[string]interface{} {
 
 func buildLlmConfigMap(base *BaseAgent) map[string]interface{} {
 	llmConfig := CloneConfig(base.LLM)
-	if base.Instructions != "" {
-		if _, exists := llmConfig["system_messages"]; !exists {
-			llmConfig["system_messages"] = []map[string]interface{}{
-				{"role": "system", "content": base.Instructions},
-			}
-		}
+	history, _ := llmConfig["messages"].([]map[string]interface{})
+	delete(llmConfig, "messages")
+	if base.InstructionsSet || base.Instructions != "" {
+		history = append([]map[string]interface{}{{"role": "system", "content": base.Instructions}}, history...)
+	}
+	if history != nil {
+		llmConfig["system_messages"] = history
 	}
 	if base.Greeting != "" {
 		if _, exists := llmConfig["greeting_message"]; !exists {

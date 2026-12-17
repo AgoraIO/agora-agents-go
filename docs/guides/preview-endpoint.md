@@ -15,10 +15,9 @@ Everything in this guide is temporary by design. When a preview provider goes GA
 OpenAI GPT Live, Gemini ASR, all Gemini Live MLLM model IDs, and Gemini TTS use the production endpoint. Historical preview exports remain available for source compatibility and do not enable preview routing.
 
 ```go
-agent := agentkit.NewAgent(client).WithMllm(
+agent := agentkit.NewAgent(client).WithInstructions("Be concise").WithMllm(
     vendors.NewOpenAIGPTLive(vendors.OpenAIGPTLiveOptions{
         APIKey: os.Getenv("OPENAI_API_KEY"),
-        Prompt: "Be concise",
     }),
 )
 session := agent.CreateSession(agentkit.CreateSessionOptions{

@@ -13,7 +13,6 @@ type OpenAIRealtimeOptions struct {
 	APIKey                  string
 	Model                   string
 	Voice                   string
-	Instructions            string
 	InputAudioTranscription map[string]interface{}
 	URL                     string
 	FailureMessage          string
@@ -51,7 +50,6 @@ func (o *OpenAIRealtime) ToConfig() map[string]interface{} {
 	if o.options.Model != "" ||
 		o.options.Params != nil ||
 		o.options.Voice != "" ||
-		o.options.Instructions != "" ||
 		o.options.InputAudioTranscription != nil {
 		params = map[string]interface{}{}
 		if o.options.Model != "" {
@@ -62,9 +60,6 @@ func (o *OpenAIRealtime) ToConfig() map[string]interface{} {
 		}
 		if o.options.Voice != "" {
 			params["voice"] = o.options.Voice
-		}
-		if o.options.Instructions != "" {
-			params["instructions"] = o.options.Instructions
 		}
 		if o.options.InputAudioTranscription != nil {
 			params["input_audio_transcription"] = o.options.InputAudioTranscription
@@ -103,10 +98,8 @@ func (o *OpenAIRealtime) ToConfig() map[string]interface{} {
 // OpenAIGPTLiveOptions configures GPT Live v3.
 // Explicit options override Params. Unset tuning options retain provider defaults.
 type OpenAIGPTLiveOptions struct {
-	APIKey string
-	URL    string
-	// Deprecated: Use Prompt. Serialized as prompt; an explicit Prompt wins.
-	Instructions     string
+	APIKey           string
+	URL              string
 	FailureMessage   string
 	InputModalities  []string
 	OutputModalities []string
@@ -126,8 +119,6 @@ type OpenAIGPTLiveOptions struct {
 	Model string
 	// Output voice; provider default marin. Custom voice objects require PR #1522; use params after rollout.
 	Voice string
-	// Session instructions.
-	Prompt string
 	// Host when url is omitted; default wss://api.openai.com.
 	BaseURL string
 	// WebSocket path; default /v1/live/sessions.
@@ -156,7 +147,7 @@ type OpenAIGPTLiveOptions struct {
 	ResponsesModel string
 	// Interrupt playback on caller speech; provider default false.
 	InterruptOnUserTurn *bool
-	// Unmodelled v3 session fields. Cannot override model, delegation, audio, instructions or input.
+	// Unmodelled v3 session fields. Cannot override model, delegation, audio, instructions, prompt or input.
 	SessionParams map[string]interface{}
 }
 
@@ -178,17 +169,11 @@ func (o *OpenAIGPTLive) ToConfig() map[string]interface{} {
 	for k, v := range opts.Params {
 		params[k] = v
 	}
-	if opts.Instructions != "" {
-		params["prompt"] = opts.Instructions
-	}
 	if opts.Model != "" {
 		params["model"] = opts.Model
 	}
 	if opts.Voice != "" {
 		params["voice"] = opts.Voice
-	}
-	if opts.Prompt != "" {
-		params["prompt"] = opts.Prompt
 	}
 	if opts.BaseURL != "" {
 		params["base_url"] = opts.BaseURL
@@ -257,7 +242,7 @@ func (o *OpenAIGPTLive) ToConfig() map[string]interface{} {
 		if !ok {
 			panic("GPT Live session_params must be an object")
 		}
-		for _, key := range []string{"model", "delegation", "audio", "instructions", "input"} {
+		for _, key := range []string{"model", "delegation", "audio", "instructions", "prompt", "input"} {
 			if _, ok := session[key]; ok {
 				panic("GPT Live session_params cannot override " + key)
 			}
@@ -312,7 +297,6 @@ type AzureOpenAIRealtimeOptions struct {
 	APIKey           string
 	URL              string
 	Messages         []map[string]interface{}
-	Instructions     string
 	Model            string
 	Voice            string
 	OutputModalities []string
@@ -346,16 +330,13 @@ func NewAzureOpenAIRealtime(opts AzureOpenAIRealtimeOptions) *AzureOpenAIRealtim
 // ToConfig returns the Azure OpenAI Realtime configuration expected by the API.
 func (a *AzureOpenAIRealtime) ToConfig() map[string]interface{} {
 	var params map[string]interface{}
-	if a.options.Model != "" || a.options.Voice != "" || a.options.Instructions != "" {
+	if a.options.Model != "" || a.options.Voice != "" {
 		params = map[string]interface{}{}
 		if a.options.Model != "" {
 			params["model"] = a.options.Model
 		}
 		if a.options.Voice != "" {
 			params["voice"] = a.options.Voice
-		}
-		if a.options.Instructions != "" {
-			params["instructions"] = a.options.Instructions
 		}
 	}
 
@@ -482,7 +463,6 @@ type GeminiLiveOptions struct {
 	// LanguageCodes is sent as params.language_codes for Gemini 3.8.
 	LanguageCodes    []string
 	URL              string
-	Instructions     string
 	Voice            string
 	AffectiveDialog  *bool
 	ProactiveAudio   *bool
@@ -531,9 +511,6 @@ func (g *GeminiLive) ToConfig() map[string]interface{} {
 		params[k] = v
 	}
 	params["model"] = g.options.Model
-	if g.options.Instructions != "" {
-		params["instructions"] = g.options.Instructions
-	}
 	if g.options.Voice != "" {
 		params["voice"] = g.options.Voice
 	}
@@ -589,7 +566,6 @@ type VertexAIOptions struct {
 	TranscribeAgent     *bool
 	TranscribeUser      *bool
 	HttpOptions         map[string]interface{}
-	Instructions        string
 	Messages            []map[string]interface{}
 	ADCredentialsString string
 	AdditionalParams    map[string]interface{}
@@ -634,9 +610,6 @@ func (v *VertexAI) ToConfig() map[string]interface{} {
 	params["adc_credentials_string"] = v.options.ADCredentialsString
 	if v.options.Voice != "" {
 		params["voice"] = v.options.Voice
-	}
-	if v.options.Instructions != "" {
-		params["instructions"] = v.options.Instructions
 	}
 	if v.options.AffectiveDialog != nil {
 		params["affective_dialog"] = *v.options.AffectiveDialog

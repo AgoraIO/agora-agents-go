@@ -9,7 +9,6 @@ live := vendors.NewOpenAIGPTLive(vendors.OpenAIGPTLiveOptions{
     APIKey: openaiKey,
     Voice: "cedar",
     ToolEnabled: &toolsEnabled,
-    Prompt: "You are a helpful assistant. Keep responses concise.",
     Tools: []*Agora.LlmTool{{
         Function: &Agora.LlmToolFunction{Name: "lookup"},
         Server: &Agora.LlmToolServer{
@@ -22,7 +21,7 @@ live := vendors.NewOpenAIGPTLive(vendors.OpenAIGPTLiveOptions{
         Endpoint: "https://tools.example/mcp",
     }},
 })
-// Pass live to your agent's WithMllm method.
+agent := agentkit.NewAgent(client).WithInstructions("You are a helpful assistant. Keep responses concise.").WithMllm(live)
 // Enable advanced_features.enable_tools with WithTools(true).
 ```
 
@@ -43,7 +42,6 @@ GPT Live places MCP at `properties.mllm.mcp_servers`, the tool gate at `properti
       "params": {
         "model": "gpt-live-1",
         "voice": "cedar",
-        "prompt": "You are a helpful assistant.",
         "tool_enabled": true
       },
       "tools": [{
@@ -76,4 +74,4 @@ Keep silence settings in the existing agent parameters builder, never in vendor 
 
 The supplied backend contract marks custom voice objects, `responses_params`, and first-class context management as pending PR #1522. The SDK does not expose typed options for those fields. Use raw params only once your target backend supports that PR. Until then, context management is reachable via `session_params.context_management`.
 
-`session_params` cannot override `model`, `delegation`, `audio`, `instructions`, or `input`; put modelled values in their dedicated options instead. Unknown session fields may still be rejected by the provider API. Delegation and voice are fixed for a session: apply changes when creating a new session. See the [vendor reference](../reference/vendors.md) for every option and provider default.
+`session_params` cannot override `model`, `delegation`, `audio`, `instructions`, `prompt`, or `input`; put modelled values in their dedicated options instead. Unknown session fields may still be rejected by the provider API. Delegation and voice are fixed for a session: apply changes when creating a new session. See the [vendor reference](../reference/vendors.md) for every option and provider default.

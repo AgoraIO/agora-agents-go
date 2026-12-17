@@ -49,13 +49,10 @@ type Message struct {
 	Content string `json:"content"`
 }
 type Greeting struct {
-	Mode              string `json:"mode"`
-	On                string `json:"on,omitempty"`
-	DelayMs           *int   `json:"delay_ms,omitempty"`
-	Text              string `json:"text"`
-	URL               string `json:"url,omitempty"`
-	DownloadTimeoutMs *int   `json:"download_timeout_ms,omitempty"`
-	PCMSampleRate     *int   `json:"pcm_sample_rate,omitempty"`
+	Mode    string `json:"mode"`
+	On      string `json:"on,omitempty"`
+	DelayMs *int   `json:"delay_ms,omitempty"`
+	Text    string `json:"text"`
 }
 
 // ProviderModule keeps provider-specific params open while typing the stable

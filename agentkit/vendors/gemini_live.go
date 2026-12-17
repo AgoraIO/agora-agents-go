@@ -61,9 +61,6 @@ func buildGemini38Config(o GeminiLiveOptions) map[string]interface{} {
 		params["language_codes"] = o.LanguageCodes
 	}
 
-	if o.Instructions != "" {
-		params["instructions"] = o.Instructions
-	}
 	if o.TranscribeAgent != nil {
 		params["transcribe_agent"] = *o.TranscribeAgent
 	}

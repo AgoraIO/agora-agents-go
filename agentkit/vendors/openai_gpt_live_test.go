@@ -7,11 +7,11 @@ import (
 
 func TestGPTLiveV3Options(t *testing.T) {
 	zero, inputIdle, rate, negative, disabled := 0, 1500, 24000, -1, false
-	original := map[string]interface{}{"model": "other", "prompt": "other", "output_idle_end_ms": 900}
+	original := map[string]interface{}{"model": "other", "output_idle_end_ms": 900}
 	config := NewOpenAIGPTLive(OpenAIGPTLiveOptions{
 		APIKey: "test", Model: "caller-supplied-model", Voice: "cedar",
-		Instructions: "alias", Prompt: "Be brief", OutputIdleEndMs: &zero,
-		InputIdleEndMs: &inputIdle, OutputSilencePeak: &zero, OutputSampleRate: &rate,
+		OutputIdleEndMs: &zero,
+		InputIdleEndMs:  &inputIdle, OutputSilencePeak: &zero, OutputSampleRate: &rate,
 		OutputBufferMs: &negative, InputBatchMs: &zero, ToolEnabled: &disabled,
 		Delegation: "client", ResponsesModel: "delegate",
 		AlphaSelector:       "custom=v4",
@@ -19,7 +19,7 @@ func TestGPTLiveV3Options(t *testing.T) {
 		SessionParams: map[string]interface{}{"context_management": map[string]interface{}{"type": "compaction"}}, Params: original,
 	}).ToConfig()
 	want := map[string]interface{}{
-		"model": "caller-supplied-model", "voice": "cedar", "prompt": "Be brief",
+		"model": "caller-supplied-model", "voice": "cedar",
 		"alpha_selector": "custom=v4", "output_idle_end_ms": 0,
 		"input_idle_end_ms": 1500, "output_silence_peak": 0, "output_sample_rate": 24000,
 		"output_buffer_ms": -1, "input_batch_ms": 0, "tool_enabled": false,
@@ -30,7 +30,7 @@ func TestGPTLiveV3Options(t *testing.T) {
 	if !reflect.DeepEqual(config["params"], want) {
 		t.Fatalf("params = %#v, want %#v", config["params"], want)
 	}
-	if original["output_idle_end_ms"] != 900 || original["prompt"] != "other" {
+	if original["output_idle_end_ms"] != 900 {
 		t.Fatal("mutated input")
 	}
 }
@@ -53,7 +53,7 @@ func TestGPTLiveEndpoints(t *testing.T) {
 }
 
 func TestGPTLiveProtectedSessionFields(t *testing.T) {
-	for _, field := range []string{"model", "delegation", "audio", "instructions", "input"} {
+	for _, field := range []string{"model", "delegation", "audio", "instructions", "prompt", "input"} {
 		t.Run(field, func(t *testing.T) {
 			defer func() {
 				if recover() == nil {
@@ -66,12 +66,12 @@ func TestGPTLiveProtectedSessionFields(t *testing.T) {
 }
 
 func TestGPTLiveLegacyAndPendingFields(t *testing.T) {
-	config := NewOpenAIGPTLive(OpenAIGPTLiveOptions{APIKey: "test", Instructions: "Be brief", Params: map[string]interface{}{
+	config := NewOpenAIGPTLive(OpenAIGPTLiveOptions{APIKey: "test", Params: map[string]interface{}{
 		"turn_detection": map[string]interface{}{}, "voice": map[string]interface{}{"id": "voice_123"},
 	}}).ToConfig()
 	params := config["params"].(map[string]interface{})
-	if params["prompt"] != "Be brief" {
-		t.Fatal("lost instructions")
+	if _, ok := params["prompt"]; ok {
+		t.Fatal("unexpected behavioral prompt")
 	}
 	if _, ok := params["turn_detection"]; ok {
 		t.Fatal("unsupported turn detection retained")

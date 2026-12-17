@@ -82,9 +82,8 @@ func startConversation(ctx context.Context) (string, error) {
 	).WithStt(vendors.NewDeepgramSTT(vendors.DeepgramSTTOptions{
 		Model:    "nova-3",
 		Language: "en",
-	})).WithGreeting(greeting).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
+	})).WithInstructions(agentPrompt).WithGreeting(greeting).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
 		Model:          "gpt-4o-mini",
-		SystemMessages: []map[string]interface{}{{"role": "system", "content": agentPrompt}},
 		FailureMessage: "Please wait a moment.",
 		MaxHistory:     intPtr(50),
 		Params: map[string]interface{}{

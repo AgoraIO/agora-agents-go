@@ -222,11 +222,8 @@ func TestRequestBodyScenario3AgentGreeting(t *testing.T) {
 			APIKey:  "openai-key",
 			BaseURL: "https://api.openai.com/v1/chat/completions",
 			Model:   "gpt-4o",
-			SystemMessages: []map[string]interface{}{
-				{"role": "system", "content": "You are helpful."},
-			},
 		})).
-		WithGreeting("agent greeting")
+		WithInstructions("You are helpful.").WithGreeting("agent greeting")
 
 	props, err := agent.ToPropertiesMap(opts)
 	require.NoError(t, err)
@@ -1459,7 +1456,6 @@ func TestMLLMVendorShapes(t *testing.T) {
 				URL:              "AZURE_URL",
 				Model:            "gpt-realtime-2",
 				Voice:            "alloy",
-				Instructions:     "You are a Conversational AI Agent, developed by Agora.",
 				Messages:         messages,
 				OutputModalities: []string{"audio"},
 				MaxHistory:       &maxHistory,
@@ -1474,9 +1470,8 @@ func TestMLLMVendorShapes(t *testing.T) {
 			"api_key":  "APIKEY",
 			"messages": messages,
 			"params": map[string]interface{}{
-				"instructions": "You are a Conversational AI Agent, developed by Agora.",
-				"model":        "gpt-realtime-2",
-				"voice":        "alloy",
+				"model": "gpt-realtime-2",
+				"voice": "alloy",
 			},
 			"output_modalities": []string{"audio"},
 			"max_history":       20,
