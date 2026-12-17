@@ -327,3 +327,15 @@ func TestConvertTurnMapMaxWaitAcceptsNoTimeoutSentinel(t *testing.T) {
 		t.Fatalf("max_wait_ms 499 should be rejected, got %v", bad)
 	}
 }
+
+func TestV3SilenceLimits(t *testing.T) {
+	base := NewAgent(testAgoraClient())
+	for _, cfg := range []SilenceConfig{{TimeoutMs: -1, Action: "think"}, {TimeoutMs: 60001, Action: "speak"}, {Action: "invalid"}} {
+		if _, err := base.WithSilence(cfg).toV3("Test"); !errors.Is(err, ErrUnsupportedField) {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	}
+	if base.base.Silence != nil {
+		t.Fatal("mutated original agent")
+	}
+}

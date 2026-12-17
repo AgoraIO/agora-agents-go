@@ -208,6 +208,10 @@ func (a *Agent) WithAvatar(vendor vendors.Avatar) *Agent
 
 **Panics** if TTS is already configured with a sample rate that doesn't match the avatar's requirement. See [Avatars Guide](../guides/avatars.md).
 
+### `WithSilence(config SilenceConfig)`
+
+Return a new agent that prompts the participant after 0–60,000 ms of silence. Use `speak` for fixed text or `think` for an instruction to the model.
+
 ### WithTurnDetection (method)
 
 <!-- snippet: fragment -->

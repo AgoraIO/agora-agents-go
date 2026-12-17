@@ -68,6 +68,7 @@ type BaseAgent struct {
 	TTSSampleRate            *SampleRate
 	Avatar                   map[string]interface{}
 	AvatarRequiredSampleRate *SampleRate
+	Silence                  *SilenceConfig
 	TurnDetection            *TurnDetectionConfig
 	GreetingOptions          GreetingOptions
 	Sal                      *SalConfig
@@ -161,6 +162,10 @@ func WithGreeting(text string, options ...GreetingOptions) AgentOption {
 		a.Greeting = text
 		a.GreetingOptions = opts
 	}
+}
+
+func WithSilence(config SilenceConfig) AgentOption {
+	return func(a *BaseAgent) { a.Silence = &config }
 }
 
 func WithTurnDetectionConfig(td *TurnDetectionConfig) AgentOption {

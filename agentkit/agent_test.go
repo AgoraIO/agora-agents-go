@@ -12,8 +12,7 @@ import (
 func TestSpeakBatchStartRequest(t *testing.T) {
 	t.Parallel()
 	agent := NewAgent(testAgoraClient(), WithParameters(&SessionParams{
-		Speak:         &SpeakConfig{Batch: Agora.Bool(false)},
-		SilenceConfig: &SilenceConfig{TimeoutMs: Agora.Int(15000), Action: SilenceActionThink.Ptr()},
+		Speak: &SpeakConfig{Batch: Agora.Bool(false)},
 	})).WithStt(stubASR).WithLlm(stubLLM).WithTts(stubTTS)
 
 	generated, err := agent.ToProperties(basePropertiesOpts())
@@ -28,7 +27,7 @@ func TestSpeakBatchStartRequest(t *testing.T) {
 	parametersJSON, err := json.Marshal(properties["parameters"])
 	require.NoError(t, err)
 	assert.JSONEq(t, `{
-		"speak":{"batch":false},"silence_config":{"timeout_ms":15000,"action":"think"},"audio_scenario":"default"
+		"speak":{"batch":false},"audio_scenario":"default"
 	}`, string(parametersJSON))
 }
 

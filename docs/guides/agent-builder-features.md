@@ -17,7 +17,8 @@ For string values with a finite set of options (e.g. `data_channel`, `sal_mode`,
 | `sal` | `WithSalConfig` / `WithSal` | Selective Attention Locking — speaker recognition and noise suppression |
 | `advancedFeatures` | `WithAdvancedFeatures` | Enable MLLM, RTM, SAL, tools |
 | `tools` | `WithTools` | Enable tool invocation for MCP servers and inline LLM tools |
-| `parameters` | `WithParameters` | Silence config, farewell config, data channel |
+| `pipeline.silence_config` | `WithSilence` | Prompt the participant after silence |
+| `parameters` | `WithParameters` | Farewell config, data channel |
 | `failureMessage` | LLM/MLLM vendor option | Message spoken when LLM fails |
 | `MaxHistory` | LLM vendor option | Maximum recent messages in context, excluding agent instructions |
 | `geofence` | `WithGeofence` | Restrict backend server regions |
@@ -88,12 +89,12 @@ Configure silence handling, farewell behavior, and data channel:
 
 ```go
 agent := agentkit.NewAgent(client,
+    agentkit.WithSilence(agentkit.SilenceConfig{
+        TimeoutMs: 10000,
+        Action:    agentkit.SilenceActionSpeak,
+        Content:   "I'm still here. Take your time.",
+    }),
     agentkit.WithParameters(&agentkit.SessionParams{
-        SilenceConfig: &agentkit.SilenceConfig{
-            TimeoutMs: Agora.Int(10000),
-            Action:    agentkit.SilenceActionSpeak.Ptr(),
-            Content:   Agora.String("I'm still here. Take your time."),
-        },
         FarewellConfig: &agentkit.FarewellConfig{
             GracefulEnabled:        Agora.Bool(true),
             GracefulTimeoutSeconds: Agora.Int(10),
@@ -282,12 +283,12 @@ func main() {
         agentkit.WithAdvancedFeatures(&agentkit.AdvancedFeatures{
             EnableRtm: Agora.Bool(true),
         }),
+        agentkit.WithSilence(agentkit.SilenceConfig{
+            TimeoutMs: 8000,
+            Action:    agentkit.SilenceActionSpeak,
+            Content:   "I'm listening.",
+        }),
         agentkit.WithParameters(&agentkit.SessionParams{
-            SilenceConfig: &agentkit.SilenceConfig{
-                TimeoutMs: Agora.Int(8000),
-                Action:    agentkit.SilenceActionSpeak.Ptr(),
-                Content:   Agora.String("I'm listening."),
-            },
             FarewellConfig: &agentkit.FarewellConfig{
                 GracefulEnabled:        Agora.Bool(true),
                 GracefulTimeoutSeconds: Agora.Int(5),

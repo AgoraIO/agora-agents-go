@@ -19,6 +19,24 @@ const (
 	CredentialModeBYOK CredentialMode = "byok"
 )
 
+// SilenceConfig prompts the participant after 0–60000 ms of silence.
+type SilenceConfig struct {
+	TimeoutMs int           `json:"timeout_ms"`
+	Action    SilenceAction `json:"action"`
+	Content   string        `json:"content"`
+}
+type SilenceAction string
+
+type SessionParams struct {
+	Speak              *SpeakConfig                                               `json:"speak,omitempty"`
+	FarewellConfig     *FarewellConfig                                            `json:"farewell_config,omitempty"`
+	DataChannel        *ParametersDataChannel                                     `json:"data_channel,omitempty"`
+	EnableMetrics      *bool                                                      `json:"enable_metrics,omitempty"`
+	EnableErrorMessage *bool                                                      `json:"enable_error_message,omitempty"`
+	AudioScenario      *Agora.StartAgentsRequestPropertiesParametersAudioScenario `json:"audio_scenario,omitempty"`
+	OptOut             *bool                                                      `json:"opt_out,omitempty"`
+}
+
 // TurnDetectionConfig describes v3 speech boundaries. Language sets pipeline.asr.language.
 type TurnDetectionConfig struct {
 	Language        *Agora.AsrLanguage   `json:"language,omitempty"`
@@ -50,7 +68,6 @@ type (
 	SalConfig          = Agora.StartAgentsRequestPropertiesSal
 	SalMode            = Agora.StartAgentsRequestPropertiesSalSalMode
 	AdvancedFeatures   = Agora.StartAgentsRequestPropertiesAdvancedFeatures
-	SessionParams      = Agora.StartAgentsRequestPropertiesParameters
 	SessionParamsInput = SessionParams
 	SpeakConfig        = Agora.StartAgentsRequestPropertiesParametersSpeak
 	ParametersSpeak    = SpeakConfig
@@ -64,8 +81,6 @@ type (
 )
 
 type (
-	SilenceConfig         = Agora.StartAgentsRequestPropertiesParametersSilenceConfig
-	SilenceAction         = Agora.StartAgentsRequestPropertiesParametersSilenceConfigAction
 	FarewellConfig        = Agora.StartAgentsRequestPropertiesParametersFarewellConfig
 	ParametersDataChannel = Agora.StartAgentsRequestPropertiesParametersDataChannel
 )

@@ -126,6 +126,17 @@ func WithGreeting(text string, options ...GreetingOptions) AgentOption {
 	return agentcore.WithGreeting(text, options...)
 }
 func WithSessionOptOut(optOut bool) AgentOption { return agentcore.WithSessionOptOut(optOut) }
+func WithSilence(config SilenceConfig) AgentOption {
+	return agentcore.WithSilence(config)
+}
+
+// WithSilence returns a new agent that prompts the participant after silence.
+func (a *Agent) WithSilence(config SilenceConfig) *Agent {
+	clone := a.base.Clone()
+	WithSilence(config)(clone)
+	return &Agent{base: clone}
+}
+
 func WithTurnDetectionConfig(cfg *TurnDetectionConfig) AgentOption {
 	return agentcore.WithTurnDetectionConfig(cfg)
 }

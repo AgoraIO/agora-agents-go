@@ -375,7 +375,7 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 	if b.Parameters != nil {
 		m, _ := agentcore.StructToMap(b.Parameters)
 		for k, v := range m {
-			if k != "silence_config" && v != nil {
+			if v != nil {
 				unsupported = append(unsupported, "parameters."+k)
 			}
 		}
@@ -450,8 +450,14 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 		pipe.TurnDetection = td
 		unsupported = append(unsupported, bad...)
 	}
-	if b.Parameters != nil && b.Parameters.SilenceConfig != nil {
-		m, _ := agentcore.StructToMap(b.Parameters.SilenceConfig)
+	if silence := b.Silence; silence != nil {
+		if silence.TimeoutMs < 0 || silence.TimeoutMs > 60000 {
+			unsupported = append(unsupported, "pipeline.silence_config.timeout_ms")
+		}
+		if silence.Action != SilenceActionSpeak && silence.Action != SilenceActionThink {
+			unsupported = append(unsupported, "pipeline.silence_config.action")
+		}
+		m, _ := agentcore.StructToMap(silence)
 		m["enabled"] = true
 		pipe.SilenceConfig = m
 	}

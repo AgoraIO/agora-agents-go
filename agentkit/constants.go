@@ -56,12 +56,9 @@ var (
 // Silence action constants
 // =============================================================================
 
-var (
-	// SilenceActionSpeak plays the silence prompt via TTS when the timeout elapses.
-	SilenceActionSpeak = Agora.StartAgentsRequestPropertiesParametersSilenceConfigActionSpeak
-
-	// SilenceActionThink appends the silence prompt to the LLM context instead of speaking it.
-	SilenceActionThink = Agora.StartAgentsRequestPropertiesParametersSilenceConfigActionThink
+const (
+	SilenceActionSpeak SilenceAction = "speak"
+	SilenceActionThink SilenceAction = "think"
 )
 
 // =============================================================================
