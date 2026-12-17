@@ -339,3 +339,18 @@ func TestV3SilenceLimits(t *testing.T) {
 		t.Fatal("mutated original agent")
 	}
 }
+
+func TestV3SwitchFillerMode(t *testing.T) {
+	old := v3.Agent{FillerWords: []byte(`{"enabled":true,"content":{"mode":"static","phrases":["Wait"],"selection_rule":"round_robin"}}`)}
+	next, err := NewAgent(testAgoraClient()).WithFillerWords(&FillerWordsConfig{
+		Enabled: Agora.Bool(false), Content: &FillerWordsContent{Mode: "generated", Instructions: "Be brief."},
+	}).toV3("Test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	patch, err := savePatch(old, next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertJSONEqual(t, patch["filler_words"], `{"enabled":false,"content":{"mode":"generated","instructions":"Be brief.","phrases":null,"selection_rule":null}}`)
+}

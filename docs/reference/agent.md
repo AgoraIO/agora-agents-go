@@ -161,7 +161,7 @@ Sets RTC configuration.
 func WithFillerWords(fw *FillerWordsConfig) AgentOption
 ```
 
-Sets filler words configuration (played while waiting for LLM response).
+Configure [filler words](../guides/agent-builder-features.md#filler-words) to play while waiting for the LLM. A supplied trigger defaults to `fixed_time`. Generated content uses the agent’s LLM and requires instructions.
 
 ## Agent Methods
 
@@ -456,10 +456,6 @@ type SpeakConfig = Agora.StartAgentsRequestPropertiesParametersSpeak
 type ParametersSpeak = SpeakConfig
 type GeofenceConfig = Agora.StartAgentsRequestPropertiesGeofence
 type RtcConfig = Agora.StartAgentsRequestPropertiesRtc
-type FillerWordsConfig = Agora.StartAgentsRequestPropertiesFillerWords
-type FillerWordsContentMode = Agora.StartAgentsRequestPropertiesFillerWordsContentMode
-type FillerWordsContentGeneratedConfig = Agora.StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig
-type FillerWordsContentGeneratedLlmProvider = Agora.StartAgentsRequestPropertiesFillerWordsContentGeneratedConfigLlmProvider
 type LlmConfig = Agora.Llm
 type MllmConfig = Agora.Mllm
 type AsrConfig = Agora.Asr

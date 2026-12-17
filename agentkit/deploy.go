@@ -498,8 +498,7 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 		out.Greeting = greeting
 	}
 	if b.FillerWords != nil {
-		m, _ := agentcore.StructToMap(b.FillerWords)
-		fw, bad := convertFillerWords(m)
+		fw, bad := convertFillerWords(b.FillerWords)
 		out.FillerWords = fw
 		unsupported = append(unsupported, bad...)
 	}
@@ -520,79 +519,52 @@ func emptyValue(x any) bool {
 	return false
 }
 
-func convertFillerWords(f map[string]interface{}) (map[string]any, []string) {
-	out := map[string]any{}
-	bad := []string{}
-	for k, v := range f {
-		switch k {
-		case "enable":
-			out["enable"] = v
-		case "trigger":
-			m, ok := v.(map[string]interface{})
-			if !ok {
-				bad = append(bad, "fillerWords.trigger")
-				continue
-			}
-			t := map[string]any{}
-			if x, ok := m["mode"]; ok {
-				t["mode"] = x
-			}
-			for key, val := range m {
-				switch key {
-				case "mode":
-				case "fixed_time_config":
-					if sub, ok := val.(map[string]interface{}); ok {
-						for sk, sv := range sub {
-							t[sk] = sv
-						}
-					} else {
-						bad = append(bad, "fillerWords.trigger.fixed_time_config")
-					}
-				default:
-					bad = append(bad, "fillerWords.trigger."+key)
-				}
-			}
-			out["trigger"] = t
-		case "content":
-			m, ok := v.(map[string]interface{})
-			if !ok {
-				bad = append(bad, "fillerWords.content")
-				continue
-			}
-			c := map[string]any{}
-			mode, _ := m["mode"].(string)
-			c["mode"] = mode
-			if mode == "static" {
-				if sub, ok := m["static_config"].(map[string]interface{}); ok {
-					for sk, sv := range sub {
-						c[sk] = sv
-					}
-				}
-			} else if mode == "generated" {
-				if sub, ok := m["generated_config"].(map[string]interface{}); ok {
-					for sk, sv := range sub {
-						switch sk {
-						case "prompt":
-							c["instructions"] = sv
-						case "fallback_strategy":
-							c[sk] = sv
-						default:
-							bad = append(bad, "fillerWords.content.generated_config."+sk)
-						}
-					}
-				}
-			} else {
-				bad = append(bad, "fillerWords.content.mode")
-			}
-			for key := range m {
-				if key != "mode" && key != "static_config" && key != "generated_config" {
-					bad = append(bad, "fillerWords.content."+key)
-				}
-			}
-			out["content"] = c
-		default:
-			bad = append(bad, "fillerWords."+k)
+func convertFillerWords(f *FillerWordsConfig) (map[string]any, []string) {
+	out := map[string]any{"enabled": f.Enabled == nil || *f.Enabled}
+	var bad []string
+	if f.Trigger != nil {
+		trigger := *f.Trigger
+		if trigger.Mode == "" {
+			trigger.Mode = FillerWordsTriggerModeFixedTime
 		}
+		if trigger.Mode != FillerWordsTriggerModeFixedTime {
+			bad = append(bad, "fillerWords.trigger.mode")
+		}
+		if trigger.ResponseWaitMs < 100 || trigger.ResponseWaitMs > 10000 {
+			bad = append(bad, "fillerWords.trigger.response_wait_ms")
+		}
+		out["trigger"] = trigger
+	}
+	if f.Content != nil {
+		content := *f.Content
+		switch content.Mode {
+		case FillerWordsContentModeStatic:
+			if content.SelectionRule == "" {
+				content.SelectionRule = FillerWordsSelectionRuleShuffle
+			}
+			if content.SelectionRule != FillerWordsSelectionRuleShuffle && content.SelectionRule != FillerWordsSelectionRuleRoundRobin {
+				bad = append(bad, "fillerWords.content.selection_rule")
+			}
+			if len(content.Phrases) < 1 || len(content.Phrases) > 100 || slices.Contains(content.Phrases, "") {
+				bad = append(bad, "fillerWords.content.phrases")
+			}
+			if content.Instructions != "" || content.FallbackStrategy != "" {
+				bad = append(bad, "fillerWords.content")
+			}
+		case FillerWordsContentModeGenerated:
+			if strings.TrimSpace(content.Instructions) == "" {
+				bad = append(bad, "fillerWords.content.instructions")
+			}
+			if content.FallbackStrategy != "" && content.FallbackStrategy != FillerWordsFallbackStrategyStatic {
+				bad = append(bad, "fillerWords.content.fallback_strategy")
+			}
+			if content.Phrases != nil || content.SelectionRule != "" {
+				bad = append(bad, "fillerWords.content")
+			}
+		default:
+			bad = append(bad, "fillerWords.content.mode")
+		}
+		out["content"] = content
 	}
 	return out, bad
 }

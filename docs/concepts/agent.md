@@ -62,13 +62,7 @@ These are passed to `agentkit.NewAgent(client, opts ...AgentOption)`:
 | `WithRtc(rtc *RtcConfig)` | RTC config | RTC media encryption |
 | `WithFillerWords(fw *FillerWordsConfig)` | Filler words | Filler words while waiting for LLM |
 
-Filler words support two content modes. Use `FillerWordsContentModeStatic` with
-`FillerWordsContentStaticConfig` for a fixed phrase list, or
-`FillerWordsContentModeGenerated` to generate a short phrase from the latest
-user message. In generated mode, omit `GeneratedConfig` to use the service
-default generator, or provide `FillerWordsContentGeneratedConfig` with an
-OpenAI-compatible `FillerWordsContentGeneratedLlmProvider`. Set
-`FillerWordsFallbackStrategyStatic` when a static fallback is configured.
+Set `FillerWordsContent.Mode` to `static` with `Phrases` or `generated` with `Instructions`. See [filler words](../guides/agent-builder-features.md#filler-words).
 
 ## Vendor Chaining Methods
 
@@ -192,7 +186,6 @@ type AdvancedFeatures = Agora.StartAgentsRequestPropertiesAdvancedFeatures
 type SessionParams = Agora.StartAgentsRequestPropertiesParameters
 type GeofenceConfig = Agora.StartAgentsRequestPropertiesGeofence
 type RtcConfig = Agora.StartAgentsRequestPropertiesRtc
-type FillerWordsConfig = Agora.StartAgentsRequestPropertiesFillerWords
 type LlmConfig = Agora.Llm
 type MllmConfig = Agora.Mllm
 type AsrConfig = Agora.Asr

@@ -263,6 +263,7 @@ func TestV3ManualSpeechBoundaries(t *testing.T) {
 		EndOfSpeech:   &EndOfSpeechConfig{Type: EndOfSpeechModeManual},
 		Interruption:  &TurnInterruption{Mode: "start_of_speech"},
 	})
+	a = a.WithFillerWords(&FillerWordsConfig{Trigger: &FillerWordsTrigger{ResponseWaitMs: 100}, Content: &FillerWordsContent{Mode: "static", Phrases: []string{"One moment."}}})
 	a = a.WithSilence(SilenceConfig{TimeoutMs: 0, Action: SilenceActionThink, Content: "Help"})
 	if _, err := a.Save(context.Background(), SaveOptions{Name: "Manual"}); err != nil {
 		t.Fatal(err)
@@ -274,6 +275,7 @@ func TestV3ManualSpeechBoundaries(t *testing.T) {
 	if !ok {
 		t.Fatal(body)
 	}
+	assertJSONEqual(t, body["filler_words"], `{"enabled":true,"trigger":{"mode":"fixed_time","response_wait_ms":100},"content":{"mode":"static","phrases":["One moment."],"selection_rule":"shuffle"}}`)
 	assertJSONEqual(t, pipeline["silence_config"], `{"enabled":true,"timeout_ms":0,"action":"think","content":"Help"}`)
 	assertJSONEqual(t, pipeline["turn_detection"], `{"start_of_speech":{"type":"manual"},"end_of_speech":{"type":"manual"},"interruption":{"mode":"start_of_speech"}}`)
 }
@@ -447,7 +449,7 @@ func TestSavedAgentDataIsDetached(t *testing.T) {
 		Messages:     []v3.Message{{Role: "user", Content: "Hi"}},
 		Pipeline:     json.RawMessage(`{"mode":"cascaded"}`),
 		Greeting:     json.RawMessage(`{"text":"Hello"}`),
-		FillerWords:  json.RawMessage(`{"enable":false}`),
+		FillerWords:  json.RawMessage(`{"enabled":false}`),
 		Variables:    map[string]v3.VariableDefinition{"priority": {Type: "str", Options: []any{"low", "high"}}},
 	}
 	saved := newSavedAgent(&AgoraClient{}, &v3.Response[v3.Agent]{Body: agent})
@@ -808,6 +810,7 @@ func TestAgentConfigWithSecretRefStartsEphemeralV3Session(t *testing.T) {
 		llm := pipeline["llm"].(map[string]any)
 		assertJSONEqual(t, pipeline["turn_detection"], `{"interruption":{"mode":"keywords","keywords":["stop","wait"]}}`)
 		assertJSONEqual(t, pipeline["silence_config"], `{"enabled":true,"timeout_ms":60000,"action":"speak","content":"Hello?"}`)
+		assertJSONEqual(t, agent["filler_words"], `{"enabled":false,"trigger":{"mode":"fixed_time","response_wait_ms":10000},"content":{"mode":"generated","instructions":"Be brief.","fallback_strategy":"static"}}`)
 		if _, ok := agent["interruption"]; ok {
 			t.Fatal("unexpected agent-level interruption")
 		}
@@ -831,6 +834,7 @@ func TestAgentConfigWithSecretRefStartsEphemeralV3Session(t *testing.T) {
 		return v3Reply(201, `{"agent_session_id":"ephemeral1","status":"running","created_at":1781827200}`, ""), nil
 	})})
 	config := NewAgent(c).WithMessages([]Message{{Role: "user", Content: "Hello"}}).
+		WithFillerWords(&FillerWordsConfig{Enabled: Agora.Bool(false), Trigger: &FillerWordsTrigger{Mode: "fixed_time", ResponseWaitMs: 10000}, Content: &FillerWordsContent{Mode: "generated", Instructions: "Be brief.", FallbackStrategy: "static"}}).
 		WithSilence(SilenceConfig{TimeoutMs: 60000, Action: SilenceActionSpeak, Content: "Hello?"}).
 		WithTurnDetection(&TurnDetectionConfig{Interruption: &TurnInterruption{Mode: "keywords", Keywords: []string{"stop", "wait"}}}).
 		WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{MaxHistory: Agora.Int(12), FailureMessage: "Please try again.", APIKey: SecretRef("prod", "openai"), Model: "gpt-4o", BaseURL: "https://api.openai.com/v1/chat/completions"})).

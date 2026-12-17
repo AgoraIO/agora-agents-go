@@ -168,71 +168,22 @@ agent := agentkit.NewAgent(client,
 ).WithLlm(/* ... */).WithTts(/* ... */).WithStt(/* ... */)
 ```
 
-## Filler Words
+## Filler words
 
-Play filler words while waiting for the LLM response:
-
-```go
-agent := agentkit.NewAgent(client,
-    agentkit.WithFillerWords(&agentkit.FillerWordsConfig{
-        Enable: Agora.Bool(true),
-        Trigger: &agentkit.FillerWordsTrigger{
-            Mode: Agora.String(agentkit.FillerWordsTriggerModeFixedTime),
-            FixedTimeConfig: &agentkit.FillerWordsTriggerFixedTimeConfig{
-                ResponseWaitMs: Agora.Int(2000),
-            },
-        },
-        Content: &agentkit.FillerWordsContent{
-            Mode: agentkit.FillerWordsContentModeStatic.Ptr(),
-            StaticConfig: &agentkit.FillerWordsContentStaticConfig{
-                Phrases:      []string{"Let me think...", "One moment...", "Hmm..."},
-                SelectionRule: agentkit.FillerWordsSelectionRuleShuffle.Ptr(),
-            },
-        },
-    }),
-).WithLlm(/* ... */).WithTts(/* ... */).WithStt(/* ... */)
-```
-
-Use generated mode to create a filler phrase from the last user message. When
-`GeneratedConfig` is omitted, the service uses its default generator:
+While the agent waits for the LLM, it can play a short phrase. This example waits 1.5 seconds and shuffles the phrases.
 
 ```go
-agent := agentkit.NewAgent(client,
-    agentkit.WithFillerWords(&agentkit.FillerWordsConfig{
-        Enable: Agora.Bool(true),
-        Trigger: &agentkit.FillerWordsTrigger{
-            Mode: Agora.String(agentkit.FillerWordsTriggerModeFixedTime),
-            FixedTimeConfig: &agentkit.FillerWordsTriggerFixedTimeConfig{
-                ResponseWaitMs: Agora.Int(1200),
-            },
-        },
-        Content: &agentkit.FillerWordsContent{
-            Mode: agentkit.FillerWordsContentModeGenerated.Ptr(),
-        },
-    }),
-).WithLlm(/* ... */).WithTts(/* ... */).WithStt(/* ... */)
-```
-
-You can also configure an OpenAI-compatible filler LLM independently from the
-main business LLM:
-
-```go
-Content: &agentkit.FillerWordsContent{
-    Mode: agentkit.FillerWordsContentModeGenerated.Ptr(),
-    StaticConfig: &agentkit.FillerWordsContentStaticConfig{
-        Phrases: []string{"One moment..."},
+support := agent.WithFillerWords(&agentkit.FillerWordsConfig{
+    Trigger: &agentkit.FillerWordsTrigger{ResponseWaitMs: 1500},
+    Content: &agentkit.FillerWordsContent{
+        Mode: "static", Phrases: []string{"Let me check.", "One moment."},
     },
-    GeneratedConfig: &agentkit.FillerWordsContentGeneratedConfig{
-        LlmProvider: &agentkit.FillerWordsContentGeneratedLlmProvider{
-            URL:    "https://api.openai.com/v1/chat/completions",
-            APIKey: os.Getenv("FILLER_LLM_API_KEY"),
-            Params: map[string]interface{}{"model": "gpt-4o-mini"},
-        },
-        Prompt:           Agora.String("Reply with a short conversational filler phrase."),
-        FallbackStrategy: Agora.String(agentkit.FillerWordsFallbackStrategyStatic),
-    },
-},
+})
 ```
+
+AgentKit enables filler words when configured. Set `Enabled: Agora.Bool(false)` alongside the trigger and content to disable playback while keeping those settings. If you supply a trigger, its mode defaults to `fixed_time` and `ResponseWaitMs` must be an integer from 100 to 10,000. Omit the whole configuration to leave filler words off on a new agent.
+
+Use `static` with 1–100 phrases and a selection rule of `shuffle` (default) or `round_robin`. For `generated` content, supply nonblank instructions directly on the content object. The agent uses its own BYOK OpenAI, Groq, or xAI LLM with OpenAI style, a model, and no custom headers.
 
 ## Getters
 
@@ -302,19 +253,9 @@ func main() {
             "version": "2.0",
         }),
         agentkit.WithFillerWords(&agentkit.FillerWordsConfig{
-            Enable: Agora.Bool(true),
-            Trigger: &agentkit.FillerWordsTrigger{
-                Mode: Agora.String("fixed_time"),
-                FixedTimeConfig: &agentkit.FillerWordsTriggerFixedTimeConfig{
-                    ResponseWaitMs: Agora.Int(1500),
-                },
-            },
+            Trigger: &agentkit.FillerWordsTrigger{ResponseWaitMs: 1500},
             Content: &agentkit.FillerWordsContent{
-                Mode: agentkit.FillerWordsContentModeStatic.Ptr(),
-                StaticConfig: &agentkit.FillerWordsContentStaticConfig{
-                    Phrases:       []string{"Let me think...", "One moment please."},
-                    SelectionRule: agentkit.FillerWordsSelectionRuleShuffle.Ptr(),
-                },
+                Mode: "static", Phrases: []string{"Let me check.", "One moment."},
             },
         }),
     ).WithGreeting("Hello! How can I help?").WithInstructions("You are a helpful voice assistant.").WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{

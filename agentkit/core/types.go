@@ -73,7 +73,6 @@ type (
 	ParametersSpeak    = SpeakConfig
 	GeofenceConfig     = Agora.StartAgentsRequestPropertiesGeofence
 	RtcConfig          = Agora.StartAgentsRequestPropertiesRtc
-	FillerWordsConfig  = Agora.StartAgentsRequestPropertiesFillerWords
 )
 
 type (
@@ -132,16 +131,25 @@ type (
 	AvatarConfig            = Agora.StartAgentsRequestPropertiesAvatar
 )
 
-type (
-	FillerWordsTrigger                     = Agora.StartAgentsRequestPropertiesFillerWordsTrigger
-	FillerWordsTriggerFixedTimeConfig      = Agora.StartAgentsRequestPropertiesFillerWordsTriggerFixedTimeConfig
-	FillerWordsContent                     = Agora.StartAgentsRequestPropertiesFillerWordsContent
-	FillerWordsContentMode                 = Agora.StartAgentsRequestPropertiesFillerWordsContentMode
-	FillerWordsContentStaticConfig         = Agora.StartAgentsRequestPropertiesFillerWordsContentStaticConfig
-	FillerWordsContentSelectionRule        = Agora.StartAgentsRequestPropertiesFillerWordsContentStaticConfigSelectionRule
-	FillerWordsContentGeneratedConfig      = Agora.StartAgentsRequestPropertiesFillerWordsContentGeneratedConfig
-	FillerWordsContentGeneratedLlmProvider = Agora.StartAgentsRequestPropertiesFillerWordsContentGeneratedConfigLlmProvider
-)
+// FillerWordsConfig enables filler speech by default. Set Enabled to false to pause it.
+type FillerWordsConfig struct {
+	Enabled *bool               `json:"enabled,omitempty"`
+	Trigger *FillerWordsTrigger `json:"trigger,omitempty"`
+	Content *FillerWordsContent `json:"content,omitempty"`
+}
+type FillerWordsTrigger struct {
+	Mode           string `json:"mode,omitempty"`
+	ResponseWaitMs int    `json:"response_wait_ms"`
+}
+type FillerWordsContentMode string
+type FillerWordsContentSelectionRule string
+type FillerWordsContent struct {
+	Mode             FillerWordsContentMode          `json:"mode"`
+	Phrases          []string                        `json:"phrases,omitempty"`
+	SelectionRule    FillerWordsContentSelectionRule `json:"selection_rule,omitempty"`
+	Instructions     string                          `json:"instructions,omitempty"`
+	FallbackStrategy string                          `json:"fallback_strategy,omitempty"`
+}
 
 type (
 	LlmTool                   = Agora.LlmTool
