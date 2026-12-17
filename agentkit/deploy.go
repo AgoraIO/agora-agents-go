@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math/big"
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -180,11 +182,41 @@ type SaveOptions struct {
 
 // SavedAgent represents a stored agent. Raw exposes the low-level client.
 type SavedAgent struct {
-	ID     string
-	ETag   string
-	Name   string
-	Raw    *v3.AgentsClient
-	client *AgoraClient
+	snapshot v3.Agent
+	ID       string
+	ETag     string
+	Name     string
+	Raw      *v3.AgentsClient
+	client   *AgoraClient
+}
+
+func newSavedAgent(c *AgoraClient, r *v3.Response[v3.Agent]) *SavedAgent {
+	return &SavedAgent{
+		ID: r.Body.AgentID, ETag: r.ETag, Name: r.Body.AgentName,
+		Raw: c.Agents, client: c, snapshot: r.Body,
+	}
+}
+
+// Data returns a detached copy of the last Save, GetSavedAgent or Update response.
+// Editing the copy cannot change the handle or the server. No request is sent.
+func (d *SavedAgent) Data() v3.Agent {
+	data := d.snapshot
+	if data.Instructions != nil {
+		instructions := *data.Instructions
+		data.Instructions = &instructions
+	}
+	data.Messages = slices.Clone(data.Messages)
+	data.Pipeline = slices.Clone(data.Pipeline)
+	data.Greeting = slices.Clone(data.Greeting)
+	data.FillerWords = slices.Clone(data.FillerWords)
+	data.Variables = maps.Clone(data.Variables)
+	for name, def := range data.Variables {
+		if def.Options != nil {
+			def.Options = agentcore.CloneValue(def.Options).([]any)
+			data.Variables[name] = def
+		}
+	}
+	return data
 }
 
 // Save creates a stored configuration, or updates the saved agent identified
@@ -216,7 +248,7 @@ func (a *Agent) save(ctx context.Context, name, id string) (*SavedAgent, error) 
 		if err != nil {
 			return nil, err
 		}
-		return &SavedAgent{ID: r.Body.AgentID, ETag: r.ETag, Name: r.Body.AgentName, Raw: c.Agents, client: c}, nil
+		return newSavedAgent(c, r), nil
 	}
 	current, err := c.Agents.Get(ctx, id)
 	if err != nil {
@@ -233,7 +265,7 @@ func (a *Agent) save(ctx context.Context, name, id string) (*SavedAgent, error) 
 	if err != nil {
 		return nil, translatePrecondition(err)
 	}
-	return &SavedAgent{ID: r.Body.AgentID, ETag: r.ETag, Name: r.Body.AgentName, Raw: c.Agents, client: c}, nil
+	return newSavedAgent(c, r), nil
 }
 
 func validateSavedCredentials(pipeline *v3.Pipeline) error {
@@ -266,7 +298,7 @@ func GetSavedAgent(ctx context.Context, c *AgoraClient, id string) (*SavedAgent,
 	if err != nil {
 		return nil, err
 	}
-	return &SavedAgent{ID: r.Body.AgentID, ETag: r.ETag, Name: r.Body.AgentName, Raw: c.Agents, client: c}, nil
+	return newSavedAgent(c, r), nil
 }
 
 // Update saves config over this stored agent and returns a handle with the new

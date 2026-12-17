@@ -412,6 +412,31 @@ func TestManagedProviderOmitsURLsButBYOKRetainsThem(t *testing.T) {
 	}
 }
 
+func TestSavedAgentDataIsDetached(t *testing.T) {
+	instructions := "Support"
+	agent := v3.Agent{
+		Instructions: &instructions,
+		Messages:     []v3.Message{{Role: "user", Content: "Hi"}},
+		Pipeline:     json.RawMessage(`{"mode":"cascaded"}`),
+		Greeting:     json.RawMessage(`{"text":"Hello"}`),
+		FillerWords:  json.RawMessage(`{"enable":false}`),
+		Variables:    map[string]v3.VariableDefinition{"priority": {Type: "str", Options: []any{"low", "high"}}},
+	}
+	saved := newSavedAgent(&AgoraClient{}, &v3.Response[v3.Agent]{Body: agent})
+	data := saved.Data()
+	*data.Instructions = "Changed"
+	data.Messages[0].Content = "Changed"
+	data.Pipeline[0], data.Greeting[0], data.FillerWords[0] = 0, 0, 0
+	data.Variables["priority"].Options[0] = "Changed"
+	delete(data.Variables, "priority")
+	fresh := saved.Data()
+	if *fresh.Instructions != "Support" || fresh.Messages[0].Content != "Hi" ||
+		fresh.Pipeline[0] != '{' || fresh.Greeting[0] != '{' || fresh.FillerWords[0] != '{' ||
+		fresh.Variables["priority"].Options[0] != "low" {
+		t.Fatal("mutating Data changed the saved snapshot")
+	}
+}
+
 func TestSaveLoadAndUpdateAgent(t *testing.T) {
 	calls := 0
 	httpClient := v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
@@ -463,6 +488,9 @@ func TestSaveLoadAndUpdateAgent(t *testing.T) {
 	updated, err := loaded.Update(context.Background(), a.WithVariable("priority", VariableDefinition{Type: "str"}))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if saved.Data().UpdateTS != 1 || loaded.Data().UpdateTS != 1 || updated.Data().UpdateTS != 2 {
+		t.Fatal("each handle must reflect its own response")
 	}
 	if saved.ID != "a1" || saved.ETag != "e1" || updated.ID != "a1" || updated.ETag != "e2" || updated.Name != "Support" || calls != 4 {
 		t.Fatalf("save/update handles: saved=%#v updated=%#v calls=%d", saved, updated, calls)

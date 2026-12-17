@@ -45,7 +45,9 @@ if err != nil {
 fmt.Println(loaded.ID, loaded.Name, loaded.ETag)
 ```
 
-The returned handle exposes the ID, name and ETag. For the full readable configuration, use `client.Agents.Get(ctx, saved.ID)`. Write-only credentials are omitted.
+Read the configuration returned by the server from the handle, for example `loaded.Data().Instructions`. The snapshot stays in memory and reading it sends no request. `Data()` returns a detached copy. Changes to that copy cannot affect the handle. Write-only credentials are omitted.
+
+Saving, loading and updating each return a new handle. Earlier snapshots stay unchanged. Call `agentkit.GetSavedAgent(ctx, client, saved.ID)` to fetch the latest version.
 
 ## Retrieve an existing session
 
