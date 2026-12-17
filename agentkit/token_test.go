@@ -90,7 +90,16 @@ func TestPlatformSessionAuthorizationContainsConvoAIService(t *testing.T) {
 		if !strings.HasPrefix(auth, "agora token=") {
 			t.Fatal("missing token authorization")
 		}
-		assertConvoAIToken(t, strings.TrimPrefix(auth, "agora token="), appID, certificate, "v3", "0", 86400, 86400)
+		token := strings.TrimSuffix(strings.TrimPrefix(auth, `agora token="`), `"`)
+		if r.Method == http.MethodPost && !strings.HasSuffix(r.URL.Path, "/stop") {
+			var body v3.SessionStartRequest
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Transport.Token != token {
+				t.Fatal("expected the combined token")
+			}
+			assertConvoAIToken(t, token, appID, certificate, "room", "1", 86400, 86400)
+		} else {
+			assertConvoAIToken(t, token, appID, certificate, "v3", "0", 86400, 86400)
+		}
 		if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/sessions") {
 			return v3Reply(200, `{"data":{"list":[],"count":0},"has_more":false}`, ""), nil
 		}
@@ -126,7 +135,7 @@ func TestPlatformPrebuiltAuthorizationIsPreserved(t *testing.T) {
 	requests := 0
 	client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: strings.Repeat("a", 32), Token: "caller-token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
 		requests++
-		if r.Header.Get("Authorization") != "agora token=caller-token" {
+		if r.Header.Get("Authorization") != `agora token="caller-token"` {
 			t.Fatal("prebuilt authorization was replaced")
 		}
 		return v3Reply(200, `{"data":{"list":[],"count":0},"has_more":false}`, ""), nil

@@ -197,7 +197,7 @@ func newV3AgentSession(agent agentcore.AgentRuntime, client *AgoraClient, opts C
 	if agent == nil {
 		agent = NewAgent(client)
 	}
-	session := newLegacyAgentSession(agent, opts)
+	session := newSessionState(agent, opts)
 	session.backend = sessionBackendV3Ephemeral
 	if savedAgentID != "" {
 		session.backend = sessionBackendV3Saved
@@ -432,12 +432,16 @@ func (s *AgentSession) startV3(ctx context.Context) (string, error) {
 		s.setV3StartFailure(err)
 		return "", err
 	}
+	writeOptions := v3.SessionWriteOptions{IdempotencyKey: s.idempotencyKey}
+	if s.generatedRTCToken {
+		writeOptions.ConvoAIToken = transport.Token
+	}
 	var response *v3.Response[v3.Session]
 	if s.backend == sessionBackendV3Saved {
 		response, err = s.v3Sessions.Start(ctx, v3.SessionStartRequest{
 			AgentID: s.savedAgentID, Values: cloneAnyMap(s.values), Labels: cloneStringMap(s.labels),
 			Transport: transport, Lifecycle: lifecycle, DataPolicy: dataPolicy,
-		}, v3.SessionWriteOptions{IdempotencyKey: s.idempotencyKey})
+		}, writeOptions)
 	} else {
 		config, ok := s.agent.(*Agent)
 		if !ok || config == nil {
@@ -458,7 +462,7 @@ func (s *AgentSession) startV3(ctx context.Context) (string, error) {
 						FillerWords:  storedShape.FillerWords,
 					},
 					Transport: transport, Lifecycle: lifecycle, DataPolicy: dataPolicy,
-				}, v3.SessionWriteOptions{IdempotencyKey: s.idempotencyKey})
+				}, writeOptions)
 			}
 		}
 	}

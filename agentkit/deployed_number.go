@@ -60,10 +60,7 @@ func (d *SavedAgent) ListNumbers(ctx context.Context) ([]v3.Number, error) {
 // AssignNumber resolves either a number ID or its E.164 value in this project,
 // then binds its inbound agent with If-Match. A number must already exist.
 func (d *SavedAgent) AssignNumber(ctx context.Context, number any, opts AssignNumberOptions) (*v3.Number, error) {
-	var policy map[string]any
-	if opts.CallPolicy != nil || opts.MaxCallDurationSeconds != nil || opts.MaxSilenceDurationMs != nil {
-		policy = map[string]any{}
-	}
+	policy := map[string]any{}
 	if opts.CallPolicy != nil {
 		encoded, err := json.Marshal(opts.CallPolicy)
 		if err != nil {

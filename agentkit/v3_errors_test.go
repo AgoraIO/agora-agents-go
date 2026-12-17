@@ -51,7 +51,7 @@ func TestAgentKitV3SentinelsFoldIntoValidation(t *testing.T) {
 func TestAgentKitV3PathsReturnCategorizedErrors(t *testing.T) {
 	ctx := context.Background()
 	calls := 0
-	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", V3: &V3Options{BaseURL: "https://stage.example"}, HTTPClient: v3HTTPFunc(func(*http.Request) (*http.Response, error) {
+	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", CustomerID: "id", CustomerSecret: "secret", V3: &V3Options{BaseURL: "https://stage.example"}, HTTPClient: v3HTTPFunc(func(*http.Request) (*http.Response, error) {
 		calls++
 		return nil, errors.New("unexpected request")
 	})})
@@ -133,7 +133,7 @@ func assertContractViolation(t *testing.T, err error, status int, problem string
 }
 
 func contractClient(handler func(*http.Request) *http.Response) *AgoraClient {
-	return NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", V3: &V3Options{BaseURL: "https://stage.example"}, HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
+	return NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", CustomerID: "id", CustomerSecret: "secret", V3: &V3Options{BaseURL: "https://stage.example"}, HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
 		return handler(r), nil
 	})})
 }

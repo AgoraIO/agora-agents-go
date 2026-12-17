@@ -1,7 +1,9 @@
 package vendors
 
 import (
+	"maps"
 	"net/url"
+	"slices"
 	"strings"
 
 	Agora "github.com/AgoraIO/agora-agents-go/v2"
@@ -567,67 +569,6 @@ func (d *DeepgramTTS) ToConfig() map[string]interface{} {
 	}
 	if d.options.SkipPatterns != nil {
 		config["skip_patterns"] = d.options.SkipPatterns
-	}
-	return config
-}
-
-type HumeAITTSOptions struct {
-	Key             string
-	ConfigID        string
-	VoiceID         string
-	BaseURL         string
-	Provider        string
-	Speed           *float64
-	TrailingSilence *float64
-	SkipPatterns    []int
-}
-
-type HumeAITTS struct {
-	options HumeAITTSOptions
-}
-
-func NewHumeAITTS(opts HumeAITTSOptions) *HumeAITTS {
-	if opts.Key == "" {
-		panic("HumeAITTS requires Key")
-	}
-	if opts.VoiceID == "" {
-		panic("HumeAITTS requires VoiceID")
-	}
-	if opts.Provider == "" {
-		panic("HumeAITTS requires Provider")
-	}
-	return &HumeAITTS{options: opts}
-}
-
-func (h *HumeAITTS) GetSampleRate() *SampleRate {
-	return nil
-}
-
-func (h *HumeAITTS) ToConfig() map[string]interface{} {
-	params := map[string]interface{}{
-		"key":      h.options.Key,
-		"voice_id": h.options.VoiceID,
-		"provider": h.options.Provider,
-	}
-	if h.options.ConfigID != "" {
-		params["config_id"] = h.options.ConfigID
-	}
-	if h.options.BaseURL != "" {
-		params["base_url"] = h.options.BaseURL
-	}
-	if h.options.Speed != nil {
-		params["speed"] = *h.options.Speed
-	}
-	if h.options.TrailingSilence != nil {
-		params["trailing_silence"] = *h.options.TrailingSilence
-	}
-
-	config := map[string]interface{}{
-		"vendor": "humeai",
-		"params": params,
-	}
-	if h.options.SkipPatterns != nil {
-		config["skip_patterns"] = h.options.SkipPatterns
 	}
 	return config
 }
@@ -1293,6 +1234,130 @@ func (t *TypecastTTS) ToConfig() map[string]interface{} {
 	}
 	if t.options.SkipPatterns != nil {
 		config["skip_patterns"] = t.options.SkipPatterns
+	}
+	return config
+}
+
+type SonioxTTSOptions struct {
+	APIKey            string
+	BaseURL           string
+	Model             string
+	Language          string
+	Voice             string
+	SampleRate        *SampleRate
+	Speed             *float64
+	ReduceSilence     *bool
+	ReturnTimestamps  *bool
+	ClientReferenceID string
+	Dump              *bool
+	AdditionalParams  map[string]interface{}
+	SkipPatterns      []int
+}
+
+// SonioxTTS is the Soniox streaming speech synthesis provider. Only APIKey is required.
+type SonioxTTS struct {
+	options SonioxTTSOptions
+}
+
+func NewSonioxTTS(opts SonioxTTSOptions) *SonioxTTS {
+	if opts.APIKey == "" {
+		panic("SonioxTTS requires APIKey")
+	}
+	if opts.Speed != nil && !(*opts.Speed >= 0.7 && *opts.Speed <= 1.3) {
+		panic("SonioxTTS Speed must be between 0.7 and 1.3")
+	}
+	return &SonioxTTS{options: opts}
+}
+
+func (s *SonioxTTS) GetSampleRate() *SampleRate {
+	return s.options.SampleRate
+}
+
+func (s *SonioxTTS) ToConfig() map[string]interface{} {
+	params := map[string]interface{}{}
+	for key, value := range s.options.AdditionalParams {
+		params[key] = value
+	}
+	params["api_key"] = s.options.APIKey
+	if s.options.BaseURL != "" {
+		params["base_url"] = s.options.BaseURL
+	}
+	if s.options.Model != "" {
+		params["model"] = s.options.Model
+	}
+	if s.options.Language != "" {
+		params["language"] = s.options.Language
+	}
+	if s.options.Voice != "" {
+		params["voice"] = s.options.Voice
+	}
+	if s.options.SampleRate != nil {
+		params["sample_rate"] = int(*s.options.SampleRate)
+	}
+	if s.options.Speed != nil {
+		params["speed"] = *s.options.Speed
+	}
+	if s.options.ReduceSilence != nil {
+		params["reduce_silence"] = *s.options.ReduceSilence
+	}
+	if s.options.ReturnTimestamps != nil {
+		params["return_timestamps"] = *s.options.ReturnTimestamps
+	}
+	if s.options.ClientReferenceID != "" {
+		params["client_reference_id"] = s.options.ClientReferenceID
+	}
+	if s.options.Dump != nil {
+		params["dump"] = *s.options.Dump
+	}
+	config := map[string]interface{}{"vendor": "soniox", "params": params}
+	if s.options.SkipPatterns != nil {
+		config["skip_patterns"] = s.options.SkipPatterns
+	}
+	return config
+}
+
+// SpekoTTSOptions configures Speko speech synthesis for global deployments.
+type SpekoTTSOptions struct {
+	APIKey           string
+	SampleRate       SampleRate
+	AdditionalParams map[string]any
+	SkipPatterns     []int
+}
+
+// SpekoTTS is the global Speko speech synthesis provider.
+type SpekoTTS struct {
+	options SpekoTTSOptions
+}
+
+var _ TTS = (*SpekoTTS)(nil)
+
+// NewSpekoTTS creates a Speko TTS configuration.
+// It panics if APIKey is empty or SampleRate is not positive.
+func NewSpekoTTS(opts SpekoTTSOptions) *SpekoTTS {
+	if opts.APIKey == "" {
+		panic("SpekoTTS requires APIKey")
+	}
+	if opts.SampleRate <= 0 {
+		panic("SpekoTTS requires a positive SampleRate")
+	}
+	return &SpekoTTS{options: opts}
+}
+
+// GetSampleRate returns the configured output sample rate in Hz.
+func (s *SpekoTTS) GetSampleRate() *SampleRate {
+	rate := s.options.SampleRate
+	return &rate
+}
+
+// ToConfig returns the Speko TTS configuration expected by the API.
+func (s *SpekoTTS) ToConfig() map[string]any {
+	params := make(map[string]any, len(s.options.AdditionalParams)+2)
+	maps.Copy(params, s.options.AdditionalParams)
+	params["api_key"] = s.options.APIKey
+	params["sample_rate"] = int(s.options.SampleRate)
+	config := map[string]any{"vendor": "speko", "params": params}
+	if s.options.SkipPatterns != nil {
+		config["skip_patterns"] = slices.Clone(s.options.SkipPatterns)
 	}
 	return config
 }

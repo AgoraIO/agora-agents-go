@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
 	"github.com/AgoraIO/agora-agents-go/v2/core"
 	"github.com/AgoraIO/agora-agents-go/v2/option"
 )
@@ -72,7 +73,9 @@ func previewRequestOptions(features []string, inner core.HTTPClient, debug bool)
 }
 
 // previewASRVendors are served only by the preview endpoint.
-var previewASRVendors = map[string]string{}
+const PreviewFeatureGemini = "gemini"
+
+var previewASRVendors = map[string]string{"gemini": PreviewFeatureGemini}
 
 // ApplyPreviewShape is retained for source compatibility with the former
 // Gemini preview integration. Gemini Live requests now keep the production
@@ -103,7 +106,11 @@ func requiredPreviewFeatures(properties map[string]interface{}, previewVendors m
 	if asr, ok := properties["asr"].(map[string]interface{}); ok {
 		if vendor, ok := asr["vendor"].(string); ok {
 			if feature, found := previewVendors[vendor]; found {
-				add(feature)
+				params, _ := asr["params"].(map[string]any)
+				model, _ := params["model"].(string)
+				if vendor != "gemini" || vendors.IsGeminiASRPreviewModel(model) {
+					add(feature)
+				}
 			}
 		}
 	}

@@ -416,15 +416,11 @@ func (a *Agent) CreateEphemeralSession(opts CreateSessionOptions) *AgentSession 
 
 // NewSession creates an AgentSession from any AgentRuntime implementation.
 func NewSession(agent agentcore.AgentRuntime, opts CreateSessionOptions) *AgentSession {
-	if config, ok := agent.(*Agent); ok && config != nil && config.base != nil {
-		if client, ok := config.base.Client.(*AgoraClient); ok && shouldStartEphemeralV3(config.base, opts) {
-			return newV3AgentSession(config, client, opts, "")
-		}
-	}
-	return newLegacyAgentSession(agent, opts)
+	config := &Agent{base: agent.BaseAgent()}
+	return config.CreateEphemeralSession(opts)
 }
 
-func newLegacyAgentSession(agent agentcore.AgentRuntime, opts CreateSessionOptions) *AgentSession {
+func newSessionState(agent agentcore.AgentRuntime, opts CreateSessionOptions) *AgentSession {
 	clientProvider, ok := agent.(interface {
 		Client() agentcore.ClientRuntime
 	})
@@ -524,8 +520,6 @@ const EndOfSpeechModeSemantic = Agora.StartAgentsRequestPropertiesTurnDetectionC
 
 type CallPolicy = v3.CampaignCallPolicy
 type EndCallPolicy = v3.CampaignEndCallPolicy
-type VoicemailPolicy = v3.CampaignVoicemailPolicy
-type TransferPolicy = v3.CampaignTransferPolicy
 
 // CallOptions configures an outbound telephone session. From is a registered number ID.
 // RTC-only options must be omitted; Call returns a session to start with Start(ctx).

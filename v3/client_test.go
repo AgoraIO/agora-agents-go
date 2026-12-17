@@ -54,7 +54,7 @@ func TestDefaultOriginAuthAndInternalHeaderFiltering(t *testing.T) {
 		if r.URL.Path != "/conversational-ai/v1/projects/app/agents" {
 			t.Fatalf("path=%s", r.URL.Path)
 		}
-		if r.Header.Get("Authorization") != "agora token=token" {
+		if r.Header.Get("Authorization") != `agora token="token"` {
 			t.Fatalf("token auth missing: %v", r.Header)
 		}
 		return reply(200, `{"data":{"count":0,"list":[]},"has_more":false}`, nil), nil
@@ -223,7 +223,7 @@ func TestCursorAndRawETag(t *testing.T) {
 func TestTypedCreatePreservesRequiredNullAndEmptyFields(t *testing.T) {
 	ctx := context.Background()
 	calls := 0
-	c := NewClient("app", option.WithBaseURL("https://staging.example"), option.WithHTTPClient(httpFunc(func(r *http.Request) (*http.Response, error) {
+	c := NewClient("app", option.WithBasicAuth("id", "secret"), option.WithBaseURL("https://staging.example"), option.WithHTTPClient(httpFunc(func(r *http.Request) (*http.Response, error) {
 		calls++
 		var body map[string]json.RawMessage
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -387,7 +387,7 @@ func TestWriteDoesNotWaitRetryAfterWhenRetriesDisabled(t *testing.T) {
 	for _, status := range []int{429, 503} {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
 			calls := 0
-			c := NewClient("app", option.WithHTTPClient(httpFunc(func(*http.Request) (*http.Response, error) {
+			c := NewClient("app", option.WithBasicAuth("id", "secret"), option.WithHTTPClient(httpFunc(func(*http.Request) (*http.Response, error) {
 				calls++
 				return reply(status, `{"reason":"retry-later"}`, http.Header{"Retry-After": []string{"1"}, "Agora-Request-Id": []string{"no-retry-request"}}), nil
 			})))

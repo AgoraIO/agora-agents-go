@@ -1,11 +1,106 @@
 package vendors
 
 import (
+	"maps"
 	"strconv"
 	"strings"
 
 	Agora "github.com/AgoraIO/agora-agents-go/v2"
 )
+
+// ElevenLabsSTTOptions configures ElevenLabs ASR for global deployments.
+type ElevenLabsSTTOptions struct {
+	APIKey           string
+	AdditionalParams map[string]any
+}
+
+// ElevenLabsSTT is the global ElevenLabs ASR provider.
+type ElevenLabsSTT struct {
+	options ElevenLabsSTTOptions
+}
+
+var _ STT = (*ElevenLabsSTT)(nil)
+
+// NewElevenLabsSTT creates an ElevenLabs ASR configuration.
+// It panics if APIKey is empty. Set recognition language on the agent's turn detection configuration.
+func NewElevenLabsSTT(opts ElevenLabsSTTOptions) *ElevenLabsSTT {
+	if opts.APIKey == "" {
+		panic("ElevenLabsSTT requires APIKey")
+	}
+	return &ElevenLabsSTT{options: opts}
+}
+
+// ToConfig returns the ElevenLabs ASR configuration expected by the API.
+func (e *ElevenLabsSTT) ToConfig() map[string]any {
+	params := map[string]any{}
+	for key, value := range e.options.AdditionalParams {
+		params[key] = value
+	}
+	params["api_key"] = e.options.APIKey
+	return map[string]any{"vendor": "elevenlabs", "params": params}
+}
+
+// FishAudioSTTOptions configures Fish Audio ASR for global deployments.
+type FishAudioSTTOptions struct {
+	APIKey           string
+	AdditionalParams map[string]any
+}
+
+// FishAudioSTT is the global Fish Audio ASR provider.
+type FishAudioSTT struct {
+	options FishAudioSTTOptions
+}
+
+var _ STT = (*FishAudioSTT)(nil)
+
+// NewFishAudioSTT creates a Fish Audio ASR configuration.
+// It panics if APIKey is empty. Set recognition language on the agent's turn detection configuration.
+func NewFishAudioSTT(opts FishAudioSTTOptions) *FishAudioSTT {
+	if opts.APIKey == "" {
+		panic("FishAudioSTT requires APIKey")
+	}
+	return &FishAudioSTT{options: opts}
+}
+
+// ToConfig returns the Fish Audio ASR configuration expected by the API.
+func (f *FishAudioSTT) ToConfig() map[string]any {
+	params := map[string]any{}
+	for key, value := range f.options.AdditionalParams {
+		params[key] = value
+	}
+	params["api_key"] = f.options.APIKey
+	return map[string]any{"vendor": "fishaudio", "params": params}
+}
+
+// SpekoSTTOptions configures Speko speech recognition for global deployments.
+type SpekoSTTOptions struct {
+	APIKey           string
+	AdditionalParams map[string]any
+}
+
+// SpekoSTT is the global Speko speech recognition provider.
+type SpekoSTT struct {
+	options SpekoSTTOptions
+}
+
+var _ STT = (*SpekoSTT)(nil)
+
+// NewSpekoSTT creates a Speko STT configuration and panics if APIKey is empty.
+// Set the recognition language on the agent's turn detection configuration.
+func NewSpekoSTT(opts SpekoSTTOptions) *SpekoSTT {
+	if opts.APIKey == "" {
+		panic("SpekoSTT requires APIKey")
+	}
+	return &SpekoSTT{options: opts}
+}
+
+// ToConfig returns the Speko ASR configuration expected by the API.
+func (s *SpekoSTT) ToConfig() map[string]any {
+	params := make(map[string]any, len(s.options.AdditionalParams)+1)
+	maps.Copy(params, s.options.AdditionalParams)
+	params["api_key"] = s.options.APIKey
+	return map[string]any{"vendor": "speko", "params": params}
+}
 
 type SpeechmaticsSTTOptions struct {
 	Key string
@@ -271,6 +366,24 @@ func (g *GoogleSTT) ToConfig() map[string]interface{} {
 //
 // The name is retained for compatibility with the Gemini ASR preview API.
 const GeminiSTTModel35Live = "gemini-3.5-transcribe-live"
+
+// GeminiSTTModelTranscribeLive1 is a Gemini ASR preview model that routes to the preview endpoint.
+const GeminiSTTModelTranscribeLive1 = "gemini-transcribe-live-1"
+
+// GeminiSTTModelTranscribe1 is a Gemini ASR preview model that routes to the preview endpoint.
+const GeminiSTTModelTranscribe1 = "gemini-transcribe-1"
+
+// geminiASRPreviewModels lists the Gemini ASR model IDs that use the preview endpoint.
+var geminiASRPreviewModels = map[string]struct{}{
+	GeminiSTTModelTranscribeLive1: {},
+	GeminiSTTModelTranscribe1:     {},
+}
+
+// IsGeminiASRPreviewModel reports whether the model requires the preview endpoint.
+func IsGeminiASRPreviewModel(model string) bool {
+	_, allowed := geminiASRPreviewModels[model]
+	return allowed
+}
 
 // GeminiTranscriptionMode controls how Gemini formats ASR transcripts.
 type GeminiTranscriptionMode = Agora.GeminiAsrParamsMode

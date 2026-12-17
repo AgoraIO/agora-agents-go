@@ -142,7 +142,7 @@ func TestSessionWriteRejectsWhitespaceOnlyIdempotencyKey(t *testing.T) {
 
 func TestSessionWriteIdempotencyKeyPreservesOpaqueNonblankValue(t *testing.T) {
 	for _, key := range []string{"", "key:Opaque-!"} {
-		headers, err := sessionWriteHeaders([]SessionWriteOptions{{IdempotencyKey: key}})
+		headers, err := NewClient("app").Sessions.sessionWriteHeaders([]SessionWriteOptions{{IdempotencyKey: key}})
 		if err != nil {
 			t.Fatalf("sessionWriteHeaders(%q): %v", key, err)
 		}

@@ -106,6 +106,9 @@ func TestExplicitEphemeralAndTelephoneSessions(t *testing.T) {
 	var paths []string
 	var bodies []map[string]any
 	httpClient := v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
+		if id, secret, ok := r.BasicAuth(); !ok || id != "id" || secret != "secret" {
+			t.Fatal("expected Basic authentication")
+		}
 		paths = append(paths, r.URL.Path)
 		var body map[string]any
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -114,7 +117,7 @@ func TestExplicitEphemeralAndTelephoneSessions(t *testing.T) {
 		bodies = append(bodies, body)
 		return v3Reply(200, `{"agent_session_id":"session","status":"RUNNING"}`, ""), nil
 	})
-	client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: httpClient})
+	client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", CustomerID: "id", CustomerSecret: "secret", HTTPClient: httpClient})
 	config := NewAgent(client).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{Model: "gpt-5.6-luna"}))
 	if _, err := config.CreateEphemeralSession(CreateSessionOptions{Channel: "room", RemoteUIDs: []string{"2"}}).Start(context.Background()); err != nil {
 		t.Fatal(err)
@@ -168,7 +171,7 @@ func TestPlatformTokenGenerationOnlyWithExplicitUID(t *testing.T) {
 
 func TestInboundEndCallPolicy(t *testing.T) {
 	calls := 0
-	client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
+	client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", CustomerID: "id", CustomerSecret: "secret", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
 		calls++
 		if r.Method == "GET" {
 			return v3Reply(200, `{"number_id":"number","number":"+12025550123"}`, "etag"), nil
@@ -176,12 +179,14 @@ func TestInboundEndCallPolicy(t *testing.T) {
 		var b map[string]any
 		json.NewDecoder(r.Body).Decode(&b)
 		p := b["inbound"].(map[string]any)["call_policy"].(map[string]any)["end_call"].(map[string]any)
-		if p["on_user_request"] != true || p["on_fax"] != false {
+		// Only enabled conditions are sent; inbound numbers reject
+		// on_conversation_complete and on_fax.
+		if len(p) != 2 || p["on_user_request"] != true || p["on_voicemail"] != true {
 			t.Fatal(p)
 		}
 		return v3Reply(200, `{"number_id":"number"}`, "next"), nil
 	})})
-	_, err := (&SavedAgent{ID: "saved", client: client}).AssignNumber(context.Background(), "number", AssignNumberOptions{CallPolicy: &InboundCallPolicy{EndCall: &InboundEndCallPolicy{OnUserRequest: true}}})
+	_, err := (&SavedAgent{ID: "saved", client: client}).AssignNumber(context.Background(), "number", AssignNumberOptions{CallPolicy: &InboundCallPolicy{EndCall: &InboundEndCallPolicy{OnUserRequest: true, OnVoicemail: true}}})
 	if err != nil || calls != 2 {
 		t.Fatal(err, calls)
 	}
@@ -205,7 +210,7 @@ func TestSessionAnalysisAndSecretKeyMetadata(t *testing.T) {
 }
 
 func TestInboundExplicitEmptyPolicyIsSent(t *testing.T) {
-	client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
+	client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", CustomerID: "id", CustomerSecret: "secret", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
 		if r.Method == "GET" {
 			return v3Reply(200, `{"number_id":"number"}`, "etag"), nil
 		}
@@ -263,5 +268,15 @@ func TestUnkeyedPlatformSessionRefreshesGeneratedToken(t *testing.T) {
 	session.generatedRTCToken = false
 	if _, err := session.Start(context.Background()); err == nil || tokens[3] != "explicit" {
 		t.Fatal(tokens, err)
+	}
+}
+
+func TestPhoneCallsRequireBasicCredentials(t *testing.T) {
+	client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: strings.Repeat("a", 32), AppCertificate: strings.Repeat("b", 32), HTTPClient: v3HTTPFunc(func(*http.Request) (*http.Response, error) { t.Fatal("unexpected HTTP request"); return nil, nil })})
+	opts := CallOptions{From: "12345678-1234-1234-1234-123456789abc", To: "+12025550123"}
+	for _, session := range []*AgentSession{NewAgent(client).Call(opts), (&SavedAgent{ID: "saved", client: client}).Call(opts)} {
+		if _, err := session.Start(context.Background()); err == nil || !strings.Contains(err.Error(), "CustomerID and CustomerSecret") {
+			t.Fatal(err)
+		}
 	}
 }

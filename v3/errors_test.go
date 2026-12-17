@@ -388,7 +388,7 @@ func TestAPIErrorWithNonJSONBody(t *testing.T) {
 func TestPreconditionFailedIsAnAPIError(t *testing.T) {
 	ctx := context.Background()
 	calls := 0
-	c := NewClient("app", option.WithBaseURL("https://staging.example"), option.WithHTTPClient(httpFunc(func(r *http.Request) (*http.Response, error) {
+	c := NewClient("app", option.WithBasicAuth("id", "secret"), option.WithBaseURL("https://staging.example"), option.WithHTTPClient(httpFunc(func(r *http.Request) (*http.Response, error) {
 		calls++
 		h := http.Header{}
 		if r.Method == http.MethodGet {

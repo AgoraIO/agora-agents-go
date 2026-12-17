@@ -42,12 +42,12 @@ func TestCNClientAuthenticationParity(t *testing.T) {
 						t.Fatal("Basic credentials not forwarded")
 					}
 				case agentkit.AuthModeToken:
-					if r.Header.Get("Authorization") != "agora token=provided-token" {
+					if r.Header.Get("Authorization") != `agora token="provided-token"` {
 						t.Fatal("supplied token not forwarded")
 					}
 				default:
 					token := accesstoken2.CreateAccessToken()
-					ok, err := token.Parse(strings.TrimPrefix(r.Header.Get("Authorization"), "agora token="))
+					ok, err := token.Parse(strings.TrimSuffix(strings.TrimPrefix(r.Header.Get("Authorization"), `agora token="`), `"`))
 					if err != nil || !ok {
 						t.Fatal("invalid generated token", err)
 					}

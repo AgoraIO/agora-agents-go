@@ -65,21 +65,6 @@ type Inbound = v3.Inbound
 type InboundCallPolicy = v3.InboundCallPolicy
 type InboundEndCallPolicy = v3.InboundEndCallPolicy
 
-func shouldStartEphemeralV3(base *agentcore.BaseAgent, opts CreateSessionOptions) bool {
-	if base == nil {
-		return false
-	}
-	if len(base.Variables) > 0 || opts.ClientReference != "" || opts.MaxDuration != nil || opts.Labels != nil || opts.Values != nil || opts.Encryption != nil || opts.Geofence != nil || opts.AudioScenario != "" || opts.GracefulStop != nil || opts.DataPolicy != nil || opts.IdempotencyKey != "" || base.Geofence != nil || base.AudioScenario != nil || (base.Parameters != nil && (base.Parameters.FarewellConfig != nil || base.Parameters.OptOut != nil)) {
-		return true
-	}
-	for _, module := range []map[string]interface{}{base.STT, base.LLM, base.TTS, base.MLLM, base.Avatar} {
-		if containsSecretReference(module) {
-			return true
-		}
-	}
-	return false
-}
-
 // toV3Session removes legacy agent-level fields that the session API carries
 // in transport, lifecycle, or data_policy instead.
 func (a *Agent) toV3Session() (v3.AgentCreate, error) {
@@ -99,26 +84,6 @@ func (a *Agent) toV3Session() (v3.AgentCreate, error) {
 	}
 	copyAgent.base = &copyBase
 	return copyAgent.toV3("")
-}
-
-func containsSecretReference(value any) bool {
-	switch item := value.(type) {
-	case string:
-		return strings.HasPrefix(strings.TrimSpace(item), "$secrets.")
-	case map[string]interface{}:
-		for _, child := range item {
-			if containsSecretReference(child) {
-				return true
-			}
-		}
-	case []interface{}:
-		for _, child := range item {
-			if containsSecretReference(child) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 func WithVariable(name string, def VariableDefinition) AgentOption {
@@ -479,7 +444,9 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 	}
 	var out v3.AgentCreate
 	out.AgentName = name
-	out.Pipeline = pipe
+	if len(modules) > 0 || pipe.ASR != nil || pipe.TurnDetection != nil || pipe.SilenceConfig != nil {
+		out.Pipeline = pipe
+	}
 	out.Variables = b.Variables
 	llm := b.LLM
 	if llm != nil {
@@ -932,7 +899,7 @@ func credentialFieldName(module, vendor, field string) string {
 		}
 	case "tts":
 		switch vendor {
-		case "elevenlabs", "humeai", "microsoft", "minimax":
+		case "elevenlabs", "microsoft", "minimax", "minimax_duplex":
 			if field == "api_key" {
 				return "key"
 			}
@@ -1150,7 +1117,7 @@ func knownCredentialFields(module, vendor string) []string {
 		switch vendor {
 		case "amazon":
 			return []string{"aws_access_key_id", "aws_secret_access_key"}
-		case "elevenlabs", "humeai", "microsoft", "minimax":
+		case "elevenlabs", "microsoft", "minimax", "minimax_duplex":
 			return []string{"key"}
 		case "google":
 			return []string{"credentials"}

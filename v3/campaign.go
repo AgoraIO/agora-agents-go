@@ -29,32 +29,17 @@ type CampaignTransport struct {
 	CallPolicy *CampaignCallPolicy `json:"call_policy,omitempty"`
 }
 type CampaignCallPolicy struct {
-	MaxRingDurationMS      *int                     `json:"max_ring_duration_ms,omitempty"`
-	MaxCallDurationSeconds *int                     `json:"max_call_duration_seconds,omitempty"`
-	MaxSilenceDurationMS   *int                     `json:"max_silence_duration_ms,omitempty"`
-	Voicemail              *CampaignVoicemailPolicy `json:"voicemail,omitempty"`
-	EndCall                *CampaignEndCallPolicy   `json:"end_call,omitempty"`
-	Transfer               *CampaignTransferPolicy  `json:"transfer,omitempty"`
-}
-type CampaignVoicemailPolicy struct {
-	Mode string `json:"mode"`
+	MaxRingDurationMS      *int                   `json:"max_ring_duration_ms,omitempty"`
+	MaxCallDurationSeconds *int                   `json:"max_call_duration_seconds,omitempty"`
+	MaxSilenceDurationMS   *int                   `json:"max_silence_duration_ms,omitempty"`
+	EndCall                *CampaignEndCallPolicy `json:"end_call,omitempty"`
 }
 type CampaignEndCallPolicy struct {
-	OnConversationComplete bool `json:"on_conversation_complete,omitempty"`
-	OnUserRequest          bool `json:"on_user_request,omitempty"`
-	OnFax                  bool `json:"on_fax,omitempty"`
-	OnAIAssistant          bool `json:"on_ai_assistant,omitempty"`
-	OnVoicemail            bool `json:"on_voicemail,omitempty"`
+	OnUserRequest bool `json:"on_user_request,omitempty"`
+	OnAIAssistant bool `json:"on_ai_assistant,omitempty"`
+	OnVoicemail   bool `json:"on_voicemail,omitempty"`
 }
-type CampaignTransferPolicy struct {
-	PhoneNumber string `json:"phone_number"`
-	Description string `json:"description"`
-}
-type CampaignLifecycle struct {
-	IdleTimeoutMS *int          `json:"idle_timeout_ms,omitempty"`
-	MaxDurationMS *int          `json:"max_duration_ms,omitempty"`
-	GracefulStop  *GracefulStop `json:"graceful_stop,omitempty"`
-}
+type CampaignLifecycle = SessionLifecycle
 
 type CampaignPacing struct {
 	MaxConcurrent     *int `json:"max_concurrent,omitempty"`
@@ -138,6 +123,9 @@ func campaignWriteHeaders(opts []CampaignWriteOptions) (http.Header, error) {
 }
 
 func (c *CampaignsClient) Create(ctx context.Context, body CampaignCreate, opts ...CampaignWriteOptions) (*Response[Campaign], error) {
+	if err := validateSessionLifecycle(body.Lifecycle); err != nil {
+		return nil, err
+	}
 	headers, err := campaignWriteHeaders(opts)
 	if err != nil {
 		return nil, err

@@ -198,12 +198,7 @@ type InboundCallPolicy struct {
 	MaxSilenceDurationMS   *int                  `json:"max_silence_duration_ms,omitempty"`
 	EndCall                *InboundEndCallPolicy `json:"end_call,omitempty"`
 }
-type InboundEndCallPolicy struct {
-	OnConversationComplete bool `json:"on_conversation_complete"`
-	OnUserRequest          bool `json:"on_user_request"`
-	OnFax                  bool `json:"on_fax"`
-	OnAIAssistant          bool `json:"on_ai_assistant"`
-}
+type InboundEndCallPolicy = CampaignEndCallPolicy
 
 type Inbound struct {
 	Agent      *string        `json:"agent"`
@@ -350,6 +345,8 @@ type SessionStartEphemeralRequest struct {
 }
 
 type SessionWriteOptions struct {
+	// ConvoAIToken is a combined ConvoAI and RTC token used when no authorization is configured.
+	ConvoAIToken   string
 	IdempotencyKey string
 }
 type SessionListOptions struct {

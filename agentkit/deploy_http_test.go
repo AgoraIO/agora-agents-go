@@ -50,8 +50,7 @@ func TestDeployUpdateUsesFreshETagAndClearsStale(t *testing.T) {
 			if err := json.Unmarshal(b, &patch); err != nil {
 				t.Fatal(err)
 			}
-			pipe := patch["pipeline"].(map[string]any)
-			if value, ok := pipe["llm"]; !ok || value != nil {
+			if value, ok := patch["pipeline"]; !ok || value != nil {
 				t.Fatalf("stale LLM not cleared: %s", b)
 			}
 			return v3Reply(200, `{"agent_id":"id","agent_name":"New","create_ts":1,"update_ts":3}`, "e2"), nil
@@ -120,7 +119,7 @@ func TestAssignUnassignNumberRetriesOneConflict(t *testing.T) {
 			return nil, nil
 		}
 	})
-	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: httpClient, V3: &V3Options{BaseURL: "https://stage.example"}})
+	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", CustomerID: "id", CustomerSecret: "secret", HTTPClient: httpClient, V3: &V3Options{BaseURL: "https://stage.example"}})
 	d := &DeployedAgent{ID: "a1", Raw: c.V3.Agents, client: c}
 	if _, err := d.AssignNumber(context.Background(), "+1 (202) 555-0123", AssignNumberOptions{}); err != nil {
 		t.Fatal(err)
@@ -155,7 +154,7 @@ func TestListNumbersScansPagesWithoutDetailGets(t *testing.T) {
 		t.Fatal("unexpected third page")
 		return nil, nil
 	})
-	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: httpClient, V3: &V3Options{BaseURL: "https://stage.example"}})
+	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", CustomerID: "id", CustomerSecret: "secret", HTTPClient: httpClient, V3: &V3Options{BaseURL: "https://stage.example"}})
 	d := &DeployedAgent{ID: "a1", Raw: c.V3.Agents, client: c}
 	numbers, err := d.ListNumbers(context.Background())
 	if err != nil {
@@ -489,19 +488,19 @@ func TestInlineConfigCanStartSessionAndSaveWithoutMutation(t *testing.T) {
 		calls++
 		switch calls {
 		case 1:
-			if r.Method != "POST" || !strings.HasSuffix(r.URL.Path, "/join") {
+			if r.Method != "POST" || !strings.HasSuffix(r.URL.Path, "/sessions/ephemeral") {
 				t.Fatalf("session request: %s %s", r.Method, r.URL.Path)
 			}
 			var body map[string]any
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 				t.Fatal(err)
 			}
-			properties := body["properties"].(map[string]any)
+			properties := body["agent"].(map[string]any)["pipeline"].(map[string]any)
 			llm := properties["llm"].(map[string]any)
-			if llm["api_key"] != inlineKey {
-				t.Fatalf("inline key missing from v2 session request: %#v", llm)
+			if llm["credential"].(map[string]any)["fields"].(map[string]any)["api_key"] != inlineKey {
+				t.Fatalf("inline key missing from ephemeral session request: %#v", llm)
 			}
-			return v3Reply(200, `{"agent_id":"session1","status":"RUNNING"}`, ""), nil
+			return v3Reply(200, `{"agent_session_id":"session1","status":"RUNNING","create_ts":1}`, ""), nil
 		case 2:
 			if r.Method != "POST" || !strings.HasSuffix(r.URL.Path, "/agents") {
 				t.Fatalf("save request: %s %s", r.Method, r.URL.Path)

@@ -1,4 +1,24 @@
 ---
+
+## Migrating from v2
+
+Calling `CreateSession` on an inline agent now creates an ephemeral session. The same method on a saved agent starts a session by agent ID. Neither path falls back to v2. Choose one explicit RTC subscriber. Wildcards and multiple subscribers are unsupported.
+
+For low-level clients, replace the join request with one of the following project endpoints.
+
+| Endpoint | Request |
+| --- | --- |
+| POST /sessions/ephemeral | Inline `agent` plus `transport` |
+| POST /sessions | Saved `agent_id` plus `transport` |
+
+Move channel, token, agent UID and remote UIDs into RTC transport as `channel`, `token`, `uid` and `subscribe_uids`. Move provider settings into `agent.pipeline` and use milliseconds for `lifecycle.idle_timeout_ms`. Saved BYOK credentials require secret references. Inline agents can supply provider credentials directly.
+
+Persist the returned `agent_session_id` separately from the saved agent ID. Read status after a restart with `client.V3.Sessions.Get(ctx, sessionID)`. Session updates replace the full messages or LLM parameters supplied. Include the initial system message to retain instructions.
+
+RTC sessions support token authentication. For phone calls, numbers and campaigns configure Basic authentication with `AppID, CustomerID, CustomerSecret` from the project and Agora Console RESTful API keys. The SDK enforces this policy before HTTP. Use a registered number ID for `from` and an E.164 destination for `to`. Omit RTC settings. Campaigns require a saved agent.
+
+The provisional contract supports cascaded pipelines. Realtime and MLLM builders and conversation controls remain pending confirmation. They cannot currently run on Platform sessions. Audit preset and pipeline IDs, speech controls, history and turn retrieval before switching.
+
 sidebar_position: 10
 title: Conversational AI v3 preview
 description: Manage agents, sessions, secrets, numbers, and campaigns with the v1 REST path from the v3 preview SDK.
@@ -88,7 +108,7 @@ Legacy greeting settings `mode: "single_every"` and `mode: "single_first"` map t
 
 ### Secrets and numbers
 
-Create the secret set before saving a provider that uses `SecretRef`. Values are write-only. Secret and number POSTs do not support `Idempotency-Key`; pass `""` to their compatibility string arguments. A nonempty value is rejected locally. New secret set/key names use ASCII letters, digits, and underscores; legacy hyphenated keys can only be deleted with a null-valued `Secrets.Update`. Session and campaign create/action calls do accept optional idempotency keys, retained for 24 hours. This code also assumes `os` and `agentkit` imports:
+Create the secret set before saving a provider that uses `SecretRef`. Values are write-only. Secret and number POSTs do not support `Idempotency-Key`; pass `""` to their compatibility string arguments. A nonempty value is rejected locally. New secret set/key names use ASCII letters, digits, and underscores; legacy hyphenated keys can only be deleted with a null-valued `Secrets.Update`. Session starts accept a 1–256 character visible ASCII `Idempotency-Key`. After an uncertain outcome, list sessions before retrying with the same key. A duplicate returns `409 IdempotencyKeyConflict` without the original response. This code also assumes `os` and `agentkit` imports:
 
 ```go
 secret, err := c.Secrets.Create(ctx, agentkit.SecretCreate{
@@ -226,13 +246,12 @@ Existing checks keep working: for non-2xx responses `*v3.APIError` and `*v3.Prec
 
 ## Session options and campaign limits
 
-For deterministic Platform routing, use `Agent.CreateEphemeralSession` even when the configuration has no variables or secrets. AgentKit routes a saved handle through `SavedAgent.CreateSession`. Inline configs with secret references or variable definitions use the ephemeral endpoint automatically; plain inline configs, including token-backed `/join` sessions, retain v2 behavior. New v3 options such as `Values`, `IdempotencyKey`, `DataPolicy`, RTC encryption, audio scenario, geofence, and maximum duration select ephemeral v3 sessions. `ClientReference` remains only as a deprecated compatibility field and is rejected on v3 starts.
 
 `AgentSession.Update(ctx, *Agora.UpdateAgentsRequestProperties)` keeps the same call shape on v2 and v3. For v3 sessions, only token, LLM system messages, and complete LLM params replacements are sent; other legacy update fields are rejected. The versioned low-level client accepts `v3.SessionPatch` directly.
 
 `IdleTimeout` and `MaxDuration` are public seconds and serialize to milliseconds. Idle timeout accepts 0–3600 seconds; max duration accepts 1–3600 seconds. `GracefulStop.TimeoutMS` already uses wire milliseconds (0–120000). RTC subscriber UID is required; agent UID may be omitted for server assignment. When both are explicit, their UID types must match. Numeric IDs may be digits; string UIDs are also accepted. Response statuses normalize to uppercase; start accepts both current `200/create_ts` and rollout-era `201/created_at` responses.
 
-Campaign contacts are inline at create time (1–50,000 contacts; the create payload limit is 10 MiB); there is no contacts API. Campaign pacing supports `MaxConcurrent` and `MaxCallsPerSecond`, with no retry fields or SDK dialing/retry algorithm. Campaign create and pause/resume/cancel accept optional idempotency keys, which the service retains for 24 hours. `CampaignCreate.DataPolicy` controls retention; campaign end-call policy includes voicemail.
+Campaign contacts are inline at create time (1–50,000 contacts; the create payload limit is 10 MiB); there is no contacts API. Campaign pacing supports `MaxConcurrent` and `MaxCallsPerSecond`, with no retry fields or SDK dialing/retry algorithm. The Preview contract does not guarantee campaign idempotency. Check campaign state before retrying a write. `CampaignCreate.DataPolicy` controls retention; campaign end-call policy includes voicemail.
 
 ## Compatibility and limits
 
@@ -273,7 +292,7 @@ _, err = call.Start(ctx)
 if err != nil { return err }
 ```
 
-`Agent.Call` also supports an unsaved configuration. Call returns a configured session; `Start`, `GetInfo`, and `Stop` share the existing lifecycle. `From` is a registered number ID, and `To` is an E.164 number. RTC options cannot be combined with telephone calls. `AssignNumberOptions.CallPolicy` accepts `InboundCallPolicy`, including the four supported `InboundEndCallPolicy` conditions. Existing duration shortcuts override the corresponding nested policy values when supplied.
+`Agent.Call` also supports an unsaved configuration. Call returns a configured session; `Start`, `GetInfo`, and `Stop` share the existing lifecycle. `From` is a registered number ID, and `To` is an E.164 number. RTC options cannot be combined with telephone calls. `AssignNumberOptions.CallPolicy` accepts `InboundCallPolicy`, including the `InboundEndCallPolicy` conditions inbound numbers support: `OnUserRequest`, `OnAIAssistant`, and `OnVoicemail`. Only conditions set to `true` are sent. Existing duration shortcuts override the corresponding nested policy values when supplied.
 
 For Platform RTC sessions, an explicit token is preserved. When a nonzero agent UID and App Certificate are available, AgentKit generates the RTC token using its existing token helpers. With an omitted or auto-assigned UID, it leaves token generation to the service. Generated tokens are retained for keyed retries so the request body stays stable; a new unkeyed session after a successful session refreshes the generated token, while failed start retries keep it.
 

@@ -3,6 +3,7 @@ package v3
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/AgoraIO/agora-agents-go/v2/core"
 	"github.com/AgoraIO/agora-agents-go/v2/internal"
@@ -68,6 +70,9 @@ func ResolveBaseURL(explicit string) string {
 // Base URL overrides are origins; the v3 project path is appended by this client.
 func NewClient(appID string, opts ...option.RequestOption) *Client {
 	o := core.NewRequestOptions(opts...)
+	if raw, ok := strings.CutPrefix(o.Authorization, "agora token="); ok && raw != "" && !strings.HasPrefix(raw, `"`) {
+		o.Authorization = `agora token="` + raw + `"`
+	}
 	base := strings.TrimRight(ResolveBaseURL(o.BaseURL), "/")
 	parsedBase, parseErr := url.Parse(base)
 	var originErr error
@@ -120,6 +125,20 @@ func (t *transport) call(ctx context.Context, method, path string, query url.Val
 	}
 	base := t.options.ToHeader()
 	base = internal.MergeHeaders(base, headers)
+	if !strings.HasPrefix(strings.ToLower(base.Get("Authorization")), "basic ") {
+		resource := strings.TrimPrefix(path, t.baseURL+apiVersionPath+url.PathEscape(t.appID)+"/")
+		resource, _, _ = strings.Cut(resource, "/")
+		pstn := resource == "numbers" || resource == "campaigns"
+		switch request := body.(type) {
+		case SessionStartRequest:
+			pstn = request.Transport.Type == "telephony"
+		case SessionStartEphemeralRequest:
+			pstn = request.Transport.Type == "telephony"
+		}
+		if pstn {
+			return Response[any]{}, &ConfigurationError{Message: "PSTN operations require Basic authentication. Keep AppID and configure CustomerID and CustomerSecret from Agora Console RESTful API keys. An App Certificate or token alone cannot be used."}
+		}
+	}
 	if err := core.ValidatePublicAuthorization(base); err != nil {
 		return Response[any]{}, &ConfigurationError{Message: "v3: invalid authorization", Err: err}
 	}
@@ -706,7 +725,7 @@ func (c *SessionsClient) Start(ctx context.Context, body SessionStartRequest, op
 	if len(opts) > 1 {
 		return nil, invalid("v3: at most one session write options value is accepted")
 	}
-	headers, err := sessionWriteHeaders(opts)
+	headers, err := c.sessionWriteHeaders(opts)
 	if err != nil {
 		return nil, err
 	}
@@ -746,7 +765,7 @@ func (c *SessionsClient) StartEphemeral(ctx context.Context, body SessionStartEp
 	if len(opts) > 1 {
 		return nil, invalid("v3: at most one session write options value is accepted")
 	}
-	headers, err := sessionWriteHeaders(opts)
+	headers, err := c.sessionWriteHeaders(opts)
 	if err != nil {
 		return nil, err
 	}
@@ -775,8 +794,11 @@ func (c *SessionsClient) StartEphemeral(ctx context.Context, body SessionStartEp
 	return response(r, out), nil
 }
 
-func sessionWriteHeaders(opts []SessionWriteOptions) (http.Header, error) {
+func (c *SessionsClient) sessionWriteHeaders(opts []SessionWriteOptions) (http.Header, error) {
 	h := http.Header{}
+	if len(opts) > 0 && opts[0].ConvoAIToken != "" && c.t.options.ToHeader().Get("Authorization") == "" {
+		h.Set("Authorization", `agora token="`+opts[0].ConvoAIToken+`"`)
+	}
 	if len(opts) > 0 && opts[0].IdempotencyKey != "" {
 		key := opts[0].IdempotencyKey
 		if err := validateIdempotencyKey(key); err != nil {
@@ -844,6 +866,12 @@ func validateSessionTransport(t SessionTransport) error {
 	}
 	if t.Encryption != nil {
 		modes := map[string]bool{"aes_128_xts": true, "aes_128_ecb": true, "aes_256_xts": true, "sm4_128_ecb": true, "aes_128_gcm": true, "aes_256_gcm": true, "aes_128_gcm2": true, "aes_256_gcm2": true}
+		if t.Encryption.Salt != "" || strings.HasSuffix(t.Encryption.Mode, "_gcm2") {
+			salt, err := base64.StdEncoding.DecodeString(t.Encryption.Salt)
+			if err != nil || len(salt) != 32 || len(t.Encryption.Salt) != 44 {
+				return invalid("v3: RTC salt must encode 32 bytes")
+			}
+		}
 		if !modes[t.Encryption.Mode] || strings.TrimSpace(t.Encryption.Key) == "" {
 			return invalid("v3: RTC encryption requires a supported mode and non-empty key")
 		}
@@ -858,11 +886,11 @@ func validateSessionTransport(t SessionTransport) error {
 }
 
 func validRTCUID(value string, allowZero bool) bool {
-	if strings.TrimSpace(value) == "" || value == "*" {
+	if utf8.RuneCountInString(value) > 255 || strings.TrimSpace(value) == "" || value == "*" {
 		return false
 	}
 	if isNumericUID(value) {
-		if len(value) > 10 {
+		if _, err := strconv.ParseUint(value, 10, 32); err != nil {
 			return false
 		}
 		if !allowZero && value == "0" {
@@ -910,8 +938,12 @@ func validateSessionLifecycle(lifecycle *SessionLifecycle) error {
 	if lifecycle.MaxDurationMS != nil && (*lifecycle.MaxDurationMS < 1000 || *lifecycle.MaxDurationMS > 3600000) {
 		return invalid("v3: max_duration_ms must be between 1000 and 3600000")
 	}
-	if lifecycle.IdleTimeoutMS != nil && *lifecycle.IdleTimeoutMS > 3600000 {
-		return invalid("v3: idle_timeout_ms must not exceed 3600000")
+	maximum := 300000
+	if lifecycle.MaxDurationMS != nil {
+		maximum = *lifecycle.MaxDurationMS
+	}
+	if lifecycle.IdleTimeoutMS != nil && *lifecycle.IdleTimeoutMS > maximum {
+		return invalid("v3: idle_timeout_ms must not exceed max_duration_ms")
 	}
 	if lifecycle.GracefulStop != nil && lifecycle.GracefulStop.TimeoutMS != nil && (*lifecycle.GracefulStop.TimeoutMS < 0 || *lifecycle.GracefulStop.TimeoutMS > 120000) {
 		return invalid("v3: graceful_stop.timeout_ms must be between 0 and 120000")

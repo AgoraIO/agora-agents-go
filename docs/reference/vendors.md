@@ -10,6 +10,20 @@ Package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`
 
 This reference describes the default/global vendor package. Mainland China vendor constructors live under `github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors`.
 
+## Platform Preview providers
+
+The cascaded pipeline supports separate speech recognition, language model and speech synthesis stages. The SDK exposes the following v2.20 helpers. Provider availability depends on the project and region.
+
+| Stage | Global | Mainland China |
+| --- | --- | --- |
+| ASR | `ElevenLabsSTT`, `FishAudioSTT`, `SpekoSTT` | `QwenSTT`, `StepFunSTT` |
+| LLM | `SpekoLLM` through the OpenAI-compatible custom endpoint | |
+| TTS | `SonioxTTS`, `SpekoTTS` | `MiniMaxDuplexTTS` |
+
+Gemini ASR also accepts `gemini-transcribe-live-1` and `gemini-transcribe-1`. These are transcription models. The Preview does not support MLLM or realtime pipelines.
+
+Use a secret reference for each saved provider key. Speko LLM defaults to model `auto` and reasoning effort `none`. Speko TTS requires a positive sample rate. Soniox accepts speed from 0.7 through 1.3.
+
 ## Package layout
 
 - Global/default package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`
@@ -421,28 +435,6 @@ Panics if `APIKey` or `Model` is empty.
 | `SampleRate`   | `*SampleRate`            | No       | Output sample rate |
 | `AdditionalParams` | `map[string]interface{}` | No       | Additional Deepgram TTS parameters, flattened into `params` |
 | `SkipPatterns` | `[]int`                  | No       | Patterns to skip |
-
-### NewHumeAITTS
-
-<!-- snippet: fragment -->
-```go
-func NewHumeAITTS(opts HumeAITTSOptions) *HumeAITTS
-```
-
-Panics if `Key`, `VoiceID`, or `Provider` is empty.
-
-#### HumeAITTSOptions
-
-| Field          | Type     | Required | Description      |
-| -------------- | -------- | -------- | ---------------- |
-| `Key`          | `string` | Yes      | Hume AI API key  |
-| `VoiceID`      | `string` | Yes      | Hume AI voice ID |
-| `Provider`     | `string` | Yes      | Voice provider type, such as `CUSTOM_VOICE` or `HUME_AI` |
-| `ConfigID`     | `string` | No       | Configuration ID |
-| `BaseURL`      | `string` | No       | Base URL         |
-| `Speed`        | `*float64` | No     | Playback speed |
-| `TrailingSilence` | `*float64` | No | Trailing silence in seconds |
-| `SkipPatterns` | `[]int`  | No       | Patterns to skip |
 
 ### NewRimeTTS
 

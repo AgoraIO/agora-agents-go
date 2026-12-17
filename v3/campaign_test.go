@@ -15,9 +15,9 @@ import (
 func TestCampaignEightOperations(t *testing.T) {
 	ctx := context.Background()
 	count := 0
-	c := NewClient("project", option.WithToken("token"), option.WithHTTPClient(httpFunc(func(r *http.Request) (*http.Response, error) {
+	c := NewClient("project", option.WithBasicAuth("id", "secret"), option.WithHTTPClient(httpFunc(func(r *http.Request) (*http.Response, error) {
 		count++
-		if r.Header.Get("Authorization") != "agora token=token" {
+		if r.Header.Get("Authorization") != "Basic aWQ6c2VjcmV0" {
 			t.Fatal("missing shared auth")
 		}
 		var data []byte
@@ -113,7 +113,7 @@ func TestCampaignEightOperations(t *testing.T) {
 func TestCampaignConflictLatestAndWriteRetrySafety(t *testing.T) {
 	calls := 0
 	ctx := context.Background()
-	c := NewClient("p", option.WithHTTPClient(httpFunc(func(r *http.Request) (*http.Response, error) {
+	c := NewClient("p", option.WithBasicAuth("id", "secret"), option.WithHTTPClient(httpFunc(func(r *http.Request) (*http.Response, error) {
 		calls++
 		if r.Method == "PATCH" {
 			return reply(412, `{"reason":"PreconditionFailed"}`, nil), nil
@@ -194,7 +194,7 @@ func TestCampaignWriteRejectsWhitespaceOnlyIdempotencyKey(t *testing.T) {
 
 func TestCampaignRequiredEmptyAndZeroFieldsMarshal(t *testing.T) {
 	off := false
-	body := CampaignCreate{Name: "name", AgentID: "id", Transport: CampaignTransport{Type: "telephony", From: []string{"number"}, CallPolicy: &CampaignCallPolicy{EndCall: &CampaignEndCallPolicy{OnVoicemail: true}, Voicemail: &CampaignVoicemailPolicy{Mode: "continue"}}}, Contacts: []CampaignContact{}, Schedule: CampaignSchedule{Mode: "scheduled", Timezone: "America/New_York", Start: "2027-01-01T09:00", End: "2027-01-02T17:00"}, DataPolicy: &DataPolicy{Retention: "none"}, Lifecycle: &CampaignLifecycle{GracefulStop: &GracefulStop{Enabled: off}}}
+	body := CampaignCreate{Name: "name", AgentID: "id", Transport: CampaignTransport{Type: "telephony", From: []string{"number"}, CallPolicy: &CampaignCallPolicy{EndCall: &CampaignEndCallPolicy{OnVoicemail: true}}}, Contacts: []CampaignContact{}, Schedule: CampaignSchedule{Mode: "scheduled", Timezone: "America/New_York", Start: "2027-01-01T09:00", End: "2027-01-02T17:00"}, DataPolicy: &DataPolicy{Retention: "none"}, Lifecycle: &CampaignLifecycle{GracefulStop: &GracefulStop{Enabled: off}}}
 	encoded, err := json.Marshal(body)
 	if err != nil {
 		t.Fatal(err)
