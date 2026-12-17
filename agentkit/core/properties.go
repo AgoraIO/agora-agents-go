@@ -135,11 +135,6 @@ func BuildPropertiesMap(profile Profile, base *BaseAgent, opts ToPropertiesOptio
 			return nil, err
 		}
 	}
-	if base.RTC != nil {
-		if err := SetStructMap(propsMap, "rtc", base.RTC); err != nil {
-			return nil, err
-		}
-	}
 	if base.AdvancedFeatures != nil && base.AdvancedFeatures.EnableRtm != nil && *base.AdvancedFeatures.EnableRtm {
 		parameters, ok := propsMap["parameters"].(map[string]interface{})
 		if !ok || parameters == nil {

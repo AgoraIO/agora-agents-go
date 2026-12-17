@@ -127,15 +127,6 @@ func WithGeofence(gf *GeofenceConfig) AgentOption
 
 Sets geofence configuration (restricts backend server regions).
 
-### WithRtc
-
-<!-- snippet: fragment -->
-```go
-func WithRtc(rtc *RtcConfig) AgentOption
-```
-
-Sets RTC configuration.
-
 ### WithFillerWords
 
 <!-- snippet: fragment -->
@@ -278,13 +269,6 @@ func (a *Agent) WithParameters(params *SessionParams) *Agent
 func (a *Agent) WithGeofence(gf *GeofenceConfig) *Agent
 ```
 
-### WithRtc (method)
-
-<!-- snippet: fragment -->
-```go
-func (a *Agent) WithRtc(rtc *RtcConfig) *Agent
-```
-
 ### WithFillerWords (method)
 
 <!-- snippet: fragment -->
@@ -310,7 +294,6 @@ func (a *Agent) Sal() *SalConfig
 func (a *Agent) AdvancedFeatures() *AdvancedFeatures
 func (a *Agent) Parameters() *SessionParams
 func (a *Agent) Geofence() *GeofenceConfig
-func (a *Agent) Rtc() *RtcConfig
 func (a *Agent) FillerWords() *FillerWordsConfig
 ```
 
@@ -420,7 +403,6 @@ type SessionParams = Agora.StartAgentsRequestPropertiesParameters
 type SpeakConfig = Agora.StartAgentsRequestPropertiesParametersSpeak
 type ParametersSpeak = SpeakConfig
 type GeofenceConfig = Agora.StartAgentsRequestPropertiesGeofence
-type RtcConfig = Agora.StartAgentsRequestPropertiesRtc
 type LlmConfig = Agora.Llm
 type MllmConfig = Agora.Mllm
 type AsrConfig = Agora.Asr

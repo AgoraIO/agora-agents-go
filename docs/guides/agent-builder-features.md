@@ -1,7 +1,7 @@
 ---
 sidebar_position: 5
 title: Agent Builder Features
-description: Configure SAL, advanced features, parameters, geofence, RTC, filler words, and more.
+description: Configure SAL, advanced features, parameters, geofence, filler words, and more.
 ---
 
 # Agent Builder Features
@@ -22,7 +22,6 @@ For string values with a finite set of options (e.g. `data_channel`, `sal_mode`,
 | `failureMessage` | LLM/MLLM vendor option | Message spoken when LLM fails |
 | `MaxHistory` | LLM vendor option | Maximum recent messages in context, excluding agent instructions |
 | `geofence` | `WithGeofence` | Restrict backend server regions |
-| `rtc` | `WithRtc` | RTC media encryption |
 | `fillerWords` | `WithFillerWords` | Filler words while waiting for LLM |
 
 Use `NewAgent(client, opts...)` for constructor options, or chain methods on an existing agent. All methods return a **new** `*Agent` (immutable).
@@ -140,19 +139,6 @@ agent := agentkit.NewAgent(client,
 
 Available `GeofenceArea` constants: `agentkit.GeofenceAreaGlobal`, `GeofenceAreaNorthAmerica`, `GeofenceAreaEurope`, `GeofenceAreaAsia`, `GeofenceAreaIndia`, `GeofenceAreaJapan`.
 
-## RTC Encryption
-
-Configure RTC media encryption:
-
-```go
-agent := agentkit.NewAgent(client,
-    agentkit.WithRtc(&agentkit.RtcConfig{
-        EncryptionKey:  Agora.String("your-32-byte-key"),
-        EncryptionMode: Agora.Int(5), // AES_128_GCM
-    }),
-).WithLlm(/* ... */).WithTts(/* ... */).WithStt(/* ... */)
-```
-
 ## Filler words
 
 While the agent waits for the LLM, it can play a short phrase. This example waits 1.5 seconds and shuffles the phrases.
@@ -185,7 +171,6 @@ agent.Geofence()       // *GeofenceConfig
 agent.Sal()            // *SalConfig
 agent.AdvancedFeatures()
 agent.Parameters()
-agent.Rtc()
 agent.FillerWords()
 ```
 

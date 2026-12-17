@@ -58,7 +58,6 @@ These are passed to `agentkit.NewAgent(client, opts ...AgentOption)`:
 | `WithAdvancedFeatures(af *AdvancedFeatures)` | Feature flags | RTM, tools, and other advanced features |
 | `WithParameters(params *SessionParams)` | Session params | Additional session parameters, including `Speak.Batch` |
 | `WithGeofence(gf *GeofenceConfig)` | Geofence config | Regional access restriction |
-| `WithRtc(rtc *RtcConfig)` | RTC config | RTC media encryption |
 | `WithFillerWords(fw *FillerWordsConfig)` | Filler words | Filler words while waiting for LLM |
 
 Set `FillerWordsContent.Mode` to `static` with `Phrases` or `generated` with `Instructions`. See [filler words](../guides/agent-builder-features.md#filler-words).
@@ -103,7 +102,6 @@ agent := agentkit.NewAgent(client).WithInstructions("You are helpful.").WithLlm(
 | `WithAdvancedFeatures(af *AdvancedFeatures)` | Pointer to config | Set advanced features |
 | `WithParameters(params *SessionParams)` | Pointer to config | Set session parameters |
 | `WithGeofence(gf *GeofenceConfig)` | Pointer to config | Set geofence configuration |
-| `WithRtc(rtc *RtcConfig)` | Pointer to config | Set RTC configuration |
 | `WithFillerWords(fw *FillerWordsConfig)` | Pointer to config | Set filler words configuration |
 
 Use `WithInstructions` to set behavior for any model. Configure failure messages and history limits on the provider.
@@ -130,7 +128,6 @@ agent.Sal() *SalConfig
 agent.AdvancedFeatures() *AdvancedFeatures
 agent.Parameters() *SessionParams
 agent.Geofence() *GeofenceConfig
-agent.Rtc() *RtcConfig
 agent.FillerWords() *FillerWordsConfig
 ```
 
@@ -182,7 +179,6 @@ type SalConfig = Agora.StartAgentsRequestPropertiesSal
 type AdvancedFeatures = Agora.StartAgentsRequestPropertiesAdvancedFeatures
 type SessionParams = Agora.StartAgentsRequestPropertiesParameters
 type GeofenceConfig = Agora.StartAgentsRequestPropertiesGeofence
-type RtcConfig = Agora.StartAgentsRequestPropertiesRtc
 type LlmConfig = Agora.Llm
 type MllmConfig = Agora.Mllm
 type AsrConfig = Agora.Asr

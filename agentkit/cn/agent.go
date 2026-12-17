@@ -35,7 +35,6 @@ type (
 	GeofenceConfig                  = agentcore.GeofenceConfig
 	GeofenceArea                    = agentcore.GeofenceArea
 	GeofenceExcludeArea             = agentcore.GeofenceExcludeArea
-	RtcConfig                       = agentcore.RtcConfig
 	FillerWordsConfig               = agentcore.FillerWordsConfig
 	FillerWordsTrigger              = agentcore.FillerWordsTrigger
 	FillerWordsContent              = agentcore.FillerWordsContent
@@ -141,7 +140,6 @@ func WithAdvancedFeatures(cfg *AdvancedFeatures) AgentOption {
 func WithTools(enabled bool) AgentOption                 { return agentcore.WithTools(enabled) }
 func WithParameters(cfg *SessionParams) AgentOption      { return agentcore.WithParameters(cfg) }
 func WithGeofence(cfg *GeofenceConfig) AgentOption       { return agentcore.WithGeofence(cfg) }
-func WithRtc(cfg *RtcConfig) AgentOption                 { return agentcore.WithRtc(cfg) }
 func WithFillerWords(cfg *FillerWordsConfig) AgentOption { return agentcore.WithFillerWords(cfg) }
 
 func (a *Agent) BaseAgent() *agentcore.BaseAgent { return a.base }
@@ -241,7 +239,6 @@ func (a *Agent) Sal() *SalConfig                     { return a.base.Sal }
 func (a *Agent) AdvancedFeatures() *AdvancedFeatures { return a.base.AdvancedFeatures }
 func (a *Agent) Parameters() *SessionParams          { return a.base.Parameters }
 func (a *Agent) Geofence() *GeofenceConfig           { return a.base.Geofence }
-func (a *Agent) Rtc() *RtcConfig                     { return a.base.RTC }
 func (a *Agent) FillerWords() *FillerWordsConfig     { return a.base.FillerWords }
 
 func (a *Agent) ToProperties(opts ToPropertiesOptions) (*Agora.StartAgentsRequestProperties, error) {

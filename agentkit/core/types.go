@@ -71,7 +71,6 @@ type (
 	SpeakConfig        = Agora.StartAgentsRequestPropertiesParametersSpeak
 	ParametersSpeak    = SpeakConfig
 	GeofenceConfig     = Agora.StartAgentsRequestPropertiesGeofence
-	RtcConfig          = Agora.StartAgentsRequestPropertiesRtc
 )
 
 type (

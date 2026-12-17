@@ -361,9 +361,6 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 	if b.Geofence != nil {
 		unsupported = append(unsupported, "geofence")
 	}
-	if b.RTC != nil {
-		unsupported = append(unsupported, "rtc")
-	}
 	if b.Parameters != nil {
 		m, _ := agentcore.StructToMap(b.Parameters)
 		for k, v := range m {

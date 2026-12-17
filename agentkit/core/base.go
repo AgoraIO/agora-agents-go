@@ -75,7 +75,6 @@ type BaseAgent struct {
 	AdvancedFeatures         *AdvancedFeatures
 	Parameters               *SessionParams
 	Geofence                 *GeofenceConfig
-	RTC                      *RtcConfig
 	FillerWords              *FillerWordsConfig
 	Variables                map[string]VariableDefinition
 }
@@ -202,12 +201,6 @@ func WithParameters(params *SessionParams) AgentOption {
 func WithGeofence(gf *GeofenceConfig) AgentOption {
 	return func(a *BaseAgent) {
 		a.Geofence = gf
-	}
-}
-
-func WithRtc(rtc *RtcConfig) AgentOption {
-	return func(a *BaseAgent) {
-		a.RTC = rtc
 	}
 }
 

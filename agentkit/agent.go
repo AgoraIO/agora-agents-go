@@ -25,7 +25,6 @@ type SessionParamsInput = agentcore.SessionParamsInput
 type SpeakConfig = agentcore.SpeakConfig
 type ParametersSpeak = agentcore.ParametersSpeak
 type GeofenceConfig = agentcore.GeofenceConfig
-type RtcConfig = agentcore.RtcConfig
 type FillerWordsConfig = agentcore.FillerWordsConfig
 type StartOfSpeechConfig = agentcore.StartOfSpeechConfig
 type StartOfSpeechMode = agentcore.StartOfSpeechMode
@@ -145,7 +144,6 @@ func WithAdvancedFeatures(af *AdvancedFeatures) AgentOption {
 func WithTools(enabled bool) AgentOption                { return agentcore.WithTools(enabled) }
 func WithParameters(params *SessionParams) AgentOption  { return agentcore.WithParameters(params) }
 func WithGeofence(gf *GeofenceConfig) AgentOption       { return agentcore.WithGeofence(gf) }
-func WithRtc(rtc *RtcConfig) AgentOption                { return agentcore.WithRtc(rtc) }
 func WithFillerWords(fw *FillerWordsConfig) AgentOption { return agentcore.WithFillerWords(fw) }
 
 func (a *Agent) BaseAgent() *agentcore.BaseAgent { return a.base }
@@ -271,12 +269,6 @@ func (a *Agent) WithGeofence(gf *GeofenceConfig) *Agent {
 	return &Agent{base: clone}
 }
 
-func (a *Agent) WithRtc(rtc *RtcConfig) *Agent {
-	clone := a.base.Clone()
-	clone.RTC = rtc
-	return &Agent{base: clone}
-}
-
 func (a *Agent) WithFillerWords(fw *FillerWordsConfig) *Agent {
 	clone := a.base.Clone()
 	clone.FillerWords = fw
@@ -312,7 +304,6 @@ func (a *Agent) Sal() *SalConfig                     { return a.base.Sal }
 func (a *Agent) AdvancedFeatures() *AdvancedFeatures { return a.base.AdvancedFeatures }
 func (a *Agent) Parameters() *SessionParams          { return a.base.Parameters }
 func (a *Agent) Geofence() *GeofenceConfig           { return a.base.Geofence }
-func (a *Agent) Rtc() *RtcConfig                     { return a.base.RTC }
 func (a *Agent) FillerWords() *FillerWordsConfig     { return a.base.FillerWords }
 
 // CreateSessionOptions configures a new AgentSession before Start.
