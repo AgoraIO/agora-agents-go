@@ -597,10 +597,32 @@ Panics if `APIKey` is empty. Available only in `github.com/AgoraIO/agora-agents-
 | `APIKey` | `string` | Yes | Gradium API key |
 | `URL` | `string` | No | WebSocket endpoint for streaming TTS output |
 | `ModelName` | `string` | No | Gradium TTS model name |
-| `VoiceID` | `string` | No | Gradium voice identifier |
+| `VoiceID` | `string` | No | Gradium voice identifier. Cannot be combined with `Speakers` |
+| `Speakers` | `[]GradiumSpeaker` | No | Two-voice speakers, sent in order as `tts.params.speakers`. Routes the session to the preview endpoint |
 | `SampleRate` | `*SampleRate` | No | Output sample rate |
 | `AdditionalParams` | `map[string]interface{}` | No | Additional provider parameters forwarded under `tts.params` |
 | `SkipPatterns` | `[]int` | No | Patterns to skip |
+
+#### GradiumSpeaker
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `Name` | `string` | Yes | Speaker name the LLM writes in braces (`name`) |
+| `VoiceID` | `string` | Yes | Gradium voice identifier for this speaker (`voice_id`) |
+
+The LLM writes the speaker name in braces before each speaker's words, such as `{Harper} Hi! {Nolan} Hello.`; a tag sets the voice until the next tag, and each reply starts with the first speaker. `NewGradiumTTS` panics when `Speakers` is a non-nil empty slice, when a `Name` or `VoiceID` is blank, when names are not unique (case-sensitive), when a name contains `{` or `}`, or when `VoiceID` is also set. Sessions with speakers route to the preview endpoint with `agora-feature: avatar-actions`; single-voice Gradium stays on production. See [Preview endpoint](../guides/preview-endpoint.md#gradium-two-voice-tts) for a full example.
+
+<!-- snippet: fragment -->
+```go
+tts := vendors.NewGradiumTTS(vendors.GradiumTTSOptions{
+    APIKey: os.Getenv("GRADIUM_API_KEY"),
+    Speakers: []vendors.GradiumSpeaker{
+        {Name: "Harper", VoiceID: "<harper-voice-id>"},
+        {Name: "Nolan", VoiceID: "<nolan-voice-id>"},
+    },
+})
+// LLM system prompt: "Write {Harper} or {Nolan} before each speaker's words."
+```
 
 ### NewMistralTTS
 
