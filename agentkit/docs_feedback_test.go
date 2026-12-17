@@ -102,12 +102,15 @@ func TestMiniMaxOptionsMergeWithoutMutation(t *testing.T) {
 	}
 }
 
-func TestExplicitEphemeralAndTelephoneSessions(t *testing.T) {
+func TestInlineAndSavedSessionsAfterSave(t *testing.T) {
 	var paths []string
 	var bodies []map[string]any
 	httpClient := v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
 		if id, secret, ok := r.BasicAuth(); !ok || id != "id" || secret != "secret" {
 			t.Fatal("expected Basic authentication")
+		}
+		if strings.HasSuffix(r.URL.Path, "/agents") {
+			return v3Reply(201, `{"agent_id":"saved","agent_name":"Support","create_ts":1,"update_ts":1}`, "e1"), nil
 		}
 		paths = append(paths, r.URL.Path)
 		var body map[string]any
@@ -119,7 +122,11 @@ func TestExplicitEphemeralAndTelephoneSessions(t *testing.T) {
 	})
 	client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", CustomerID: "id", CustomerSecret: "secret", HTTPClient: httpClient})
 	config := NewAgent(client).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{Model: "gpt-5.6-luna"}))
-	if _, err := config.CreateEphemeralSession(CreateSessionOptions{Channel: "room", RemoteUIDs: []string{"2"}}).Start(context.Background()); err != nil {
+	saved, err := config.Save(context.Background(), SaveOptions{Name: "Support"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := config.CreateSession(CreateSessionOptions{Channel: "room", RemoteUIDs: []string{"2"}}).Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	policy := &CallPolicy{EndCall: &EndCallPolicy{OnUserRequest: true}}
@@ -128,11 +135,16 @@ func TestExplicitEphemeralAndTelephoneSessions(t *testing.T) {
 	if _, err := call.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	saved := &SavedAgent{ID: "saved", client: client}
+	if _, err := saved.CreateSession(CreateSessionOptions{Channel: "room", RemoteUIDs: []string{"2"}}).Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if bodies[0]["agent"] == nil || bodies[2]["agent_id"] != "saved" || !strings.HasSuffix(paths[2], "/sessions") {
+		t.Fatal(paths)
+	}
 	if _, err := saved.Call(CallOptions{From: "number", To: "+12025550123"}).Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasSuffix(paths[0], "/sessions/ephemeral") || !strings.HasSuffix(paths[1], "/sessions/ephemeral") || !strings.HasSuffix(paths[2], "/sessions") {
+	if !strings.HasSuffix(paths[0], "/sessions/ephemeral") || !strings.HasSuffix(paths[1], "/sessions/ephemeral") || !strings.HasSuffix(paths[3], "/sessions") {
 		t.Fatal(paths)
 	}
 	transport := bodies[1]["transport"].(map[string]any)

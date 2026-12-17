@@ -123,7 +123,7 @@ func TestPlatformSessionAuthorizationContainsConvoAIService(t *testing.T) {
 		t.Fatal(err)
 	}
 	config := NewAgent(client).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{Model: "gpt-5.6-luna"}))
-	if _, err := config.CreateEphemeralSession(CreateSessionOptions{Channel: "room", AgentUID: "1", RemoteUIDs: []string{"2"}}).Start(ctx); err != nil {
+	if _, err := config.CreateSession(CreateSessionOptions{Channel: "room", AgentUID: "1", RemoteUIDs: []string{"2"}}).Start(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if requests != 6 {
@@ -175,7 +175,7 @@ func TestStringUIDAgentTransportTokenIncludesRTM(t *testing.T) {
 		return v3Reply(200, `{"agent_session_id":"session","status":"RUNNING"}`, ""), nil
 	})})
 	config := NewAgent(client).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{Model: "gpt-5.6-luna"}))
-	if _, err := config.CreateEphemeralSession(CreateSessionOptions{Channel: "room", AgentUID: "agent-a", RemoteUIDs: []string{"user-b"}}).Start(context.Background()); err != nil {
+	if _, err := config.CreateSession(CreateSessionOptions{Channel: "room", AgentUID: "agent-a", RemoteUIDs: []string{"user-b"}}).Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	assertConvoAIToken(t, transportToken, appID, certificate, "room", "agent-a", 86400, 86400)

@@ -402,14 +402,8 @@ type CreateSessionOptions struct {
 // GracefulStopOptions configures how long a stopped agent may finish speaking.
 type GracefulStopOptions = v3.GracefulStop
 
-// CreateSession builds an AgentSession from this agent configuration.
-// Set Name on opts to identify the agent instance; omit Name to auto-generate one.
+// CreateSession builds an ephemeral session from the configuration, even after Save.
 func (a *Agent) CreateSession(opts CreateSessionOptions) *AgentSession {
-	return NewSession(a, opts)
-}
-
-// CreateEphemeralSession explicitly starts an unsaved configuration through the Platform API.
-func (a *Agent) CreateEphemeralSession(opts CreateSessionOptions) *AgentSession {
 	client, _ := a.base.Client.(*AgoraClient)
 	return newV3AgentSession(a, client, opts, "")
 }
@@ -417,7 +411,7 @@ func (a *Agent) CreateEphemeralSession(opts CreateSessionOptions) *AgentSession 
 // NewSession creates an AgentSession from any AgentRuntime implementation.
 func NewSession(agent agentcore.AgentRuntime, opts CreateSessionOptions) *AgentSession {
 	config := &Agent{base: agent.BaseAgent()}
-	return config.CreateEphemeralSession(opts)
+	return config.CreateSession(opts)
 }
 
 func newSessionState(agent agentcore.AgentRuntime, opts CreateSessionOptions) *AgentSession {
@@ -529,7 +523,7 @@ type CallOptions struct {
 }
 
 func (a *Agent) Call(opts CallOptions) *AgentSession {
-	return configureCall(a.CreateEphemeralSession(opts.CreateSessionOptions), opts)
+	return configureCall(a.CreateSession(opts.CreateSessionOptions), opts)
 }
 func (a *SavedAgent) Call(opts CallOptions) *AgentSession {
 	return configureCall(a.CreateSession(opts.CreateSessionOptions), opts)

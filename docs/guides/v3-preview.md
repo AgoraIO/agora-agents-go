@@ -6,7 +6,7 @@ description: Manage agents, sessions, secrets, numbers, and campaigns with the v
 
 # Conversational AI v3 preview (P1)
 
-In v3, an **agent** is a saved configuration identified by `agent_id`. A running instance is a **session**, identified by `agent_session_id`. Use `Agent.CreateEphemeralSession(...).Start(ctx)` to explicitly start an unsaved Platform session. Inline agents always start ephemeral sessions. `Save` creates or updates a saved configuration; it does not start a session. The Go import path remains `github.com/AgoraIO/agora-agents-go/v2`: its `/v2` suffix is the module's semantic major version, independent of the REST API version.
+In v3, an **agent** is a saved configuration identified by `agent_id`. A running instance is a **session**, identified by `agent_session_id`. Use `Agent.CreateSession(...).Start(ctx)` to explicitly start an unsaved Platform session. `Save` creates or updates a saved configuration; it does not start a session. The Go import path remains `github.com/AgoraIO/agora-agents-go/v2`: its `/v2` suffix is the module's semantic major version, independent of the REST API version.
 
 ## Migrating from v2
 
@@ -295,7 +295,7 @@ The alpha.3 preview uses tag `v2.14.0-alpha.3`, compatible with the existing `/v
 ## Explicit sessions and outbound calls
 
 ```go
-session := agent.CreateEphemeralSession(agentkit.CreateSessionOptions{
+session := agent.CreateSession(agentkit.CreateSessionOptions{
     Channel: "support", AgentUID: "1002", RemoteUIDs: []string{"1001"},
 })
 _, err := session.Start(ctx)

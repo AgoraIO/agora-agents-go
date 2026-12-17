@@ -54,7 +54,7 @@ func TestBasicAuthSessionPathsAndIndependentRTCToken(t *testing.T) {
 				t.Fatal(err)
 			}
 			config := NewAgent(client).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{Model: "gpt-4o-mini"})).WithTts(vendors.NewMiniMaxTTS(vendors.MiniMaxTTSOptions{Model: "speech-2.8-turbo"}))
-			if _, err := config.CreateEphemeralSession(CreateSessionOptions{Channel: "room", AgentUID: "1", RemoteUIDs: []string{"2"}}).Start(ctx); err != nil {
+			if _, err := config.CreateSession(CreateSessionOptions{Channel: "room", AgentUID: "1", RemoteUIDs: []string{"2"}}).Start(ctx); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := config.CreateSession(CreateSessionOptions{Channel: "room", Token: "caller-rtc", AgentUID: "1", RemoteUIDs: []string{"2"}}).Start(ctx); err != nil {
