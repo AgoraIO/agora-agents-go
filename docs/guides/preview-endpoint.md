@@ -18,6 +18,7 @@ Select one of the [Gemini ASR preview models](#gemini-asr-preview-models) to use
 Use [Fish Realtime-1 Mini](#fish-realtime-1-mini) for speech-to-speech over the OpenAI Realtime protocol.
 Use [Soniox Omnio](#soniox-omnio) for Soniox speech-to-speech.
 Use [Rime Prism](#rime-prism) for Rime speech-to-speech.
+Use [Gradium two-voice TTS](#gradium-two-voice-tts) for two voices in one reply.
 
 ```go
 agent := agentkit.NewAgent(client).WithMllm(
@@ -53,6 +54,7 @@ agora-feature: <feature-name>
 | `PreviewFeatureFishAudio`  | `fish-audio`    |
 | `PreviewFeatureSonioxOmnio` | `avatar-actions` |
 | `PreviewFeatureRimePrism` | `avatar-actions` |
+| `PreviewFeatureGradiumSpeakers` | `avatar-actions` |
 
 `PreviewFeatureGemini` gates the Gemini ASR and Gemini Live MLLM preview models.
 `PreviewFeatureGeminiLive`, `PreviewFeatureLiveModels`, and `GeminiLivePreviewURL` remain exported for source compatibility. Gemini TTS and non-preview Live, as well as
@@ -261,6 +263,58 @@ The session starts with `POST https://us-west-1-preview.ai.agora.io/api/conversa
 The SDK sends `agora-feature: avatar-actions` for the full session lifecycle whenever the resolved start request has `mllm.vendor` set to `rime`. Hand-written MLLM configurations use the same rule. Rime TTS (`tts.vendor: "rime"`) does not trigger preview routing and keeps using the production endpoint.
 
 Use `session.Stop(ctx)` from a running session. When you only have the agent ID, pass `client.PreviewRequestOptions(agentkit.PreviewFeatureRimePrism)` to the generated `Agents.Get` or `Agents.Stop` call. [Request options example](#the-header-is-not-overridable)
+
+## Gradium two-voice TTS
+
+`NewGradiumTTS` can speak with two voices in one reply. Set `Speakers`, a slice of `vendors.GradiumSpeaker{Name, VoiceID}`, and tell the LLM to write the speaker name in braces before each speaker's words: `{Harper} Hi! {Nolan} Hello.` A tag sets the voice until the next tag, and each reply starts with the first speaker. The slice is sent in order as `tts.params.speakers`.
+
+<!-- snippet: fragment -->
+```go
+agent := agentkit.NewAgent(client).
+    WithStt(vendors.NewDeepgramSTT(vendors.DeepgramSTTOptions{APIKey: os.Getenv("DEEPGRAM_API_KEY")})).
+    WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
+        APIKey:  os.Getenv("OPENAI_API_KEY"),
+        BaseURL: "https://api.openai.com/v1/chat/completions",
+        Model:   "gpt-4o-mini",
+        SystemMessages: []map[string]interface{}{{
+            "role": "system",
+            "content": "You are two podcast hosts, Harper and Nolan. Before each host's words, write the host's " +
+                "name in braces, for example: {Harper} Welcome back! {Nolan} Great to be here.",
+        }},
+    })).
+    WithTts(vendors.NewGradiumTTS(vendors.GradiumTTSOptions{
+        APIKey: os.Getenv("GRADIUM_API_KEY"),
+        Speakers: []vendors.GradiumSpeaker{
+            {Name: "Harper", VoiceID: "<harper-voice-id>"},
+            {Name: "Nolan", VoiceID: "<nolan-voice-id>"},
+        },
+    }))
+session := agent.CreateSession(agentkit.CreateSessionOptions{
+    Channel: "demo", AgentUID: "1", RemoteUIDs: []string{"100"},
+})
+agentID, err := session.Start(ctx)
+```
+
+The session starts with `POST https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent/v2/projects/<appid>/join` and the header `agora-feature: avatar-actions`. The start body contains:
+
+```json
+"tts": {
+  "vendor": "gradium",
+  "params": {
+    "api_key": "<gradium-api-key>",
+    "speakers": [
+      { "name": "Harper", "voice_id": "<harper-voice-id>" },
+      { "name": "Nolan", "voice_id": "<nolan-voice-id>" }
+    ]
+  }
+}
+```
+
+`NewGradiumTTS` panics when `Speakers` is a non-nil empty slice, when a `Name` or `VoiceID` is blank, when two names match (case-sensitive), when a name contains `{` or `}`, or when `VoiceID` is also set. `Speakers` wins over `AdditionalParams["speakers"]`.
+
+The SDK sends `agora-feature: avatar-actions` (`PreviewFeatureGradiumSpeakers`) for the full session lifecycle whenever the resolved start request has `tts.vendor` set to `gradium` and a non-empty `tts.params.speakers` list. Hand-written TTS configurations use the same rule. Single-voice Gradium (no `Speakers`) keeps using the production endpoint with no feature header.
+
+Use `session.Stop(ctx)` from a running session. When you only have the agent ID, pass `client.PreviewRequestOptions(agentkit.PreviewFeatureGradiumSpeakers)` to the generated `Agents.Get` or `Agents.Stop` call. [Request options example](#the-header-is-not-overridable)
 
 ## The vendor type is not the whole wire shape
 

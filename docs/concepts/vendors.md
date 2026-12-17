@@ -91,6 +91,8 @@ agent := agentkit.NewAgent(client).WithLlm(llm)
 | `NewSonioxTTS` | `SonioxTTSOptions` | `APIKey` |
 | `NewSpekoTTS` | `SpekoTTSOptions` | `APIKey`, `SampleRate` |
 
+`NewGradiumTTS` also supports two voices through `Speakers`; those sessions use the [preview endpoint](../guides/preview-endpoint.md#gradium-two-voice-tts).
+
 `NewGenericTTS` is available in both `agentkit/vendors` and `agentkit/cn/vendors`. The required `URL` must be an absolute HTTP or HTTPS URL; other schemes are currently rejected. Supported URLs serialize with `vendor: "generic_http"`. All other fields are optional, and `AdditionalParams` forwards provider-specific values under `tts.params`; explicitly set named fields take precedence over matching additional parameters.
 
 <!-- snippet: fragment -->
