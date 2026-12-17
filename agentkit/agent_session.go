@@ -57,6 +57,7 @@ const (
 	sessionBackendV2 sessionBackend = iota
 	sessionBackendV3Saved
 	sessionBackendV3Ephemeral
+	sessionBackendRetrieved
 )
 
 // ErrUnsupportedSessionOperation identifies lifecycle actions that the
@@ -191,6 +192,22 @@ func NewAgentSession(opts AgentSessionOptions) *AgentSession {
 		status:          StatusIdle,
 		handlers:        make(map[string][]EventHandler),
 	}
+}
+
+// GetAgentSession retrieves an existing Platform session by agent_session_id.
+// The handle has no local agent configuration and cannot start a new session.
+func GetAgentSession(ctx context.Context, c *AgoraClient, id string) (*AgentSession, error) {
+	if c == nil || c.V3 == nil || c.V3.Sessions == nil {
+		return nil, misconfiguredV3("agentkit: v3 sessions client is required")
+	}
+	s := NewAgentSession(AgentSessionOptions{AppID: c.AppID(), Name: id})
+	s.backend = sessionBackendRetrieved
+	s.v3Sessions = c.V3.Sessions
+	s.agentID = id
+	if _, err := s.GetInfo(ctx); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 func newV3AgentSession(agent agentcore.AgentRuntime, client *AgoraClient, opts CreateSessionOptions, savedAgentID string) *AgentSession {
@@ -647,6 +664,9 @@ func (s *AgentSession) validateAvatarConfig() error {
 }
 
 func (s *AgentSession) Start(ctx context.Context) (string, error) {
+	if s.backend == sessionBackendRetrieved {
+		return "", invalidV3("cannot start a retrieved session")
+	}
 	if s.backend != sessionBackendV2 {
 		return s.startV3(ctx)
 	}

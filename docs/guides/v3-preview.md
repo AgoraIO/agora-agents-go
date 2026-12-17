@@ -28,6 +28,24 @@ description: Manage agents, sessions, secrets, numbers, and campaigns with the v
 
 In v3, an **agent** is a saved configuration identified by `agent_id`. A running instance is a **session**, identified by `agent_session_id`. Use `Agent.CreateEphemeralSession(...).Start(ctx)` to explicitly start an unsaved Platform session. `Agent.CreateSession` retains automatic routing for compatibility. `Save` creates or updates a saved configuration; it does not start a session. The Go import path remains `github.com/AgoraIO/agora-agents-go/v2`: its `/v2` suffix is the module's semantic major version, independent of the REST API version.
 
+## Retrieve an existing session
+
+After a process restart, use a client for the same project and the saved `agent_session_id`. The lookup makes a single GET request. It works for RTC and phone sessions, including sessions started with inline configuration.
+
+```go
+session, err := agentkit.GetAgentSession(ctx, client, sessionID)
+if err != nil {
+    return err
+}
+if session.Status() == agentkit.StatusRunning {
+    return session.Stop(ctx)
+}
+```
+
+Use `session.GetInfo(ctx)` to refresh status and `session.Update(ctx, properties)` to change a running session.
+
+A retrieved handle controls only that run. It cannot start another session or reconstruct the original agent configuration. Stopped and failed sessions are read-only while the service retains them. If the service returns 404, the lookup propagates the API error.
+
 ## Quickstart
 
 Set the project App ID and a REST token. The default API origin is `https://preview.ai.agora.io`; the SDK appends `/conversational-ai/v1/projects/{appid}`. `V3Options.BaseURL` can override the origin for local gateways.
