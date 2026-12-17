@@ -77,7 +77,7 @@ func main() {
 
 ## Gemini Live Example
 
-Use `NewGeminiLive` for existing Gemini Live models and both Gemini 3.8 models. All model IDs use production routing except the [Gemini Live preview models](./preview-endpoint.md#gemini-live-preview-models) `gemini-4-live` and `gemini-4-live-translate`. Extended Thinking and `gemini-4-live` also accept `ThinkingLevel`. The former preview exports remain available for source compatibility only. See the [Preview Endpoint guide](./preview-endpoint.md).
+Use `NewGeminiLive` for existing Gemini Live models and both Gemini 3.8 models. All model IDs use production routing except the [Gemini Live preview models](./preview-endpoint.md#gemini-live-preview-models) `gemini-4-live`, `gemini-4-live-translate` and `models/gemini-live-1`. Extended Thinking, `gemini-4-live` and `models/gemini-live-1` also accept `ThinkingLevel`. The former preview exports remain available for source compatibility only. See the [Preview Endpoint guide](./preview-endpoint.md).
 
 ```go
 agent := agentkit.NewAgent(client).WithMllm(

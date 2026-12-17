@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [v2.20.0] — 2026-12-16
+
+### Added
+
+- **Gemini Live 1 preview model** — `NewGeminiLive` now supports the preview model `models/gemini-live-1` (`GeminiLiveModelLive1`, Gemini Live 1), sent with its `models/` prefix. It accepts `ThinkingLevel` (`low`, `medium`, `high`), sent as `params.thinking_level` and omitted when unset, and routes to the preview endpoint with `agora-feature: gemini`.
+- **Gemini Live Duplex vendor** — Added `vendors.NewGeminiLiveDuplex` (`GeminiLiveDuplexOptions`) for the Gemini Live Duplex 1 preview full-duplex voice model, sent as `mllm.vendor: "gemini_duplex"`. `APIKey` is required. `Model` defaults to `models/gemini-live-duplex-1` (`GeminiLiveDuplexModelLiveDuplex1`) and accepts any string. `URL` defaults to `wss://generativelanguage.googleapis.com/v1beta/interactions/live` (`GeminiLiveDuplexURL`) and is always sent. `Voice`, `Language`, `Instructions`, `ThinkingLevel` and the new `GoogleSearch` (`*bool`, omitted when nil) map to `mllm.params`; greeting, failure message, tools and MCP servers are accepted as on `NewGeminiLive`. `turn_detection` is always sent as `{"mode": "server_vad"}`, and the constructor panics for any other mode. Limits: English (en-US) only, server VAD only, no conversation history or text input, prebuilt voices only.
+- **Gemini Live Duplex routing** — A session whose resolved start request has `mllm.vendor` set to `gemini_duplex` uses the preview endpoint with `agora-feature: gemini` for its full lifecycle, including hand-written configs.
+- **Gemini duplex guard** — `NewGeminiLive` panics for `models/gemini-live-duplex-1` and `gemini-live-duplex-1`, pointing to `NewGeminiLiveDuplex`, because the model does not work on the `gemini` vendor.
+- **New exported identifiers** — `vendors.MllmVendorGeminiDuplex`, `vendors.GeminiLiveDuplexURL`, `vendors.GeminiLiveDuplexModelLiveDuplex1`, `vendors.GeminiLiveDuplexOptions`, `vendors.GeminiLiveDuplex`, `vendors.NewGeminiLiveDuplex`, `vendors.IsGeminiLiveDuplexModel`, and `vendors.GeminiLiveModelLive1`.
+
 ## [v2.19.0] — 2026-12-16
 
 ### Added

@@ -717,8 +717,8 @@ type GeminiLiveOptions struct {
 	APIKey string
 	Model  string
 	// ThinkingLevel is sent as params.thinking_level only for the
-	// extended-thinking models, models/gemini-3.8-live-extended-thinking and
-	// gemini-4-live, and omitted when empty.
+	// extended-thinking models (models/gemini-3.8-live-extended-thinking,
+	// gemini-4-live and models/gemini-live-1), and omitted when empty.
 	ThinkingLevel string
 	// LanguageCodes is sent as params.language_codes for Gemini 3.8.
 	LanguageCodes    []string
@@ -764,6 +764,9 @@ func NewGeminiLive(opts GeminiLiveOptions) *GeminiLive {
 	opts.Model = strings.TrimSpace(opts.Model)
 	if opts.Model == "" {
 		opts.Model = GeminiLiveDefaultModel
+	}
+	if IsGeminiLiveDuplexModel(opts.Model) {
+		panic("GeminiLive does not support " + opts.Model + "; it only works on the Interactions API. Use NewGeminiLiveDuplex")
 	}
 	switch opts.ThinkingLevel {
 	case "", GeminiThinkingLevelLow, GeminiThinkingLevelMedium, GeminiThinkingLevelHigh:

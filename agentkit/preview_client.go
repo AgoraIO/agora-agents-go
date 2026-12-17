@@ -132,6 +132,9 @@ func requiredPreviewFeatures(properties map[string]interface{}, previewVendors m
 	} else if vendor == "openai" && mllm["url"] == "wss://api.fish.audio/v1/realtime" &&
 		vendors.IsFishAudioRealtimePreviewModel(model) {
 		add(PreviewFeatureFishAudio)
+	} else if vendor == string(vendors.MllmVendorGeminiDuplex) {
+		// Every Gemini Live Duplex session uses the preview endpoint.
+		add(PreviewFeatureGemini)
 	} else if vendor == string(vendors.MllmVendorSoniox) {
 		// Route every Soniox MLLM through the preview endpoint, whatever the
 		// model, until Agora serves Soniox in production.

@@ -261,14 +261,45 @@ The shared routing mechanism remains in `agentkit/preview_client.go`; provider-s
 
 Generated files are overwritten on the next Fern run; `.fernignore` protects `agentkit/`. At GA, remove the provider's preview check and move its constructor into the appropriate production vendor file.
 
+## Gemini Live Duplex
+
+Gemini Live Duplex 1 is a full-duplex preview voice model that only works on the Gemini Interactions API, so it has its own vendor. Use `NewGeminiLiveDuplex`, not `NewGeminiLive` (which panics for `models/gemini-live-duplex-1`). Sessions whose `mllm.vendor` is `gemini_duplex` use the preview endpoint with `agora-feature: gemini` for the full lifecycle.
+
+```go
+agent.WithMllm(vendors.NewGeminiLiveDuplex(vendors.GeminiLiveDuplexOptions{
+    APIKey:        googleAPIKey,
+    ThinkingLevel: vendors.GeminiThinkingLevelLow,
+    GoogleSearch:  Agora.Bool(true),
+}))
+```
+
+`Model` defaults to `models/gemini-live-duplex-1` (`GeminiLiveDuplexModelLiveDuplex1`) and accepts any string. `URL` defaults to `wss://generativelanguage.googleapis.com/v1beta/interactions/live` and is always sent. `Voice`, `Language`, `Instructions`, `ThinkingLevel` and `GoogleSearch` are sent in `mllm.params` only when set. `turn_detection` is always `{"mode": "server_vad"}`; `NewGeminiLiveDuplex` panics for any other mode.
+
+Limits: English (en-US) only, server VAD only, no conversation history or text input, prebuilt voices only.
+
+Default body:
+
+```json
+"mllm": {
+  "vendor": "gemini_duplex",
+  "url": "wss://generativelanguage.googleapis.com/v1beta/interactions/live",
+  "api_key": "<google-api-key>",
+  "params": { "model": "models/gemini-live-duplex-1" },
+  "turn_detection": { "mode": "server_vad" }
+}
+```
+
 ## Gemini Live preview models
 
-`gemini-4-live` and `gemini-4-live-translate` run on the preview endpoint behind `agora-feature: gemini`. The SDK detects them from `mllm.params.model` in the resolved body, so `NewGeminiLive` and hand-written configs route the same way. Use the model strings exactly as written, without a `models/` prefix.
+`gemini-4-live`, `gemini-4-live-translate` and `models/gemini-live-1` run on the preview endpoint behind `agora-feature: gemini`. The SDK detects them from `mllm.params.model` in the resolved body, so `NewGeminiLive` and hand-written configs route the same way. Use the model strings exactly as written: `gemini-4-live` and `gemini-4-live-translate` have no `models/` prefix, and `models/gemini-live-1` has it.
 
 | Model | Constant | Notes |
 | ----- | -------- | ----- |
 | `gemini-4-live` | `GeminiLiveModel4Live` | Conversational voice model. Accepts `ThinkingLevel` (`GeminiThinkingLevelLow`, `GeminiThinkingLevelMedium`, `GeminiThinkingLevelHigh`), sent as `mllm.params.thinking_level`. With no level set, the field is omitted and the service default applies. |
 | `gemini-4-live-translate` | `GeminiLiveModel4LiveTranslate` | Live Translate: speech in, translated speech out. Set `TranslateTo` and optionally `EchoTargetLanguage`. |
+| `models/gemini-live-1` | `GeminiLiveModelLive1` | Gemini Live 1 preview voice model. Accepts `ThinkingLevel`, sent as `mllm.params.thinking_level` and omitted when unset. |
+
+Gemini Live Duplex 1 does not run on the `gemini` vendor. See [Gemini Live Duplex](#gemini-live-duplex).
 
 ```go
 agent.WithMllm(vendors.NewGeminiLive(vendors.GeminiLiveOptions{
@@ -284,8 +315,6 @@ agent.WithMllm(vendors.NewGeminiLive(vendors.GeminiLiveOptions{
     EchoTargetLanguage: Agora.Bool(false),
 }))
 ```
-
-The former internal code names were removed without aliases. They are no longer in the model table, so they are not routed to the preview endpoint.
 
 These models follow the GA Gemini 3.8 path exactly. `NewGeminiLive` builds them with the same builder and defaults as `models/gemini-3.8-live` (`https://generativelanguage.googleapis.com`, voice `Puck`, `advanced_features.enable_mllm`, the default `parameters.audio_scenario`), sends the Google credential as top-level `mllm.api_key`, and uses the production `mllm.greeting_message` field. Only the route differs, and it is chosen by model name alone.
 
@@ -303,6 +332,7 @@ These models follow the GA Gemini 3.8 path exactly. `NewGeminiLive` builds them 
 | `models/gemini-3.8-live-extended-thinking` | false | true |
 | `gemini-4-live` | true | true |
 | `gemini-4-live-translate` | true | false |
+| `models/gemini-live-1` | true | true |
 
 Every decision reads it. `GeminiLive.ToConfig` uses the 3.8 builder for any model in the table and sends `thinking_level` only for `extendedThinking` rows, and `RequiredPreviewFeatures` adds `PreviewFeatureGemini` when `mllm.vendor` is `gemini` and the table marks `mllm.params.model` as preview (`IsGeminiLivePreviewModel`). A model missing from the table uses the legacy builder and the production route.
 

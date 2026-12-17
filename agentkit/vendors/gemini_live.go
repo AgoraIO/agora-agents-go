@@ -17,9 +17,12 @@ const GeminiLiveDefaultModel = GeminiLiveModel38Live
 // GeminiLiveModel4Live accepts GeminiLiveOptions.ThinkingLevel.
 // GeminiLiveModel4LiveTranslate is Live Translate: set
 // GeminiLiveOptions.TranslateTo to use it.
+// GeminiLiveModelLive1 is the Gemini Live 1 preview voice model; it accepts
+// ThinkingLevel. The ID is sent with its models/ prefix.
 const (
 	GeminiLiveModel4Live          = "gemini-4-live"
 	GeminiLiveModel4LiveTranslate = "gemini-4-live-translate"
+	GeminiLiveModelLive1          = "models/gemini-live-1"
 )
 
 // geminiLiveModel is one row of the Gemini Live model table.
@@ -42,6 +45,7 @@ var geminiLiveModels = map[string]geminiLiveModel{
 	GeminiLiveModel38LiveExtendedThinking: {extendedThinking: true},
 	GeminiLiveModel4Live:                  {preview: true, extendedThinking: true},
 	GeminiLiveModel4LiveTranslate:         {preview: true},
+	GeminiLiveModelLive1:                  {preview: true, extendedThinking: true},
 }
 
 // geminiLiveModelAliases maps an alternative model name to a row of
@@ -62,6 +66,19 @@ func lookupGeminiLiveModel(model string) (geminiLiveModel, bool) {
 	}
 	entry, ok := geminiLiveModels[model]
 	return entry, ok
+}
+
+// geminiLiveDuplexModels are model IDs served only through the Gemini Live
+// Duplex vendor (NewGeminiLiveDuplex). The gemini vendor does not accept them.
+var geminiLiveDuplexModels = map[string]bool{
+	GeminiLiveDuplexModelLiveDuplex1:                                true,
+	strings.TrimPrefix(GeminiLiveDuplexModelLiveDuplex1, "models/"): true,
+}
+
+// IsGeminiLiveDuplexModel reports whether a model ID, with or without the
+// models/ prefix, must use NewGeminiLiveDuplex instead of NewGeminiLive.
+func IsGeminiLiveDuplexModel(model string) bool {
+	return geminiLiveDuplexModels[strings.TrimSpace(model)]
 }
 
 // IsGeminiLivePreviewModel reports whether a model, or an alias of one, requires

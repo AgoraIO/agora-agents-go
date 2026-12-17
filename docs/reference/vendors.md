@@ -1220,7 +1220,7 @@ Panics if `APIKey` or `URL` is empty, or if `TurnDetection` is nil. Azure OpenAI
 
 ### NewGeminiLive
 
-`NewGeminiLive` supports existing Gemini Live models, both public Gemini 3.8 voice models, and the preview models `gemini-4-live` (`GeminiLiveModel4Live`) and `gemini-4-live-translate` (`GeminiLiveModel4LiveTranslate`). The preview models route to the preview endpoint with `agora-feature: gemini`; every other model ID uses production routing. All use `greeting_message`. `GeminiLivePreviewURL` remains exported for source compatibility only; it does not enable preview routing. See [Preview Endpoint](../guides/preview-endpoint.md).
+`NewGeminiLive` supports existing Gemini Live models, both public Gemini 3.8 voice models, and the preview models `gemini-4-live` (`GeminiLiveModel4Live`), `gemini-4-live-translate` (`GeminiLiveModel4LiveTranslate`), `models/gemini-live-1` (`GeminiLiveModelLive1`, Gemini Live 1). Gemini Live Duplex 1 (`models/gemini-live-duplex-1`) does not work on this vendor: `NewGeminiLive` panics for it, so use [`NewGeminiLiveDuplex`](#newgeminiliveduplex). The preview models route to the preview endpoint with `agora-feature: gemini`; every other model ID uses production routing. All use `greeting_message`. `GeminiLivePreviewURL` remains exported for source compatibility only; it does not enable preview routing. See [Preview Endpoint](../guides/preview-endpoint.md).
 
 <!-- snippet: fragment -->
 ```go
@@ -1235,7 +1235,7 @@ Panics if `APIKey` is empty. An empty `Model` defaults to `models/gemini-3.8-liv
 | ------------------ | -------------------------- | -------- | ------- | ----------- |
 | `APIKey`           | `string`                   | Yes      | —       | Google AI API key |
 | `Model`            | `string`                   | No       | `models/gemini-3.8-live` | Gemini Live model identifier |
-| `ThinkingLevel`    | `string`                   | No       | —       | `low`, `medium`, or `high`; sent as `params.thinking_level` only for `models/gemini-3.8-live-extended-thinking` and `gemini-4-live`, omitted when empty |
+| `ThinkingLevel`    | `string`                   | No       | —       | `low`, `medium`, or `high`; sent as `params.thinking_level` only for `models/gemini-3.8-live-extended-thinking`, `gemini-4-live` and `models/gemini-live-1`, omitted when empty |
 | `LanguageCodes`    | `[]string`                 | No       | —       | 3.8 language codes in `mllm.params.language_codes` |
 | `URL`              | `string`                   | No       | Model-specific endpoint | Custom endpoint; 3.8 defaults to the Gemini Developer API host without preview gateway routing |
 | `Instructions`     | `string`                   | No       | —       | System instruction |
@@ -1251,6 +1251,29 @@ Panics if `APIKey` is empty. An empty `Model` defaults to `models/gemini-3.8-liv
 | `Tools`            | `[]*Agora.LlmTool`          | No       | —       | Inline REST tools exposed to the MLLM |
 | `McpServers`       | `[]*Agora.McpServer`        | No       | —       | MCP servers exposed to the MLLM |
 | `TurnDetection`    | `*Agora.MllmTurnDetection` | No | — | MLLM turn detection configuration; overrides top-level turn detection |
+
+### NewGeminiLiveDuplex
+
+```go
+func NewGeminiLiveDuplex(opts GeminiLiveDuplexOptions) *GeminiLiveDuplex
+```
+
+Gemini Live Duplex 1 preview full-duplex voice model. Sends `mllm.vendor: "gemini_duplex"` (`vendors.MllmVendorGeminiDuplex`) and routes to the preview endpoint with `agora-feature: gemini`. Panics if `APIKey` is empty, `ThinkingLevel` is invalid, or `TurnDetection` has a mode other than `server_vad`. `turn_detection` is always sent as `{"mode": "server_vad"}`. Limits: English (en-US) only, server VAD only, no conversation history or text input, prebuilt voices only.
+
+| Field | Type | Required | Default | Description |
+| ----- | ---- | -------- | ------- | ----------- |
+| `APIKey` | `string` | Yes | — | Google API key, sent as `mllm.api_key` |
+| `Model` | `string` | No | `models/gemini-live-duplex-1` | `mllm.params.model` (`GeminiLiveDuplexModelLiveDuplex1`); any string is accepted |
+| `URL` | `string` | No | `wss://generativelanguage.googleapis.com/v1beta/interactions/live` | `mllm.url` (`GeminiLiveDuplexURL`), always sent |
+| `Voice` | `string` | No | — | Prebuilt voice, `params.voice` |
+| `Language` | `string` | No | — | `params.language` |
+| `Instructions` | `string` | No | — | `params.instructions` |
+| `ThinkingLevel` | `string` | No | — | `low`, `medium`, or `high`; `params.thinking_level`, omitted when empty |
+| `GoogleSearch` | `*bool` | No | — | `params.google_search`, omitted when nil |
+| `GreetingMessage` / `FailureMessage` | `string` | No | — | `mllm.greeting_message` / `mllm.failure_message` |
+| `AdditionalParams` | `map[string]interface{}` | No | — | Extra `mllm.params`; typed options win |
+| `Tools` / `McpServers` | slices | No | — | Same as `NewGeminiLive` |
+| `TurnDetection` | `*Agora.MllmTurnDetection` | No | — | Only `server_vad` (or unset mode); `server_vad_config` is kept |
 
 ### NewXaiGrok
 
