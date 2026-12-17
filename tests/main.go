@@ -51,7 +51,6 @@ func startConversation(ctx context.Context) (string, error) {
 	})
 
 	agent := agentkit.NewAgent(client,
-		agentkit.WithAudioScenario(agentkit.ParametersAudioScenarioChorus),
 		agentkit.WithTurnDetectionConfig(&agentkit.TurnDetectionConfig{
 			Language:        Agora.AsrLanguageEnUs.Ptr(),
 			SpeechThreshold: float64Ptr(0.5),
@@ -83,13 +82,14 @@ func startConversation(ctx context.Context) (string, error) {
 	}))
 
 	session := agent.CreateSession(agentkit.CreateSessionOptions{
-		Name:        fmt.Sprintf("conversation-%d", time.Now().UnixMilli()),
-		Channel:     fmt.Sprintf("demo-channel-%d", time.Now().UnixMilli()),
-		AgentUID:    "123456",
-		RemoteUIDs:  []string{"*"},
-		IdleTimeout: intPtr(30),
-		ExpiresIn:   expiresIn,
-		Debug:       true,
+		AudioScenario: agentkit.AudioScenarioChorus,
+		Name:          fmt.Sprintf("conversation-%d", time.Now().UnixMilli()),
+		Channel:       fmt.Sprintf("demo-channel-%d", time.Now().UnixMilli()),
+		AgentUID:      "123456",
+		RemoteUIDs:    []string{"*"},
+		IdleTimeout:   intPtr(30),
+		ExpiresIn:     expiresIn,
+		Debug:         true,
 	})
 
 	return session.Start(ctx)

@@ -76,7 +76,6 @@ func (a *Agent) toV3Session() (v3.AgentCreate, error) {
 	copyAgent := *a
 	copyBase := *a.base
 	copyBase.Geofence = nil
-	copyBase.AudioScenario = nil
 	if copyBase.Parameters != nil {
 		parameters := *copyBase.Parameters
 		parameters.FarewellConfig = nil
@@ -364,9 +363,6 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 	}
 	if b.RTC != nil {
 		unsupported = append(unsupported, "rtc")
-	}
-	if b.AudioScenario != nil {
-		unsupported = append(unsupported, "audioScenario")
 	}
 	if b.Parameters != nil {
 		m, _ := agentcore.StructToMap(b.Parameters)

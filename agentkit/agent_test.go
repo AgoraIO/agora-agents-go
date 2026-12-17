@@ -27,7 +27,7 @@ func TestSpeakBatchStartRequest(t *testing.T) {
 	parametersJSON, err := json.Marshal(properties["parameters"])
 	require.NoError(t, err)
 	assert.JSONEq(t, `{
-		"speak":{"batch":false},"audio_scenario":"default"
+		"speak":{"batch":false}
 	}`, string(parametersJSON))
 }
 
@@ -38,21 +38,21 @@ func TestSpeakBatchOptionalValues(t *testing.T) {
 		speak    *ParametersSpeak
 		expected string
 	}{
-		{name: "omitted speak", expected: `{"audio_scenario":"chorus"}`},
-		{name: "omitted batch", speak: &SpeakConfig{}, expected: `{"audio_scenario":"chorus","speak":{}}`},
+		{name: "omitted speak", expected: `{}`},
+		{name: "omitted batch", speak: &SpeakConfig{}, expected: `{"speak":{}}`},
 		{
 			name: "false", speak: &SpeakConfig{Batch: Agora.Bool(false)},
-			expected: `{"audio_scenario":"chorus","speak":{"batch":false}}`,
+			expected: `{"speak":{"batch":false}}`,
 		},
 		{
 			name: "true", speak: &SpeakConfig{Batch: Agora.Bool(true)},
-			expected: `{"audio_scenario":"chorus","speak":{"batch":true}}`,
+			expected: `{"speak":{"batch":true}}`,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			agent := NewAgent(testAgoraClient()).WithStt(stubASR).WithLlm(stubLLM).WithTts(stubTTS).
-				WithParameters(&SessionParamsInput{Speak: tt.speak}).WithAudioScenario(ParametersAudioScenarioChorus)
+				WithParameters(&SessionParamsInput{Speak: tt.speak})
 			props, err := agent.ToProperties(basePropertiesOpts())
 			require.NoError(t, err)
 			payload, err := json.Marshal(props.Parameters)

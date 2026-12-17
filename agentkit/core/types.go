@@ -28,13 +28,12 @@ type SilenceConfig struct {
 type SilenceAction string
 
 type SessionParams struct {
-	Speak              *SpeakConfig                                               `json:"speak,omitempty"`
-	FarewellConfig     *FarewellConfig                                            `json:"farewell_config,omitempty"`
-	DataChannel        *ParametersDataChannel                                     `json:"data_channel,omitempty"`
-	EnableMetrics      *bool                                                      `json:"enable_metrics,omitempty"`
-	EnableErrorMessage *bool                                                      `json:"enable_error_message,omitempty"`
-	AudioScenario      *Agora.StartAgentsRequestPropertiesParametersAudioScenario `json:"audio_scenario,omitempty"`
-	OptOut             *bool                                                      `json:"opt_out,omitempty"`
+	Speak              *SpeakConfig           `json:"speak,omitempty"`
+	FarewellConfig     *FarewellConfig        `json:"farewell_config,omitempty"`
+	DataChannel        *ParametersDataChannel `json:"data_channel,omitempty"`
+	EnableMetrics      *bool                  `json:"enable_metrics,omitempty"`
+	EnableErrorMessage *bool                  `json:"enable_error_message,omitempty"`
+	OptOut             *bool                  `json:"opt_out,omitempty"`
 }
 
 // TurnDetectionConfig describes v3 speech boundaries. Language sets pipeline.asr.language.
@@ -82,14 +81,6 @@ type (
 type (
 	FarewellConfig        = Agora.StartAgentsRequestPropertiesParametersFarewellConfig
 	ParametersDataChannel = Agora.StartAgentsRequestPropertiesParametersDataChannel
-)
-
-type ParametersAudioScenario string
-
-const (
-	ParametersAudioScenarioDefault  ParametersAudioScenario = "default"
-	ParametersAudioScenarioChorus   ParametersAudioScenario = "chorus"
-	ParametersAudioScenarioAIServer ParametersAudioScenario = "aiserver"
 )
 
 type (

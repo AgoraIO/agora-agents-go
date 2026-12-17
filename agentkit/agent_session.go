@@ -222,13 +222,6 @@ func newV3AgentSession(agent agentcore.AgentRuntime, client *AgoraClient, opts C
 	session.savedAgentID = savedAgentID
 	if config, ok := agent.(*Agent); ok && config != nil && config.base != nil {
 		base := config.base
-		if session.audioScenario == "" && base.AudioScenario != nil {
-			value := strings.ToLower(string(*base.AudioScenario))
-			if value == "default" {
-				value = "aiserver"
-			}
-			session.audioScenario = value
-		}
 		if session.geofence == nil && base.Geofence != nil {
 			geofence := &v3.Geofence{Area: strings.ToLower(string(base.Geofence.Area))}
 			if base.Geofence.ExcludeArea != nil {

@@ -74,7 +74,6 @@ type BaseAgent struct {
 	Sal                      *SalConfig
 	AdvancedFeatures         *AdvancedFeatures
 	Parameters               *SessionParams
-	AudioScenario            *ParametersAudioScenario
 	Geofence                 *GeofenceConfig
 	RTC                      *RtcConfig
 	FillerWords              *FillerWordsConfig
@@ -197,12 +196,6 @@ func WithTools(enabled bool) AgentOption {
 func WithParameters(params *SessionParams) AgentOption {
 	return func(a *BaseAgent) {
 		a.Parameters = params
-	}
-}
-
-func WithAudioScenario(audioScenario ParametersAudioScenario) AgentOption {
-	return func(a *BaseAgent) {
-		a.AudioScenario = &audioScenario
 	}
 }
 

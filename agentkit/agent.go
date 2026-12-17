@@ -39,7 +39,6 @@ type SilenceConfig = agentcore.SilenceConfig
 type SilenceAction = agentcore.SilenceAction
 type FarewellConfig = agentcore.FarewellConfig
 type ParametersDataChannel = agentcore.ParametersDataChannel
-type ParametersAudioScenario = agentcore.ParametersAudioScenario
 type GeofenceArea = agentcore.GeofenceArea
 type GeofenceExcludeArea = agentcore.GeofenceExcludeArea
 type LlmConfig = agentcore.LlmConfig
@@ -85,12 +84,6 @@ type LlmToolExecutionMode = agentcore.LlmToolExecutionMode
 type LlmToolServer = agentcore.LlmToolServer
 type LlmToolServerMethod = agentcore.LlmToolServerMethod
 type McpServer = agentcore.McpServer
-
-const (
-	ParametersAudioScenarioDefault  ParametersAudioScenario = agentcore.ParametersAudioScenarioDefault
-	ParametersAudioScenarioChorus   ParametersAudioScenario = agentcore.ParametersAudioScenarioChorus
-	ParametersAudioScenarioAIServer ParametersAudioScenario = agentcore.ParametersAudioScenarioAIServer
-)
 
 type AgentOption = agentcore.AgentOption
 type ToPropertiesOptions = agentcore.ToPropertiesOptions
@@ -149,11 +142,8 @@ func WithSalConfig(sal *SalConfig) AgentOption { return agentcore.WithSalConfig(
 func WithAdvancedFeatures(af *AdvancedFeatures) AgentOption {
 	return agentcore.WithAdvancedFeatures(af)
 }
-func WithTools(enabled bool) AgentOption               { return agentcore.WithTools(enabled) }
-func WithParameters(params *SessionParams) AgentOption { return agentcore.WithParameters(params) }
-func WithAudioScenario(audioScenario ParametersAudioScenario) AgentOption {
-	return agentcore.WithAudioScenario(audioScenario)
-}
+func WithTools(enabled bool) AgentOption                { return agentcore.WithTools(enabled) }
+func WithParameters(params *SessionParams) AgentOption  { return agentcore.WithParameters(params) }
 func WithGeofence(gf *GeofenceConfig) AgentOption       { return agentcore.WithGeofence(gf) }
 func WithRtc(rtc *RtcConfig) AgentOption                { return agentcore.WithRtc(rtc) }
 func WithFillerWords(fw *FillerWordsConfig) AgentOption { return agentcore.WithFillerWords(fw) }
@@ -272,12 +262,6 @@ func (a *Agent) WithSessionOptOut(optOut bool) *Agent {
 		clone.Parameters = &SessionParams{}
 	}
 	clone.Parameters.OptOut = &optOut
-	return &Agent{base: clone}
-}
-
-func (a *Agent) WithAudioScenario(audioScenario ParametersAudioScenario) *Agent {
-	clone := a.base.Clone()
-	clone.AudioScenario = &audioScenario
 	return &Agent{base: clone}
 }
 
@@ -503,7 +487,7 @@ func configureCall(session *AgentSession, opts CallOptions) *AgentSession {
 		session.initErr = err
 		return session
 	}
-	if session.geofence != nil || session.audioScenario != "" {
+	if session.geofence != nil {
 		session.initErr = invalidV3("agentkit: telephone calls do not accept RTC configuration")
 	}
 	session.telephony = &copied

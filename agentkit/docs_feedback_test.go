@@ -126,7 +126,7 @@ func TestInlineAndSavedSessionsAfterSave(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := config.CreateSession(CreateSessionOptions{Channel: "room", RemoteUIDs: []string{"2"}}).Start(context.Background()); err != nil {
+	if _, err := config.CreateSession(CreateSessionOptions{Channel: "room", RemoteUIDs: []string{"2"}, AudioScenario: AudioScenarioChorus}).Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	policy := &CallPolicy{EndCall: &EndCallPolicy{OnUserRequest: true}}
@@ -146,6 +146,12 @@ func TestInlineAndSavedSessionsAfterSave(t *testing.T) {
 	}
 	if !strings.HasSuffix(paths[0], "/sessions/ephemeral") || !strings.HasSuffix(paths[1], "/sessions/ephemeral") || !strings.HasSuffix(paths[3], "/sessions") {
 		t.Fatal(paths)
+	}
+	if bodies[0]["transport"].(map[string]any)["audio_scenario"] != AudioScenarioChorus {
+		t.Fatal(bodies[0])
+	}
+	if _, ok := bodies[2]["transport"].(map[string]any)["audio_scenario"]; ok {
+		t.Fatal("unexpected RTC default")
 	}
 	for _, i := range []int{1, 3} {
 		if bodies[i]["labels"].(map[string]any)["team"] != "support" {

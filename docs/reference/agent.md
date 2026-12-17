@@ -118,15 +118,6 @@ func WithSessionOptOut(optOut bool) AgentOption
 
 Sets `parameters.opt_out` for the session start request.
 
-### WithAudioScenario
-
-<!-- snippet: fragment -->
-```go
-func WithAudioScenario(audioScenario ParametersAudioScenario) AgentOption
-```
-
-Sets `parameters.audio_scenario` (`default`, `chorus`, or `aiserver`).
-
 ### WithGeofence
 
 <!-- snippet: fragment -->
@@ -272,15 +263,6 @@ func (a *Agent) WithTools(enabled bool) *Agent
 ```
 
 Enables or disables MCP and inline REST tool invocation by setting `AdvancedFeatures.EnableTools`.
-
-### WithAudioScenario (method)
-
-<!-- snippet: fragment -->
-```go
-func (a *Agent) WithAudioScenario(audioScenario ParametersAudioScenario) *Agent
-```
-
-Sets `parameters.audio_scenario` on immutable agent clones.
 
 ### WithParameters (method)
 

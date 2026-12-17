@@ -130,15 +130,6 @@ func BuildPropertiesMap(profile Profile, base *BaseAgent, opts ToPropertiesOptio
 			return nil, err
 		}
 	}
-	if base.AudioScenario != nil {
-		parameters, ok := propsMap["parameters"].(map[string]interface{})
-		if !ok || parameters == nil {
-			parameters = map[string]interface{}{}
-			propsMap["parameters"] = parameters
-		}
-		parameters["audio_scenario"] = string(*base.AudioScenario)
-	}
-	ensureDefaultAudioScenario(propsMap)
 	if base.Geofence != nil {
 		if err := SetStructMap(propsMap, "geofence", base.Geofence); err != nil {
 			return nil, err
@@ -215,17 +206,6 @@ func BuildPropertiesMap(profile Profile, base *BaseAgent, opts ToPropertiesOptio
 	}
 
 	return propsMap, nil
-}
-
-func ensureDefaultAudioScenario(propsMap map[string]interface{}) {
-	parameters, ok := propsMap["parameters"].(map[string]interface{})
-	if !ok || parameters == nil {
-		parameters = map[string]interface{}{}
-		propsMap["parameters"] = parameters
-	}
-	if v, ok := parameters["audio_scenario"].(string); !ok || v == "" {
-		parameters["audio_scenario"] = string(ParametersAudioScenarioDefault)
-	}
 }
 
 func resolveAsrConfig(profile Profile, base *BaseAgent, turnDetection map[string]interface{}) map[string]interface{} {

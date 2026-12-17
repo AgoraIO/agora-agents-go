@@ -54,7 +54,6 @@ type (
 	SilenceAction                   = agentcore.SilenceAction
 	FarewellConfig                  = agentcore.FarewellConfig
 	ParametersDataChannel           = agentcore.ParametersDataChannel
-	ParametersAudioScenario         = agentcore.ParametersAudioScenario
 	LlmConfig                       = agentcore.LlmConfig
 	MllmConfig                      = agentcore.MllmConfig
 	MllmTurnDetectionConfig         = agentcore.MllmTurnDetectionConfig
@@ -139,11 +138,8 @@ func WithTurnDetectionConfig(cfg *TurnDetectionConfig) AgentOption {
 func WithAdvancedFeatures(cfg *AdvancedFeatures) AgentOption {
 	return agentcore.WithAdvancedFeatures(cfg)
 }
-func WithTools(enabled bool) AgentOption            { return agentcore.WithTools(enabled) }
-func WithParameters(cfg *SessionParams) AgentOption { return agentcore.WithParameters(cfg) }
-func WithAudioScenario(audioScenario ParametersAudioScenario) AgentOption {
-	return agentcore.WithAudioScenario(audioScenario)
-}
+func WithTools(enabled bool) AgentOption                 { return agentcore.WithTools(enabled) }
+func WithParameters(cfg *SessionParams) AgentOption      { return agentcore.WithParameters(cfg) }
 func WithGeofence(cfg *GeofenceConfig) AgentOption       { return agentcore.WithGeofence(cfg) }
 func WithRtc(cfg *RtcConfig) AgentOption                 { return agentcore.WithRtc(cfg) }
 func WithFillerWords(cfg *FillerWordsConfig) AgentOption { return agentcore.WithFillerWords(cfg) }

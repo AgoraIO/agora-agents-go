@@ -12,8 +12,7 @@ var (
 	DataChannelDatastream = base.DataChannelDatastream
 )
 
-var (
-	AudioScenarioDefault  = base.AudioScenarioDefault
+const (
 	AudioScenarioChorus   = base.AudioScenarioChorus
 	AudioScenarioAIServer = base.AudioScenarioAIServer
 )
