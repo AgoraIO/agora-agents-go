@@ -185,6 +185,17 @@ func WithAudioScenario(audioScenario ParametersAudioScenario) AgentOption
 
 Sets `parameters.audio_scenario` (`default`, `chorus`, or `aiserver`).
 
+### WithMllmDirectAudio
+
+<!-- snippet: fragment -->
+```go
+func WithMllmDirectAudio(enabled bool) AgentOption
+```
+
+Sets `parameters.mllm_direct_audio` and sends caller audio straight to the speech-to-speech MLLM. With Rime Prism this takes about 0.35 to 0.5 seconds from the end of speech to the first audio, compared with 0.75 to 1.4 seconds without it. The SDK never sets it automatically.
+
+It applies only when `turn_detection.mode` is `server_vad`, the audio is mono, SAL is off, and the session does not use SIP. It is fixed when the agent starts; an update call cannot change it.
+
 ### WithGeofence
 
 <!-- snippet: fragment -->
@@ -346,6 +357,17 @@ func (a *Agent) WithAudioScenario(audioScenario ParametersAudioScenario) *Agent
 ```
 
 Sets `parameters.audio_scenario` on immutable agent clones.
+
+### WithMllmDirectAudio (method)
+
+<!-- snippet: fragment -->
+```go
+func (a *Agent) WithMllmDirectAudio(enabled bool) *Agent
+```
+
+Sets `parameters.mllm_direct_audio` and sends caller audio straight to the speech-to-speech MLLM. With Rime Prism this takes about 0.35 to 0.5 seconds from the end of speech to the first audio, compared with 0.75 to 1.4 seconds without it. The SDK never sets it automatically.
+
+It applies only when `turn_detection.mode` is `server_vad`, the audio is mono, SAL is off, and the session does not use SIP. It is fixed when the agent starts; an update call cannot change it.
 
 ### WithParameters (method)
 

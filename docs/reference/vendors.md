@@ -1144,6 +1144,46 @@ Soniox Omnio speech-to-speech MLLM, served through Agora's preview endpoint. Sen
 | `Tools`           | `[]*Agora.LlmTool`         | No       | —                                                              | `mllm.tools`                                                            |
 | `McpServers`      | `[]*Agora.McpServer`       | No       | —                                                              | `mllm.mcp_servers`                                                      |
 
+### NewRimePrism
+
+<!-- snippet: fragment -->
+```go
+func NewRimePrism(opts RimePrismOptions) *RimePrism
+```
+
+Rime Prism speech-to-speech MLLM, served through Agora's preview endpoint. Sends `mllm.vendor: "rime"` (`vendors.MllmVendorRime`). Panics with `RimePrism requires APIKey` if `APIKey` is empty or whitespace-only. `mllm.enable` is never sent; the SDK enables the MLLM through `advanced_features.enable_mllm`. Every session with `mllm.vendor: "rime"` routes to the preview endpoint with `agora-feature: avatar-actions`; `tts.vendor: "rime"` (RimeTTS) is unaffected. See [Preview Endpoint](../guides/preview-endpoint.md#rime-prism).
+
+Prism waits for the caller to finish speaking. Short backchannels such as "mm-hm" do not cut its reply, while an interruption such as "wait, stop" does.
+
+#### RimePrismOptions
+
+| Field             | Type                       | Required | Default                              | Wire / description                                                      |
+| ----------------- | -------------------------- | -------- | ------------------------------------ | ----------------------------------------------------------------------- |
+| `APIKey`          | `string`                   | Yes      | —                                    | `mllm.api_key`                                                          |
+| `URL`             | `string`                   | No       | `"wss://prism.api.rime.ai/v1/realtime"` | `mllm.url` (`RimePrismURL`), always sent; empty or whitespace-only uses the default |
+| `Voice`           | `string`                   | No       | `"aurora"`                           | `mllm.params.voice`, always sent; wins over `Params["voice"]`. Defaults to `aurora` when neither `Voice` nor `Params["voice"]` is set (blank values count as unset) |
+| `Instructions`    | `string`                   | No       | —                                    | Optional; first `{"role": "system"}` entry in `mllm.messages`           |
+| `Messages`        | `[]map[string]interface{}` | No       | —                                    | `mllm.messages`, after the `Instructions` message; omitted when both are empty |
+| `GreetingMessage` | `string`                   | No       | —                                    | `mllm.greeting_message`                                                 |
+| `FailureMessage`  | `string`                   | No       | —                                    | `mllm.failure_message`                                                  |
+| `TurnDetection`   | `*Agora.MllmTurnDetection` | No       | `{mode: "server_vad"}`               | `mllm.turn_detection`. `WithMllmDirectAudio` only applies with `server_vad` |
+| `Params`          | `map[string]interface{}`   | No       | —                                    | Extra `mllm.params` entries, sent unchanged; typed fields win           |
+| `Tools`           | `[]*Agora.LlmTool`         | No       | —                                    | `mllm.tools`                                                            |
+| `McpServers`      | `[]*Agora.McpServer`       | No       | —                                    | `mllm.mcp_servers`                                                      |
+
+To cut response latency, enable `parameters.mllm_direct_audio` with `WithMllmDirectAudio(true)`. It sends caller audio straight to Prism, about 0.35 to 0.5 seconds from the end of speech to the first audio, compared with 0.75 to 1.4 seconds without it. It applies only with `turn_detection.mode` `server_vad`, mono audio, SAL off, and no SIP, and it is fixed when the agent starts; an update call cannot change it. The SDK never sets it automatically.
+
+<!-- snippet: fragment -->
+```go
+agent := agentkit.NewAgent(client).
+    WithMllm(vendors.NewRimePrism(vendors.RimePrismOptions{
+        APIKey:          os.Getenv("RIME_API_KEY"),
+        Instructions:    "You are Emma, a friendly assistant.",
+        GreetingMessage: "Hi, I'm Emma. How can I help?",
+    })).
+    WithMllmDirectAudio(true)
+```
+
 ### NewOpenAIGPTLive
 
 GPT Live v3 uses `mllm.vendor: "openai_gpt_live"`, model `gpt-live-1`, and `wss://api.openai.com/v1/live/sessions`. Sessions use the production regional gateway and do not require a preview feature header.

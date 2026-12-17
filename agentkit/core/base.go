@@ -75,6 +75,7 @@ type BaseAgent struct {
 	AdvancedFeatures         *AdvancedFeatures
 	Parameters               *SessionParams
 	AudioScenario            *ParametersAudioScenario
+	MllmDirectAudio          *bool
 	Geofence                 *GeofenceConfig
 	Labels                   map[string]string
 	RTC                      *RtcConfig
@@ -199,6 +200,14 @@ func WithParameters(params *SessionParams) AgentOption {
 func WithAudioScenario(audioScenario ParametersAudioScenario) AgentOption {
 	return func(a *BaseAgent) {
 		a.AudioScenario = &audioScenario
+	}
+}
+
+// WithMllmDirectAudio sets parameters.mllm_direct_audio. See
+// Agent.WithMllmDirectAudio for the constraints.
+func WithMllmDirectAudio(enabled bool) AgentOption {
+	return func(a *BaseAgent) {
+		a.MllmDirectAudio = &enabled
 	}
 }
 

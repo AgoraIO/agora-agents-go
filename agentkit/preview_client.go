@@ -38,6 +38,10 @@ const PreviewFeatureFishAudio = "fish-audio"
 // serves through its preview endpoint.
 const PreviewFeatureSonioxOmnio = "avatar-actions"
 
+// PreviewFeatureRimePrism gates Rime Prism MLLM sessions (mllm.vendor "rime").
+// It does not apply to Rime TTS, which uses the production endpoint.
+const PreviewFeatureRimePrism = "avatar-actions"
+
 // PreviewFeatureGeminiLive is retained for source compatibility with former
 // Gemini preview integrations. Gemini ASR, Live, and TTS use production routing
 // and no longer request this feature.
@@ -139,6 +143,10 @@ func requiredPreviewFeatures(properties map[string]interface{}, previewVendors m
 		// Route every Soniox MLLM through the preview endpoint, whatever the
 		// model, until Agora serves Soniox in production.
 		add(PreviewFeatureSonioxOmnio)
+	} else if vendor == string(vendors.MllmVendorRime) {
+		// Route every Rime Prism MLLM through the preview endpoint. Only
+		// mllm.vendor is checked, so tts.vendor "rime" is unaffected.
+		add(PreviewFeatureRimePrism)
 	}
 	return features
 }
