@@ -446,12 +446,9 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 		}
 	}
 	if turn != nil {
-		td, bad := convertTurnDetection(turn, b.Interruption)
+		td, bad := convertTurnDetection(turn)
 		pipe.TurnDetection = td
 		unsupported = append(unsupported, bad...)
-	} else if b.Interruption != nil {
-		m, _ := agentcore.StructToMap(b.Interruption)
-		pipe.TurnDetection = map[string]any{"interruption": convertInterruption(m)}
 	}
 	if b.Parameters != nil && b.Parameters.SilenceConfig != nil {
 		m, _ := agentcore.StructToMap(b.Parameters.SilenceConfig)
@@ -820,7 +817,7 @@ func credentialFieldName(module, vendor, field string) string {
 	return field
 }
 
-func convertTurnDetection(td *TurnDetectionConfig, interruption *InterruptionConfig) (map[string]any, []string) {
+func convertTurnDetection(td *TurnDetectionConfig) (map[string]any, []string) {
 	out, err := agentcore.StructToMap(td)
 	if err != nil {
 		return nil, []string{"turnDetection"}
@@ -876,37 +873,11 @@ func convertTurnDetection(td *TurnDetectionConfig, interruption *InterruptionCon
 				}
 			}
 		}
-		if !valid || interruption != nil {
+		if !valid {
 			bad = append(bad, "turnDetection.interruption")
 		}
 	}
-	if interruption != nil {
-		im, _ := agentcore.StructToMap(interruption)
-		out["interruption"] = convertInterruption(im)
-	}
 	return out, bad
-}
-func convertInterruption(m map[string]interface{}) map[string]any {
-	mode, _ := m["mode"].(string)
-	if enable, ok := m["enable"].(bool); ok && !enable || mode == "disabled" {
-		out := map[string]any{"mode": "off"}
-		if c, ok := m["disabled_config"].(map[string]interface{}); ok {
-			out["when_off"] = c["strategy"]
-		}
-		return out
-	}
-	if mode == "keywords" {
-		out := map[string]any{"mode": "keywords"}
-		if c, ok := m["keywords_config"].(map[string]interface{}); ok {
-			if v, ok := c["trigger_keywords"]; ok {
-				out["keywords"] = v
-			} else {
-				out["keywords"] = c["triggered_keywords"]
-			}
-		}
-		return out
-	}
-	return map[string]any{"mode": "start_of_speech"}
 }
 
 func savePatch(old v3.Agent, new v3.AgentCreate) (v3.AgentPatch, error) {

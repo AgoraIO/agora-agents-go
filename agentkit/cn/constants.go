@@ -61,14 +61,6 @@ var (
 )
 
 var (
-	InterruptionModeStartOfSpeech = base.InterruptionModeStartOfSpeech
-	InterruptionModeKeywords      = base.InterruptionModeKeywords
-
-	InterruptionDisabledStrategyAppend = base.InterruptionDisabledStrategyAppend
-	InterruptionDisabledStrategyIgnore = base.InterruptionDisabledStrategyIgnore
-)
-
-var (
 	SpeakPriorityInterrupt = base.SpeakPriorityInterrupt
 	SpeakPriorityAppend    = base.SpeakPriorityAppend
 	SpeakPriorityIgnore    = base.SpeakPriorityIgnore

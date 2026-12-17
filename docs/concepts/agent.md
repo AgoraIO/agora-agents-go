@@ -103,7 +103,7 @@ agent := agentkit.NewAgent(client).WithInstructions("You are helpful.").WithLlm(
 | `WithStt(vendor vendors.STT)` | `vendors.STT` interface | Set the STT vendor |
 | `WithMllm(vendor vendors.MLLM)` | `vendors.MLLM` interface | Set the MLLM vendor (for multimodal flow) |
 | `WithAvatar(vendor vendors.Avatar)` | `vendors.Avatar` interface | Set the avatar vendor (validates sample rate) |
-| `WithTurnDetection(td *TurnDetectionConfig)` | Pointer to config | Configure `turn_detection.language` and cascading-flow SOS/EOS detection; use interruption config for interruption behavior |
+| `WithTurnDetection(td *TurnDetectionConfig)` | Pointer to config | Configure `turn_detection.language` and cascading-flow SOS/EOS detection; use `TurnDetectionConfig.Interruption` for interruption behavior |
 | `WithInstructions(instructions string)` | String | Set the agent’s behavioral instructions. |
 | `WithGreeting(text string, options ...GreetingOptions)` | String | Text spoken when a participant joins. |
 | `WithSal(sal *SalConfig)` | Pointer to config | Set SAL configuration |

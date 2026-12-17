@@ -69,7 +69,6 @@ type BaseAgent struct {
 	Avatar                   map[string]interface{}
 	AvatarRequiredSampleRate *SampleRate
 	TurnDetection            *TurnDetectionConfig
-	Interruption             *InterruptionConfig
 	GreetingOptions          GreetingOptions
 	Sal                      *SalConfig
 	AdvancedFeatures         *AdvancedFeatures
@@ -167,12 +166,6 @@ func WithGreeting(text string, options ...GreetingOptions) AgentOption {
 func WithTurnDetectionConfig(td *TurnDetectionConfig) AgentOption {
 	return func(a *BaseAgent) {
 		a.TurnDetection = td
-	}
-}
-
-func WithInterruptionConfig(interruption *InterruptionConfig) AgentOption {
-	return func(a *BaseAgent) {
-		a.Interruption = interruption
 	}
 }
 

@@ -143,24 +143,6 @@ var (
 )
 
 // =============================================================================
-// Interruption configuration constants
-// =============================================================================
-
-var (
-	// InterruptionModeStartOfSpeech triggers interruption when the user starts speaking.
-	InterruptionModeStartOfSpeech = Agora.StartAgentsRequestPropertiesInterruptionModeStartOfSpeech
-
-	// InterruptionModeKeywords triggers interruption only when the user speaks a configured keyword.
-	InterruptionModeKeywords = Agora.StartAgentsRequestPropertiesInterruptionModeKeywords
-
-	// InterruptionDisabledStrategyAppend queues user speech until the agent finishes the current turn (interruption.enable=false).
-	InterruptionDisabledStrategyAppend = Agora.StartAgentsRequestPropertiesInterruptionDisabledConfigStrategyAppend
-
-	// InterruptionDisabledStrategyIgnore drops user speech while the agent is speaking or thinking (interruption.enable=false).
-	InterruptionDisabledStrategyIgnore = Agora.StartAgentsRequestPropertiesInterruptionDisabledConfigStrategyIgnore
-)
-
-// =============================================================================
 // Speak priority constants (used by AgentSession.Say)
 // =============================================================================
 

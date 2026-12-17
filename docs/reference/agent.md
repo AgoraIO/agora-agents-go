@@ -62,16 +62,7 @@ Sets the agent greeting. Choose `each_join` (default) or `first_join` and an opt
 func WithTurnDetectionConfig(td *TurnDetectionConfig) AgentOption
 ```
 
-Sets cascading-flow turn detection configuration. Use `Language` for the Agora interaction language, `StartOfSpeech` and `EndOfSpeech` for SOS/EOS detection, interruption config for interruption behavior, and MLLM vendor `TurnDetection` for MLLM turn detection.
-
-### WithInterruptionConfig
-
-<!-- snippet: fragment -->
-```go
-func WithInterruptionConfig(interruption *InterruptionConfig) AgentOption
-```
-
-Sets unified interruption control using the top-level `interruption` object. Use the `agentkit.InterruptionModeStartOfSpeech` / `InterruptionModeKeywords` and `InterruptionDisabledStrategyAppend` / `InterruptionDisabledStrategyIgnore` convenience constants when populating `InterruptionConfig.Mode` and `InterruptionConfig.DisabledConfig.Strategy`.
+Sets cascading-flow turn detection configuration. Use `Language` for the Agora interaction language, `StartOfSpeech` and `EndOfSpeech` for SOS/EOS detection, `TurnDetectionConfig.Interruption` for interruption behavior, and MLLM vendor `TurnDetection` for MLLM turn detection.
 
 ### WithSalConfig
 
@@ -224,7 +215,7 @@ func (a *Agent) WithAvatar(vendor vendors.Avatar) *Agent
 func (a *Agent) WithTurnDetection(td *TurnDetectionConfig) *Agent
 ```
 
-Sets cascading-flow turn detection configuration. Use `Language` for the Agora interaction language, `StartOfSpeech` and `EndOfSpeech` for SOS/EOS detection, interruption config for interruption behavior, and MLLM vendor `TurnDetection` for MLLM turn detection.
+Sets cascading-flow turn detection configuration. Use `Language` for the Agora interaction language, `StartOfSpeech` and `EndOfSpeech` for SOS/EOS detection, `TurnDetectionConfig.Interruption` for interruption behavior, and MLLM vendor `TurnDetection` for MLLM turn detection.
 
 Example with `pause_state_enabled`:
 
@@ -345,7 +336,6 @@ func (a *Agent) TtsSampleRate() *vendors.SampleRate
 func (a *Agent) AvatarRequiredSampleRate() *vendors.SampleRate
 func (a *Agent) Avatar() map[string]interface{}
 func (a *Agent) TurnDetection() *TurnDetectionConfig
-func (a *Agent) Interruption() *InterruptionConfig
 func (a *Agent) Sal() *SalConfig
 func (a *Agent) AdvancedFeatures() *AdvancedFeatures
 func (a *Agent) Parameters() *SessionParams

@@ -27,8 +27,6 @@ type (
 	StartOfSpeechMode                 = agentcore.StartOfSpeechMode
 	EndOfSpeechConfig                 = agentcore.EndOfSpeechConfig
 	EndOfSpeechMode                   = agentcore.EndOfSpeechMode
-	InterruptionConfig                = agentcore.InterruptionConfig
-	InterruptionMode                  = agentcore.InterruptionMode
 	AdvancedFeatures                  = agentcore.AdvancedFeatures
 	SessionParams                     = agentcore.SessionParams
 	SessionParamsInput                = agentcore.SessionParamsInput
@@ -130,10 +128,6 @@ func WithGreeting(text string, options ...GreetingOptions) AgentOption {
 func WithSessionOptOut(optOut bool) AgentOption { return agentcore.WithSessionOptOut(optOut) }
 func WithTurnDetectionConfig(cfg *TurnDetectionConfig) AgentOption {
 	return agentcore.WithTurnDetectionConfig(cfg)
-}
-
-func WithInterruptionConfig(cfg *InterruptionConfig) AgentOption {
-	return agentcore.WithInterruptionConfig(cfg)
 }
 
 func WithAdvancedFeatures(cfg *AdvancedFeatures) AgentOption {
@@ -241,7 +235,6 @@ func (a *Agent) AvatarRequiredSampleRate() *cnvendors.SampleRate {
 }
 func (a *Agent) Avatar() map[string]interface{}      { return a.base.Avatar }
 func (a *Agent) TurnDetection() *TurnDetectionConfig { return a.base.TurnDetection }
-func (a *Agent) Interruption() *InterruptionConfig   { return a.base.Interruption }
 func (a *Agent) Sal() *SalConfig                     { return a.base.Sal }
 func (a *Agent) AdvancedFeatures() *AdvancedFeatures { return a.base.AdvancedFeatures }
 func (a *Agent) Parameters() *SessionParams          { return a.base.Parameters }

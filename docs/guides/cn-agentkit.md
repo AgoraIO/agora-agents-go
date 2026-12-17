@@ -91,7 +91,7 @@ The CN facade currently supports:
 - Cascading ASR / LLM / TTS flows and Qwen Omni MLLM flows
 - `WithStt`, `WithLlm`, `WithTts`, `WithMllm`, and `WithAvatar` on `cn.Agent`
 - CN-specific STT, LLM, TTS, MLLM, and avatar vendors from `agentkit/cn/vendors`
-- Session-level options via `NewAgent(client, opts...)` such as `WithTurnDetectionConfig`, `WithInterruptionConfig`, `WithAdvancedFeatures`, `WithParameters`, `WithGeofence`, `WithRtc`, and `WithFillerWords`
+- Session-level options via `NewAgent(client, opts...)` such as `WithTurnDetectionConfig`, `WithAdvancedFeatures`, `WithParameters`, `WithGeofence`, `WithRtc`, and `WithFillerWords`
 
 The CN facade does **not** support:
 

@@ -10,7 +10,7 @@ The preview rollout is currently US-only. The SDK does not enforce a region rest
 
 ## Documentation feedback fixes (2026-10-28)
 
-Added explicit ephemeral sessions and outbound `Call` helpers; fixed LLM vendor defaults, managed-model gating, Gemini credentials, ARES keywords/default language, Deepgram credentials and ASR language/endpoint mapping. MiniMax has typed voice/audio options and preserves additional nested settings. Saved-number assignment supports inbound end-call policy. Optional session analysis and both secret-key metadata response shapes are decoded. Platform RTC tokens are generated when an explicit UID and certificate permit it; otherwise server token defaults apply. AgentKit now exposes secret-key types, interruption sub-configs, VAD/semantic constants, and pointer helpers.
+Added explicit ephemeral sessions and outbound `Call` helpers; fixed LLM vendor defaults, managed-model gating, Gemini credentials, ARES keywords/default language, Deepgram credentials and ASR language/endpoint mapping. MiniMax has typed voice/audio options and preserves additional nested settings. Saved-number assignment supports inbound end-call policy. Optional session analysis and both secret-key metadata response shapes are decoded. Platform RTC tokens are generated when an explicit UID and certificate permit it; otherwise server token defaults apply. AgentKit now exposes secret-key types, `TurnInterruption`, VAD/semantic constants, and pointer helpers.
 
 Install the slashless `v3-api-preview` branch or pin its resolved pseudo-version. The Go module remains `/v2`, so a v3 tag is not a compatible module release.
 

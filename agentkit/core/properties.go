@@ -108,11 +108,6 @@ func BuildPropertiesMap(profile Profile, base *BaseAgent, opts ToPropertiesOptio
 	if base.MLLM != nil {
 		propsMap["mllm"] = buildMllmConfigMap(base)
 	}
-	if base.Interruption != nil {
-		if err := SetStructMap(propsMap, "interruption", base.Interruption); err != nil {
-			return nil, err
-		}
-	}
 	if base.Sal != nil {
 		if err := SetStructMap(propsMap, "sal", base.Sal); err != nil {
 			return nil, err

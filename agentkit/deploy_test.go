@@ -291,20 +291,20 @@ func TestV3TurnDetection(t *testing.T) {
 		EndOfSpeech:   &EndOfSpeechConfig{Type: "semantic", PauseStateEnabled: &enabled},
 		Interruption:  &TurnInterruption{Mode: "off", WhenOff: "ignore"},
 	}
-	out, bad := convertTurnDetection(td, nil)
+	out, bad := convertTurnDetection(td)
 	if len(bad) > 0 {
 		t.Fatal(bad)
 	}
 	assertJSONEqual(t, out, `{"start_of_speech":{"type":"semantic","prefix_padding_ms":0},"end_of_speech":{"type":"semantic","pause_state_enabled":false},"interruption":{"mode":"off","when_off":"ignore"}}`)
 	for _, threshold := range []float64{0, 1} {
 		td.SpeechThreshold = &threshold
-		if _, bad := convertTurnDetection(td, nil); len(bad) == 0 {
+		if _, bad := convertTurnDetection(td); len(bad) == 0 {
 			t.Fatal("expected exclusive threshold bounds")
 		}
 	}
 	td.SpeechThreshold = nil
 	td.StartOfSpeech.Type = "manual"
-	if _, bad = convertTurnDetection(td, nil); len(bad) == 0 {
+	if _, bad = convertTurnDetection(td); len(bad) == 0 {
 		t.Fatal("manual accepted timing settings")
 	}
 }
@@ -312,7 +312,7 @@ func TestV3TurnDetection(t *testing.T) {
 func TestConvertTurnMapMaxWaitAcceptsNoTimeoutSentinel(t *testing.T) {
 	build := func(wait float64) (map[string]any, []string) {
 		ms := int(wait)
-		return convertTurnDetection(&TurnDetectionConfig{EndOfSpeech: &EndOfSpeechConfig{Type: EndOfSpeechModeSemantic, MaxWaitMs: &ms}}, nil)
+		return convertTurnDetection(&TurnDetectionConfig{EndOfSpeech: &EndOfSpeechConfig{Type: EndOfSpeechModeSemantic, MaxWaitMs: &ms}})
 	}
 	for _, wait := range []float64{-1, 500} {
 		out, bad := build(wait)

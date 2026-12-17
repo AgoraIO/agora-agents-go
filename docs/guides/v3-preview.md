@@ -69,6 +69,19 @@ pushToTalk := agent.WithTurnDetection(&agentkit.TurnDetectionConfig{
 
 The platform enables RTM automatically. Omit the v2 fields `advanced_features.enable_rtm` and `parameters.data_channel`. The client still sends `manualSOS` on press and `manualEOS` on release through the client toolkit over RTM. Send only the signal for each boundary configured as manual.
 
+## Configure interruptions
+
+Move the policy from `WithInterruption()` into the same turn detection configuration as the speech boundaries. Each builder call replaces the whole turn detection configuration. The standalone `WithInterruptionConfig` option is also removed.
+
+```go
+support := agent.WithTurnDetection(&agentkit.TurnDetectionConfig{
+    StartOfSpeech: &agentkit.StartOfSpeechConfig{Type: "vad"},
+    Interruption: &agentkit.TurnInterruption{Mode: "keywords", Keywords: []string{"stop", "wait"}},
+})
+```
+
+The default mode, `start_of_speech`, allows any speech to interrupt. Use `keywords` for specific phrases or `off` to prevent interruptions. In `off` mode, set `WhenOff` to `append` (the default) to process speech after the reply or `ignore` to discard it. Saved and ephemeral agents send this policy under `pipeline.turn_detection.interruption`.
+
 ## Configure the greeting
 
 Use `agent.WithGreeting("Hello {{name}}!", agentkit.GreetingOptions{On: agentkit.FirstJoin, DelayMs: 500})` on a builder that declares the `name` variable. For fixed text, pass only the message. Omit the greeting to stay silent. This setting belongs to the agent and survives changes to the model provider.
@@ -381,6 +394,6 @@ if err != nil { return err }
 
 For Platform RTC sessions, an explicit token is preserved. When a nonzero agent UID and App Certificate are available, AgentKit generates the RTC token using its existing token helpers. With an omitted or auto-assigned UID, it leaves token generation to the service. Generated tokens are retained for keyed retries so the request body stays stable; a new unkeyed session after a successful session refreshes the generated token, while failed start retries keep it.
 
-`SecretSet.Keys` contains `SecretKey` values with optional `CreateTS`/`UpdateTS`; the client also accepts the rollout-era array of plain names and normalizes each name to `SecretKey{Key: name}`. `SecretKeyWrite`, `SecretKeyOptions`, interruption sub-configurations, VAD/semantic constants, and pointer helpers are available from `agentkit`.
+`SecretSet.Keys` contains `SecretKey` values with optional `CreateTS`/`UpdateTS`; the client also accepts the rollout-era array of plain names and normalizes each name to `SecretKey{Key: name}`. `SecretKeyWrite`, `SecretKeyOptions`, `TurnInterruption`, VAD/semantic constants, and pointer helpers are available from `agentkit`.
 
 Provider mapping uses explicit vendor defaults. OpenAI managed-model availability is validated by the service rather than a hardcoded SDK list. MiniMax exposes `Speed`, `Volume`, `Pitch`, `Emotion`, `SampleRate`, `Bitrate`, `Format`, and `Channel`, merging typed fields with `AdditionalParams`; the Platform adapter supplies a default speed of 1. Gemini credentials stay in `credential.fields.api_key` on Platform requests, and HeyGen maps to `liveavatar`. Bedrock accepts either `APIKey` or the existing access-key pair using vendor `amazon`; the two credential forms cannot be combined.

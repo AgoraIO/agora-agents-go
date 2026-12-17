@@ -60,11 +60,6 @@ type (
 )
 
 type (
-	InterruptionConfig = Agora.StartAgentsRequestPropertiesInterruption
-	InterruptionMode   = Agora.StartAgentsRequestPropertiesInterruptionMode
-)
-
-type (
 	McpServersItem = map[string]interface{}
 )
 

@@ -31,8 +31,6 @@ type StartOfSpeechConfig = agentcore.StartOfSpeechConfig
 type StartOfSpeechMode = agentcore.StartOfSpeechMode
 type EndOfSpeechConfig = agentcore.EndOfSpeechConfig
 type EndOfSpeechMode = agentcore.EndOfSpeechMode
-type InterruptionConfig = agentcore.InterruptionConfig
-type InterruptionMode = agentcore.InterruptionMode
 type RTCEncryption = v3.RTCEncryption
 type SessionGeofence = v3.Geofence
 type SessionDataPolicy = v3.DataPolicy
@@ -140,9 +138,6 @@ func WithSessionOptOut(optOut bool) AgentOption { return agentcore.WithSessionOp
 func WithTurnDetectionConfig(td *TurnDetectionConfig) AgentOption {
 	return agentcore.WithTurnDetectionConfig(td)
 }
-func WithInterruptionConfig(interruption *InterruptionConfig) AgentOption {
-	return agentcore.WithInterruptionConfig(interruption)
-}
 func WithSalConfig(sal *SalConfig) AgentOption { return agentcore.WithSalConfig(sal) }
 func WithAdvancedFeatures(af *AdvancedFeatures) AgentOption {
 	return agentcore.WithAdvancedFeatures(af)
@@ -210,12 +205,6 @@ func (a *Agent) WithAvatar(vendor agentcore.AvatarVendorConfig) *Agent {
 func (a *Agent) WithTurnDetection(td *TurnDetectionConfig) *Agent {
 	clone := a.base.Clone()
 	clone.TurnDetection = td
-	return &Agent{base: clone}
-}
-
-func (a *Agent) WithInterruption(interruption *InterruptionConfig) *Agent {
-	clone := a.base.Clone()
-	clone.Interruption = interruption
 	return &Agent{base: clone}
 }
 
@@ -335,7 +324,6 @@ func (a *Agent) AvatarRequiredSampleRate() *vendors.SampleRate {
 }
 func (a *Agent) Avatar() map[string]interface{}      { return a.base.Avatar }
 func (a *Agent) TurnDetection() *TurnDetectionConfig { return a.base.TurnDetection }
-func (a *Agent) Interruption() *InterruptionConfig   { return a.base.Interruption }
 func (a *Agent) Sal() *SalConfig                     { return a.base.Sal }
 func (a *Agent) AdvancedFeatures() *AdvancedFeatures { return a.base.AdvancedFeatures }
 func (a *Agent) Parameters() *SessionParams          { return a.base.Parameters }
@@ -482,9 +470,6 @@ func Bool(value bool) *bool          { return &value }
 func Int(value int) *int             { return &value }
 func Float64(value float64) *float64 { return &value }
 func String(value string) *string    { return &value }
-
-type InterruptionKeywordsConfig = Agora.StartAgentsRequestPropertiesInterruptionKeywordsConfig
-type InterruptionDisabledConfig = Agora.StartAgentsRequestPropertiesInterruptionDisabledConfig
 
 type CallPolicy = v3.CampaignCallPolicy
 type EndCallPolicy = v3.CampaignEndCallPolicy
