@@ -147,6 +147,7 @@ func WithParameters(params *SessionParams) AgentOption { return agentcore.WithPa
 func WithAudioScenario(audioScenario ParametersAudioScenario) AgentOption {
 	return agentcore.WithAudioScenario(audioScenario)
 }
+func WithMllmDirectAudio(enabled bool) AgentOption      { return agentcore.WithMllmDirectAudio(enabled) }
 func WithGeofence(gf *GeofenceConfig) AgentOption       { return agentcore.WithGeofence(gf) }
 func WithLabels(labels map[string]string) AgentOption   { return agentcore.WithLabels(labels) }
 func WithRtc(rtc *RtcConfig) AgentOption                { return agentcore.WithRtc(rtc) }
@@ -283,6 +284,20 @@ func (a *Agent) WithSessionOptOut(optOut bool) *Agent {
 func (a *Agent) WithAudioScenario(audioScenario ParametersAudioScenario) *Agent {
 	clone := a.base.Clone()
 	clone.AudioScenario = &audioScenario
+	return &Agent{base: clone}
+}
+
+// WithMllmDirectAudio sets parameters.mllm_direct_audio, which sends caller
+// audio straight to the speech-to-speech MLLM (for Rime Prism, about 0.35 to
+// 0.5 seconds from end of speech to first audio, compared with 0.75 to 1.4
+// seconds without it). It is never set automatically.
+//
+// It applies only when the MLLM turn_detection.mode is server_vad, the audio is
+// mono, SAL is off, and the session does not use SIP. It is fixed when the
+// agent starts; an update call cannot change it.
+func (a *Agent) WithMllmDirectAudio(enabled bool) *Agent {
+	clone := a.base.Clone()
+	clone.MllmDirectAudio = &enabled
 	return &Agent{base: clone}
 }
 

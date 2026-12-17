@@ -102,6 +102,14 @@ func BuildPropertiesMap(profile Profile, base *BaseAgent, opts ToPropertiesOptio
 		}
 		parameters["audio_scenario"] = string(*base.AudioScenario)
 	}
+	if base.MllmDirectAudio != nil {
+		parameters, ok := propsMap["parameters"].(map[string]interface{})
+		if !ok || parameters == nil {
+			parameters = map[string]interface{}{}
+			propsMap["parameters"] = parameters
+		}
+		parameters["mllm_direct_audio"] = *base.MllmDirectAudio
+	}
 	ensureDefaultAudioScenario(propsMap)
 	if base.Geofence != nil {
 		if err := SetStructMap(propsMap, "geofence", base.Geofence); err != nil {

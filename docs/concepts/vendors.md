@@ -91,6 +91,8 @@ agent := agentkit.NewAgent(client).WithLlm(llm)
 | `NewSonioxTTS` | `SonioxTTSOptions` | `APIKey` |
 | `NewSpekoTTS` | `SpekoTTSOptions` | `APIKey`, `SampleRate` |
 
+`NewGradiumTTS` also supports two voices through `Speakers`; those sessions use the [preview endpoint](../guides/preview-endpoint.md#gradium-two-voice-tts).
+
 `NewGenericTTS` is available in both `agentkit/vendors` and `agentkit/cn/vendors`. The required `URL` must be an absolute HTTP or HTTPS URL; other schemes are currently rejected. Supported URLs serialize with `vendor: "generic_http"`. All other fields are optional, and `AdditionalParams` forwards provider-specific values under `tts.params`; explicitly set named fields take precedence over matching additional parameters.
 
 <!-- snippet: fragment -->
@@ -169,6 +171,7 @@ agent = agent.WithStt(stt)
 | `NewOpenAIRealtime` | `OpenAIRealtimeOptions` | `APIKey` | `gpt-4o-realtime-preview` |
 | `NewFishAudioRealtime` | `FishAudioRealtimeOptions` | `APIKey`, `Voice` | `realtime-1-mini` (preview; sends `vendor: openai`) |
 | `NewSonioxOmnio` | `SonioxOmnioOptions` | `APIKey` | `omnio-v1` (served through the preview endpoint; sends `vendor: soniox`) |
+| `NewRimePrism` | `RimePrismOptions` | `APIKey` | voice `aurora` (served through the preview endpoint; sends `vendor: rime`) |
 | `NewGeminiLiveDuplex` | `GeminiLiveDuplexOptions` | `APIKey` | `models/gemini-live-duplex-1` (preview; sends `vendor: gemini_duplex`) |
 | `NewOpenAIGPTLive` | `OpenAIGPTLiveOptions` | `APIKey` | `gpt-live-1` |
 | `NewAzureOpenAIRealtime` (global) | `AzureOpenAIRealtimeOptions` | `APIKey`, `URL`, `TurnDetection` | — |

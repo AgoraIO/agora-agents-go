@@ -597,10 +597,32 @@ Panics if `APIKey` is empty. Available only in `github.com/AgoraIO/agora-agents-
 | `APIKey` | `string` | Yes | Gradium API key |
 | `URL` | `string` | No | WebSocket endpoint for streaming TTS output |
 | `ModelName` | `string` | No | Gradium TTS model name |
-| `VoiceID` | `string` | No | Gradium voice identifier |
+| `VoiceID` | `string` | No | Gradium voice identifier. Cannot be combined with `Speakers` |
+| `Speakers` | `[]GradiumSpeaker` | No | Two-voice speakers, sent in order as `tts.params.speakers`. Routes the session to the preview endpoint |
 | `SampleRate` | `*SampleRate` | No | Output sample rate |
 | `AdditionalParams` | `map[string]interface{}` | No | Additional provider parameters forwarded under `tts.params` |
 | `SkipPatterns` | `[]int` | No | Patterns to skip |
+
+#### GradiumSpeaker
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `Name` | `string` | Yes | Speaker name the LLM writes in braces (`name`) |
+| `VoiceID` | `string` | Yes | Gradium voice identifier for this speaker (`voice_id`) |
+
+The LLM writes the speaker name in braces before each speaker's words, such as `{Harper} Hi! {Nolan} Hello.`; a tag sets the voice until the next tag, and each reply starts with the first speaker. `NewGradiumTTS` panics when `Speakers` is a non-nil empty slice, when a `Name` or `VoiceID` is blank, when names are not unique (case-sensitive), when a name contains `{` or `}`, or when `VoiceID` is also set. Sessions with speakers route to the preview endpoint with `agora-feature: avatar-actions`; single-voice Gradium stays on production. See [Preview endpoint](../guides/preview-endpoint.md#gradium-two-voice-tts) for a full example.
+
+<!-- snippet: fragment -->
+```go
+tts := vendors.NewGradiumTTS(vendors.GradiumTTSOptions{
+    APIKey: os.Getenv("GRADIUM_API_KEY"),
+    Speakers: []vendors.GradiumSpeaker{
+        {Name: "Harper", VoiceID: "<harper-voice-id>"},
+        {Name: "Nolan", VoiceID: "<nolan-voice-id>"},
+    },
+})
+// LLM system prompt: "Write {Harper} or {Nolan} before each speaker's words."
+```
 
 ### NewMistralTTS
 
@@ -1143,6 +1165,46 @@ Soniox Omnio speech-to-speech MLLM, served through Agora's preview endpoint. Sen
 | `Params`          | `map[string]interface{}`   | No       | —                                                              | Extra `mllm.params` entries, sent unchanged; typed fields win. Must not contain `turn_detection` or `input_audio_transcription` |
 | `Tools`           | `[]*Agora.LlmTool`         | No       | —                                                              | `mllm.tools`                                                            |
 | `McpServers`      | `[]*Agora.McpServer`       | No       | —                                                              | `mllm.mcp_servers`                                                      |
+
+### NewRimePrism
+
+<!-- snippet: fragment -->
+```go
+func NewRimePrism(opts RimePrismOptions) *RimePrism
+```
+
+Rime Prism speech-to-speech MLLM, served through Agora's preview endpoint. Sends `mllm.vendor: "rime"` (`vendors.MllmVendorRime`). Panics with `RimePrism requires APIKey` if `APIKey` is empty or whitespace-only. `mllm.enable` is never sent; the SDK enables the MLLM through `advanced_features.enable_mllm`. Every session with `mllm.vendor: "rime"` routes to the preview endpoint with `agora-feature: avatar-actions`; `tts.vendor: "rime"` (RimeTTS) is unaffected. See [Preview Endpoint](../guides/preview-endpoint.md#rime-prism).
+
+Prism waits for the caller to finish speaking. Short backchannels such as "mm-hm" do not cut its reply, while an interruption such as "wait, stop" does.
+
+#### RimePrismOptions
+
+| Field             | Type                       | Required | Default                              | Wire / description                                                      |
+| ----------------- | -------------------------- | -------- | ------------------------------------ | ----------------------------------------------------------------------- |
+| `APIKey`          | `string`                   | Yes      | —                                    | `mllm.api_key`                                                          |
+| `URL`             | `string`                   | No       | `"wss://prism.api.rime.ai/v1/realtime"` | `mllm.url` (`RimePrismURL`), always sent; empty or whitespace-only uses the default |
+| `Voice`           | `string`                   | No       | `"aurora"`                           | `mllm.params.voice`, always sent; wins over `Params["voice"]`. Defaults to `aurora` when neither `Voice` nor `Params["voice"]` is set (blank values count as unset) |
+| `Instructions`    | `string`                   | No       | —                                    | Optional; first `{"role": "system"}` entry in `mllm.messages`           |
+| `Messages`        | `[]map[string]interface{}` | No       | —                                    | `mllm.messages`, after the `Instructions` message; omitted when both are empty |
+| `GreetingMessage` | `string`                   | No       | —                                    | `mllm.greeting_message`                                                 |
+| `FailureMessage`  | `string`                   | No       | —                                    | `mllm.failure_message`                                                  |
+| `TurnDetection`   | `*Agora.MllmTurnDetection` | No       | `{mode: "server_vad"}`               | `mllm.turn_detection`. `WithMllmDirectAudio` only applies with `server_vad` |
+| `Params`          | `map[string]interface{}`   | No       | —                                    | Extra `mllm.params` entries, sent unchanged; typed fields win           |
+| `Tools`           | `[]*Agora.LlmTool`         | No       | —                                    | `mllm.tools`                                                            |
+| `McpServers`      | `[]*Agora.McpServer`       | No       | —                                    | `mllm.mcp_servers`                                                      |
+
+To cut response latency, enable `parameters.mllm_direct_audio` with `WithMllmDirectAudio(true)`. It sends caller audio straight to Prism, about 0.35 to 0.5 seconds from the end of speech to the first audio, compared with 0.75 to 1.4 seconds without it. It applies only with `turn_detection.mode` `server_vad`, mono audio, SAL off, and no SIP, and it is fixed when the agent starts; an update call cannot change it. The SDK never sets it automatically.
+
+<!-- snippet: fragment -->
+```go
+agent := agentkit.NewAgent(client).
+    WithMllm(vendors.NewRimePrism(vendors.RimePrismOptions{
+        APIKey:          os.Getenv("RIME_API_KEY"),
+        Instructions:    "You are Emma, a friendly assistant.",
+        GreetingMessage: "Hi, I'm Emma. How can I help?",
+    })).
+    WithMllmDirectAudio(true)
+```
 
 ### NewOpenAIGPTLive
 

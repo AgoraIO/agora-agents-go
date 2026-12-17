@@ -2,6 +2,7 @@ package agentkit
 
 import (
 	"net/http"
+	"reflect"
 	"strings"
 
 	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
@@ -37,6 +38,15 @@ const PreviewFeatureFishAudio = "fish-audio"
 // PreviewFeatureSonioxOmnio gates Soniox Omnio MLLM sessions, which Agora
 // serves through its preview endpoint.
 const PreviewFeatureSonioxOmnio = "avatar-actions"
+
+// PreviewFeatureRimePrism gates Rime Prism MLLM sessions (mllm.vendor "rime").
+// It does not apply to Rime TTS, which uses the production endpoint.
+const PreviewFeatureRimePrism = "avatar-actions"
+
+// PreviewFeatureGradiumSpeakers gates Gradium two-voice TTS sessions
+// (tts.vendor "gradium" with a non-empty tts.params.speakers list).
+// Single-voice Gradium uses the production endpoint.
+const PreviewFeatureGradiumSpeakers = "avatar-actions"
 
 // PreviewFeatureGeminiLive is retained for source compatibility with former
 // Gemini preview integrations. Gemini ASR, Live, and TTS use production routing
@@ -139,6 +149,28 @@ func requiredPreviewFeatures(properties map[string]interface{}, previewVendors m
 		// Route every Soniox MLLM through the preview endpoint, whatever the
 		// model, until Agora serves Soniox in production.
 		add(PreviewFeatureSonioxOmnio)
+	} else if vendor == string(vendors.MllmVendorRime) {
+		// Route every Rime Prism MLLM through the preview endpoint. Only
+		// mllm.vendor is checked, so tts.vendor "rime" is unaffected.
+		add(PreviewFeatureRimePrism)
+	}
+	if hasGradiumSpeakers(properties) {
+		// Two-voice Gradium is served only by the preview endpoint.
+		add(PreviewFeatureGradiumSpeakers)
 	}
 	return features
+}
+
+// hasGradiumSpeakers reports whether tts.vendor is "gradium" and
+// tts.params.speakers is a non-empty list of any element type, so
+// hand-written configs are matched as well as GradiumTTS output.
+func hasGradiumSpeakers(properties map[string]interface{}) bool {
+	tts, _ := properties["tts"].(map[string]interface{})
+	if vendor, _ := tts["vendor"].(string); vendor != "gradium" {
+		return false
+	}
+	params, _ := tts["params"].(map[string]interface{})
+	speakers := reflect.ValueOf(params["speakers"])
+	kind := speakers.Kind()
+	return (kind == reflect.Slice || kind == reflect.Array) && speakers.Len() > 0
 }
