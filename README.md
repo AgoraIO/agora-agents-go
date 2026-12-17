@@ -224,7 +224,7 @@ If you want to bring your own vendor credentials instead of using Agora-managed 
 
 ## MLLM (Realtime / Multimodal)
 
-Use `WithMllm()` for OpenAI Realtime, Gemini Live, Vertex AI, or xAI Grok. No STT, LLM, or TTS vendor is needed when MLLM mode is enabled.
+Use `WithMllm()` for OpenAI Realtime, Gemini Live, Vertex AI, xAI Grok, or a preview speech-to-speech model such as Rime Prism, Soniox Omnio, Fish Audio Realtime, or Gemini Live Duplex (see [Preview providers](#preview-providers)). No STT, LLM, or TTS vendor is needed when MLLM mode is enabled.
 
 ```go
 agent := agentkit.NewAgent(client).WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{
@@ -237,6 +237,46 @@ agent := agentkit.NewAgent(client).WithMllm(vendors.NewOpenAIRealtime(vendors.Op
 See the [MLLM Flow guide](./docs/guides/mllm-flow.md) for full examples with Gemini Live, Vertex AI, and xAI Grok.
 
 > Avatars are not supported with MLLM. The avatar publisher requires the cascading ASR + LLM + TTS pipeline; combining `WithMllm()` with `WithAvatar()` returns an error from `Agent.ToProperties()` and `AgentSession.Start()`.
+
+## Preview providers
+
+Some providers are served through Agora's preview endpoint. `AgentSession` detects them from the resolved start request and routes the whole session lifecycle there with the matching `agora-feature` header, so no extra setup is needed. All other vendors use the production endpoint.
+
+| Provider | AgentKit API | Routed to preview when | `agora-feature` |
+|---|---|---|---|
+| Gemini Live preview models | `NewGeminiLive` with `gemini-4-live`, `gemini-4-live-translate`, or `models/gemini-live-1` | `mllm.params.model` is a preview model | `gemini` |
+| Gemini Live Duplex 1 | `NewGeminiLiveDuplex` | `mllm.vendor` is `gemini_duplex` | `gemini` |
+| Gemini ASR preview models | `NewGeminiSTT` with `gemini-transcribe-live-1` or `gemini-transcribe-1` | the ASR model is a preview model | `gemini` |
+| Fish Audio Realtime-1 Mini | `NewFishAudioRealtime` | `mllm.url` is `wss://api.fish.audio/v1/realtime` and the model is `realtime-1-mini` | `fish-audio` |
+| Soniox Omnio | `NewSonioxOmnio` | `mllm.vendor` is `soniox` | `avatar-actions` |
+| Rime Prism | `NewRimePrism` | `mllm.vendor` is `rime` | `avatar-actions` |
+| Gradium two-voice TTS | `NewGradiumTTS` with `Speakers` | `tts.vendor` is `gradium` and `tts.params.speakers` is non-empty | `avatar-actions` |
+
+Rime Prism is a speech-to-speech MLLM. `WithMllmDirectAudio(true)` streams caller audio straight to the model for lower latency. Each Rime API key supports one concurrent session.
+
+```go
+agent := agentkit.NewAgent(client).
+    WithMllm(vendors.NewRimePrism(vendors.RimePrismOptions{
+        APIKey:          os.Getenv("RIME_API_KEY"),
+        Instructions:    "You are a friendly voice assistant.",
+        GreetingMessage: "Hi! How can I help?",
+    })).
+    WithMllmDirectAudio(true)
+```
+
+Gradium two-voice TTS speaks two voices in one reply. Prompt the LLM to write the speaker's name in braces before each speaker's words, such as `{Harper} Hi! {Nolan} Hello.` Single-voice Gradium stays on the production endpoint.
+
+```go
+tts := vendors.NewGradiumTTS(vendors.GradiumTTSOptions{
+    APIKey: os.Getenv("GRADIUM_API_KEY"),
+    Speakers: []vendors.GradiumSpeaker{
+        {Name: "Harper", VoiceID: "<harper-voice-id>"},
+        {Name: "Nolan", VoiceID: "<nolan-voice-id>"},
+    },
+})
+```
+
+See the [Preview Endpoint guide](./docs/guides/preview-endpoint.md) for the full request bodies, validation rules, and how to stop a preview agent by ID.
 
 ## Avatars
 
@@ -253,6 +293,7 @@ See the [Avatar Integration guide](./docs/guides/avatars.md) for sample-rate req
 - [BYOK Guide](./docs/guides/byok.md)
 - [Regional Routing](./docs/guides/regional-routing.md)
 - [MLLM Flow](./docs/guides/mllm-flow.md)
+- [Preview Endpoint](./docs/guides/preview-endpoint.md)
 - [Low-Level API](./docs/guides/low-level-api.md)
 
 ## Reference

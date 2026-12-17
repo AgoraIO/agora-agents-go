@@ -223,6 +223,8 @@ Use `session.Stop(ctx)` from a running session. When you only have the agent ID,
 
 Use `NewRimePrism` with your Rime API key. Rime Prism is a speech-to-speech model that waits for the caller to finish speaking. Short backchannels such as "mm-hm" do not cut its reply, while an interruption such as "wait, stop" does. Agora serves it through the preview endpoint.
 
+Each Rime API key supports one concurrent Prism session. Stop a session before you start another with the same key, or use a separate key for each concurrent session.
+
 <!-- snippet: fragment -->
 ```go
 enableRTM := true

@@ -46,7 +46,6 @@ const PreviewFeatureRimePrism = "avatar-actions"
 // PreviewFeatureGradiumSpeakers gates Gradium two-voice TTS sessions
 // (tts.vendor "gradium" with a non-empty tts.params.speakers list).
 // Single-voice Gradium uses the production endpoint.
-// The header value is provisional and needs confirming with Agora.
 const PreviewFeatureGradiumSpeakers = "avatar-actions"
 
 // PreviewFeatureGeminiLive is retained for source compatibility with former
