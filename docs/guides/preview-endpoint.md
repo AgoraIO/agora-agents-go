@@ -17,6 +17,7 @@ OpenAI GPT Live, Gemini TTS, and Gemini Live MLLM models use the production endp
 Select one of the [Gemini ASR preview models](#gemini-asr-preview-models) to use the preview endpoint for Gemini ASR.
 Use [Fish Realtime-1 Mini](#fish-realtime-1-mini) for speech-to-speech over the OpenAI Realtime protocol.
 Use [Soniox Omnio](#soniox-omnio) for Soniox speech-to-speech.
+Use [Rime Prism](#rime-prism) for Rime speech-to-speech.
 
 ```go
 agent := agentkit.NewAgent(client).WithMllm(
@@ -51,6 +52,7 @@ agora-feature: <feature-name>
 | `PreviewFeatureGemini`     | `gemini`        |
 | `PreviewFeatureFishAudio`  | `fish-audio`    |
 | `PreviewFeatureSonioxOmnio` | `avatar-actions` |
+| `PreviewFeatureRimePrism` | `avatar-actions` |
 
 `PreviewFeatureGemini` gates the Gemini ASR and Gemini Live MLLM preview models.
 `PreviewFeatureGeminiLive`, `PreviewFeatureLiveModels`, and `GeminiLivePreviewURL` remain exported for source compatibility. Gemini TTS and non-preview Live, as well as
@@ -214,6 +216,51 @@ The session starts with `POST https://us-west-1-preview.ai.agora.io/api/conversa
 The SDK sends `agora-feature: avatar-actions` for the full session lifecycle whenever the resolved start request has `mllm.vendor` set to `soniox`, whatever the model. Hand-written MLLM configurations use the same rule. Every Soniox MLLM session uses the preview endpoint until Agora serves Soniox in production.
 
 Use `session.Stop(ctx)` from a running session. When you only have the agent ID, pass `client.PreviewRequestOptions(agentkit.PreviewFeatureSonioxOmnio)` to the generated `Agents.Get` or `Agents.Stop` call. [Request options example](#the-header-is-not-overridable)
+
+## Rime Prism
+
+Use `NewRimePrism` with your Rime API key. Rime Prism is a speech-to-speech model that waits for the caller to finish speaking. Short backchannels such as "mm-hm" do not cut its reply, while an interruption such as "wait, stop" does. Agora serves it through the preview endpoint.
+
+<!-- snippet: fragment -->
+```go
+enableRTM := true
+agent := agentkit.NewAgent(client).
+    WithMllm(vendors.NewRimePrism(vendors.RimePrismOptions{
+        APIKey:          os.Getenv("RIME_API_KEY"),
+        Instructions:    "You are Emma, a friendly assistant.",
+        GreetingMessage: "Hi, I'm Emma. How can I help?",
+    })).
+    WithAdvancedFeatures(&agentkit.AdvancedFeatures{EnableRtm: &enableRTM}).
+    WithMllmDirectAudio(true)
+session := agent.CreateSession(agentkit.CreateSessionOptions{
+    Channel: "demo", AgentUID: "1", RemoteUIDs: []string{"100"},
+})
+agentID, err := session.Start(ctx)
+```
+
+The session starts with `POST https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent/v2/projects/<appid>/join` and the header `agora-feature: avatar-actions`. The start body contains:
+
+```json
+"parameters": { "mllm_direct_audio": true },
+"advanced_features": { "enable_rtm": true, "enable_mllm": true },
+"mllm": {
+  "vendor": "rime",
+  "url": "wss://prism.api.rime.ai/v1/realtime",
+  "api_key": "<rime-api-key>",
+  "greeting_message": "Hi, I'm Emma. How can I help?",
+  "messages": [ { "role": "system", "content": "You are Emma, a friendly assistant." } ],
+  "params": { "voice": "aurora" },
+  "turn_detection": { "mode": "server_vad" }
+}
+```
+
+`Voice` is always sent as `mllm.params.voice` and wins over `Params["voice"]`; it defaults to `aurora` when neither is set. `URL` defaults to `wss://prism.api.rime.ai/v1/realtime` (`vendors.RimePrismURL`) and is always sent. Empty or whitespace-only `Voice` and `URL` values use the defaults. `Instructions` is optional; when set it becomes the first `system` message in `mllm.messages`, before any `Messages`, and `mllm.messages` is omitted when both are empty. `TurnDetection` defaults to `{mode: "server_vad"}`. The SDK never sends `mllm.enable`. `Params` entries are sent in `mllm.params` unchanged; typed options win on conflict.
+
+`WithMllmDirectAudio(true)` sets `parameters.mllm_direct_audio`, which sends caller audio straight to Prism. The time from the end of speech to the first audio is about 0.35 to 0.5 seconds, compared with 0.75 to 1.4 seconds without it. It applies only when `turn_detection.mode` is `server_vad`, the audio is mono, SAL is off, and the session does not use SIP. It is fixed when the agent starts; an update call cannot change it. The SDK never sets it automatically.
+
+The SDK sends `agora-feature: avatar-actions` for the full session lifecycle whenever the resolved start request has `mllm.vendor` set to `rime`. Hand-written MLLM configurations use the same rule. Rime TTS (`tts.vendor: "rime"`) does not trigger preview routing and keeps using the production endpoint.
+
+Use `session.Stop(ctx)` from a running session. When you only have the agent ID, pass `client.PreviewRequestOptions(agentkit.PreviewFeatureRimePrism)` to the generated `Agents.Get` or `Agents.Stop` call. [Request options example](#the-header-is-not-overridable)
 
 ## The vendor type is not the whole wire shape
 
