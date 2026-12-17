@@ -347,9 +347,8 @@ func TestSaveUnicodeDescriptionsAndEmptyMessages(t *testing.T) {
 				}
 				return v3Reply(201, `{"agent_id":"id","agent_name":"Unicode","create_ts":1,"update_ts":1}`, "e1"), nil
 			})})
-			a := NewAgent(c, WithVariable("outcome", VariableDefinition{Type: "str", Extract: true, Description: description})).WithInstructions("").WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
+			a := NewAgent(c, WithVariable("outcome", VariableDefinition{Type: "str", Extract: true, Description: description})).WithInstructions("").WithMessages([]Message{{Role: "user", Content: ""}}).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
 				APIKey: SecretRef("prod", "openai"), BaseURL: "https://api.openai.com/v1/chat/completions", Model: "gpt-4o-mini",
-				Messages: []map[string]interface{}{{"role": "user", "content": ""}},
 			}))
 			if _, err := a.Save(context.Background(), SaveOptions{Name: "Unicode"}); err != nil {
 				t.Fatal(err)
@@ -369,11 +368,11 @@ func TestSaveUnicodeDescriptionsAndEmptyMessages(t *testing.T) {
 	})
 }
 
-func TestSaveRejectsMissingMessageContent(t *testing.T) {
-	for _, message := range []map[string]interface{}{{"role": "user"}, {"role": "user", "content": nil}} {
+func TestSaveRejectsInvalidHistoryRoles(t *testing.T) {
+	for _, message := range []Message{{Role: "system"}, {Role: "tool"}} {
 		calls := 0
 		c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) { calls++; return nil, errors.New("unexpected request") })})
-		a := NewAgent(c).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{APIKey: SecretRef("prod", "openai"), BaseURL: "https://api.openai.com/v1/chat/completions", Model: "gpt-4o-mini", Messages: []map[string]interface{}{message}}))
+		a := NewAgent(c).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{APIKey: SecretRef("prod", "openai"), BaseURL: "https://api.openai.com/v1/chat/completions", Model: "gpt-4o-mini"})).WithMessages([]Message{message})
 		_, err := a.Save(context.Background(), SaveOptions{Name: "Missing content"})
 		if !errors.Is(err, ErrUnsupportedField) || calls != 0 {
 			t.Fatalf("message=%#v err=%v calls=%d", message, err, calls)
@@ -767,6 +766,10 @@ func TestAgentConfigWithSecretRefStartsEphemeralV3Session(t *testing.T) {
 		agent := body["agent"].(map[string]any)
 		pipeline := agent["pipeline"].(map[string]any)
 		llm := pipeline["llm"].(map[string]any)
+		assertJSONEqual(t, agent["messages"], `[{"role":"user","content":"Hello"}]`)
+		if _, ok := llm["messages"]; ok {
+			t.Fatal("history leaked into LLM config")
+		}
 		credential := llm["credential"].(map[string]any)
 		if credential["fields"].(map[string]any)["api_key"] != "$secrets.prod.openai" {
 			t.Fatalf("secret reference lost: %#v", llm)
@@ -776,7 +779,7 @@ func TestAgentConfigWithSecretRefStartsEphemeralV3Session(t *testing.T) {
 		}
 		return v3Reply(201, `{"agent_session_id":"ephemeral1","status":"running","created_at":1781827200}`, ""), nil
 	})})
-	config := NewAgent(c).
+	config := NewAgent(c).WithMessages([]Message{{Role: "user", Content: "Hello"}}).
 		WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{APIKey: SecretRef("prod", "openai"), Model: "gpt-4o", BaseURL: "https://api.openai.com/v1/chat/completions"})).
 		WithVariable("priority", VariableDefinition{Type: "str", Description: "Main priority"})
 	session := config.CreateSession(CreateSessionOptions{

@@ -36,7 +36,6 @@ type OpenAIOptions struct {
 	TopP              *float64
 	MaxTokens         *int
 	MaxHistory        *int
-	Messages          []map[string]interface{}
 	FailureMessage    string
 	InputModalities   []string
 	Params            map[string]interface{}
@@ -108,9 +107,6 @@ func (o *OpenAI) ToConfig() map[string]interface{} {
 		config["headers"] = o.options.Headers
 	}
 
-	if o.options.Messages != nil {
-		config["messages"] = o.options.Messages
-	}
 	if o.options.FailureMessage != "" {
 		config["failure_message"] = o.options.FailureMessage
 	}
@@ -149,7 +145,6 @@ type AzureOpenAIOptions struct {
 	TopP              *float64
 	MaxTokens         *int
 	MaxHistory        *int
-	Messages          []map[string]interface{}
 	FailureMessage    string
 	InputModalities   []string
 	Params            map[string]interface{}
@@ -229,9 +224,6 @@ func (a *AzureOpenAI) ToConfig() map[string]interface{} {
 		config["headers"] = a.options.Headers
 	}
 
-	if a.options.Messages != nil {
-		config["messages"] = a.options.Messages
-	}
 	if a.options.FailureMessage != "" {
 		config["failure_message"] = a.options.FailureMessage
 	}
@@ -262,7 +254,6 @@ type AnthropicOptions struct {
 	Temperature       *float64
 	TopP              *float64
 	MaxHistory        *int
-	Messages          []map[string]interface{}
 	FailureMessage    string
 	InputModalities   []string
 	Params            map[string]interface{}
@@ -335,9 +326,6 @@ func (a *Anthropic) ToConfig() map[string]interface{} {
 		"input_modalities": inputMod,
 	}
 
-	if a.options.Messages != nil {
-		config["messages"] = a.options.Messages
-	}
 	if a.options.FailureMessage != "" {
 		config["failure_message"] = a.options.FailureMessage
 	}
@@ -372,7 +360,6 @@ type GeminiOptions struct {
 	TopK              *int
 	MaxOutputTokens   *int
 	MaxHistory        *int
-	Messages          []map[string]interface{}
 	FailureMessage    string
 	InputModalities   []string
 	Params            map[string]interface{}
@@ -439,9 +426,6 @@ func (g *Gemini) ToConfig() map[string]interface{} {
 		"style":            "gemini",
 		"input_modalities": inputMod,
 		"api_key":          g.options.APIKey,
-	}
-	if g.options.Messages != nil {
-		config["messages"] = g.options.Messages
 	}
 	if g.options.Headers != nil {
 		config["headers"] = g.options.Headers
@@ -657,7 +641,6 @@ type AmazonBedrockOptions struct {
 	Temperature       *float64
 	TopP              *float64
 	TopK              *int
-	Messages          []map[string]interface{}
 	FailureMessage    string
 	InputModalities   []string
 	Params            map[string]interface{}
@@ -734,9 +717,6 @@ func (a *AmazonBedrock) ToConfig() map[string]interface{} {
 	if a.options.MaxHistory != nil {
 		config["max_history"] = *a.options.MaxHistory
 	}
-	if a.options.Messages != nil {
-		config["messages"] = a.options.Messages
-	}
 	if a.options.FailureMessage != "" {
 		config["failure_message"] = a.options.FailureMessage
 	}
@@ -762,7 +742,6 @@ type DifyOptions struct {
 	User              string
 	ConversationID    string
 	MaxHistory        *int
-	Messages          []map[string]interface{}
 	FailureMessage    string
 	InputModalities   []string
 	Params            map[string]interface{}
@@ -818,9 +797,6 @@ func (d *Dify) ToConfig() map[string]interface{} {
 	}
 	if d.options.Headers != nil {
 		config["headers"] = d.options.Headers
-	}
-	if d.options.Messages != nil {
-		config["messages"] = d.options.Messages
 	}
 	if d.options.FailureMessage != "" {
 		config["failure_message"] = d.options.FailureMessage

@@ -469,12 +469,14 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 		if x, ok := llm["template_variables"]; ok && x != nil && !emptyValue(x) {
 			unsupported = append(unsupported, "llm.template_variables")
 		}
-		if x, ok := llm["messages"]; ok && x != nil {
-			msgs, bad := convertMessages(x)
-			out.Messages = msgs
-			unsupported = append(unsupported, bad...)
+	}
+	for _, m := range b.Messages {
+		if m.Role != "user" && m.Role != "assistant" {
+			unsupported = append(unsupported, "messages (use WithInstructions() for system instructions)")
+			break
 		}
 	}
+	out.Messages = slices.Clone(b.Messages)
 	if b.InstructionsSet || b.Instructions != "" {
 		out.Instructions = &b.Instructions
 	}
@@ -516,35 +518,6 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 	if len(unsupported) > 0 {
 		sort.Strings(unsupported)
 		return v3.AgentCreate{}, fmt.Errorf("%w: %s", ErrUnsupportedField, strings.Join(unsupported, ", "))
-	}
-	return out, nil
-}
-
-func convertMessages(x any) ([]v3.Message, []string) {
-	b, err := json.Marshal(x)
-	if err != nil {
-		return nil, []string{"messages"}
-	}
-	// Pointer content distinguishes a valid empty string from an absent or
-	// null required field, which decoding directly into v3.Message cannot do.
-	var decoded []struct {
-		Role    string  `json:"role"`
-		Content *string `json:"content"`
-	}
-	decoder := json.NewDecoder(strings.NewReader(string(b)))
-	decoder.DisallowUnknownFields()
-	if err = decoder.Decode(&decoded); err != nil {
-		return nil, []string{"messages"}
-	}
-	out := make([]v3.Message, 0, len(decoded))
-	for _, m := range decoded {
-		if m.Role == "system" {
-			return nil, []string{"messages (use WithInstructions() for system instructions)"}
-		}
-		if (m.Role != "user" && m.Role != "assistant") || m.Content == nil {
-			return nil, []string{"messages"}
-		}
-		out = append(out, v3.Message{Role: m.Role, Content: *m.Content})
 	}
 	return out, nil
 }
@@ -642,7 +615,7 @@ func convertModule(name string, input map[string]interface{}) (map[string]any, [
 	for _, key := range map[string][]string{"asr": {"language", "model"}, "llm": {"style", "model", "input_modalities", "output_modalities", "max_history", "failure_message", "mcp_servers", "tools", "headers"}, "tts": {"headers", "skip_patterns"}}[name] {
 		allowed[key] = true
 	}
-	consumed := map[string]bool{"api_key": true, "messages": true, "template_variables": true, "turn_detection": true, "enable": true, "_minimax_preset_model": true, "keywords": name == "asr"}
+	consumed := map[string]bool{"api_key": true, "template_variables": true, "turn_detection": true, "enable": true, "_minimax_preset_model": true, "keywords": name == "asr"}
 	out := map[string]any{}
 	bad := []string{}
 	for k, v := range input {
@@ -954,6 +927,9 @@ func savePatch(old v3.Agent, new v3.AgentCreate) (v3.AgentPatch, error) {
 	var fresh map[string]any
 	if err = json.Unmarshal(b, &fresh); err != nil {
 		return nil, err
+	}
+	if new.Messages != nil && len(new.Messages) == 0 {
+		fresh["messages"] = []any{}
 	}
 	oldMap := map[string]any{}
 	for k, v := range map[string]any{"agent_name": old.AgentName, "instructions": old.Instructions, "messages": old.Messages, "greeting": old.Greeting, "variables": old.Variables, "pipeline": old.Pipeline, "filler_words": old.FillerWords} {

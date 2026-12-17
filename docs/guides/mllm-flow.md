@@ -95,19 +95,18 @@ Azure OpenAI Realtime is exposed only by the global vendor package. `URL` is the
 
 ```go
 maxHistory := 20
-messages := []map[string]interface{}{
+messages := []agentkit.Message{
     {
-        "role":    "user",
-        "content": "Can you please count to 3 after greeting?",
+        Role: "user",
+        Content: "Can you please count to 3 after greeting?",
     },
 }
-agent := agentkit.NewAgent(client).WithGreeting("Hey There Sir").WithInstructions("You are a Conversational AI Agent, developed by Agora.").WithMllm(
+agent := agentkit.NewAgent(client).WithGreeting("Hey There Sir").WithInstructions("You are a Conversational AI Agent, developed by Agora.").WithMessages(messages).WithMllm(
     vendors.NewAzureOpenAIRealtime(vendors.AzureOpenAIRealtimeOptions{
         APIKey:           "<azure_openai_key>",
         URL:              "wss://<resource>.openai.azure.com/openai/realtime?api-version=<version>&deployment=<deployment>",
         Model:            "gpt-realtime-2",
         Voice:            "alloy",
-        Messages:         messages,
         OutputModalities: []string{"audio"},
         MaxHistory:       &maxHistory,
         TurnDetection: &Agora.MllmTurnDetection{

@@ -277,7 +277,6 @@ func TestAzureOpenAIRealtimeOptionsSurface(t *testing.T) {
 	want := []string{
 		"APIKey",
 		"URL",
-		"Messages",
 		"Model",
 		"Voice",
 		"OutputModalities",

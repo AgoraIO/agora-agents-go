@@ -18,7 +18,6 @@ type OpenAIRealtimeOptions struct {
 	FailureMessage          string
 	InputModalities         []string
 	OutputModalities        []string
-	Messages                []map[string]interface{}
 	Params                  map[string]interface{}
 	// Tools configures inline REST tools exposed to OpenAI Realtime.
 	Tools []*Agora.LlmTool
@@ -84,9 +83,6 @@ func (o *OpenAIRealtime) ToConfig() map[string]interface{} {
 	if o.options.OutputModalities != nil {
 		config["output_modalities"] = o.options.OutputModalities
 	}
-	if o.options.Messages != nil {
-		config["messages"] = o.options.Messages
-	}
 	addMllmTools(config, o.options.Tools, o.options.McpServers)
 	if o.options.TurnDetection != nil {
 		config["turn_detection"] = o.options.TurnDetection
@@ -103,7 +99,6 @@ type OpenAIGPTLiveOptions struct {
 	FailureMessage   string
 	InputModalities  []string
 	OutputModalities []string
-	Messages         []map[string]interface{}
 	// Tools configures inline REST tools exposed to GPT Live.
 	Tools []*Agora.LlmTool
 	// Deprecated: Use McpServerConfigs.
@@ -282,9 +277,6 @@ func (o *OpenAIGPTLive) ToConfig() map[string]interface{} {
 	if opts.OutputModalities != nil {
 		config["output_modalities"] = opts.OutputModalities
 	}
-	if opts.Messages != nil {
-		config["messages"] = opts.Messages
-	}
 	addMllmTools(config, opts.Tools, opts.McpServerConfigs)
 	if opts.McpServerConfigs == nil && opts.McpServers != nil {
 		config["mcp_servers"] = ensureMcpTransport(opts.McpServers)
@@ -296,7 +288,6 @@ func (o *OpenAIGPTLive) ToConfig() map[string]interface{} {
 type AzureOpenAIRealtimeOptions struct {
 	APIKey           string
 	URL              string
-	Messages         []map[string]interface{}
 	Model            string
 	Voice            string
 	OutputModalities []string
@@ -355,9 +346,6 @@ func (a *AzureOpenAIRealtime) ToConfig() map[string]interface{} {
 	if a.options.OutputModalities != nil {
 		config["output_modalities"] = a.options.OutputModalities
 	}
-	if a.options.Messages != nil {
-		config["messages"] = a.options.Messages
-	}
 	addMllmTools(config, a.options.Tools, a.options.McpServers)
 	return config
 }
@@ -373,7 +361,6 @@ type XaiGrokOptions struct {
 	FailureMessage   string
 	InputModalities  []string
 	OutputModalities []string
-	Messages         []map[string]interface{}
 	Params           map[string]interface{}
 	// Tools configures inline REST tools exposed to xAI Grok.
 	Tools []*Agora.LlmTool
@@ -445,9 +432,6 @@ func (x *XaiGrok) ToConfig() map[string]interface{} {
 	if x.options.OutputModalities != nil {
 		config["output_modalities"] = x.options.OutputModalities
 	}
-	if x.options.Messages != nil {
-		config["messages"] = x.options.Messages
-	}
 	addMllmTools(config, x.options.Tools, x.options.McpServers)
 	if x.options.TurnDetection != nil {
 		config["turn_detection"] = x.options.TurnDetection
@@ -472,7 +456,6 @@ type GeminiLiveOptions struct {
 	FailureMessage   string
 	InputModalities  []string
 	OutputModalities []string
-	Messages         []map[string]interface{}
 	AdditionalParams map[string]interface{}
 	// Tools configures inline REST tools exposed to Gemini Live.
 	Tools []*Agora.LlmTool
@@ -545,9 +528,6 @@ func (g *GeminiLive) ToConfig() map[string]interface{} {
 	if g.options.OutputModalities != nil {
 		config["output_modalities"] = g.options.OutputModalities
 	}
-	if g.options.Messages != nil {
-		config["messages"] = g.options.Messages
-	}
 	addMllmTools(config, g.options.Tools, g.options.McpServers)
 	if g.options.TurnDetection != nil {
 		config["turn_detection"] = g.options.TurnDetection
@@ -566,7 +546,6 @@ type VertexAIOptions struct {
 	TranscribeAgent     *bool
 	TranscribeUser      *bool
 	HttpOptions         map[string]interface{}
-	Messages            []map[string]interface{}
 	ADCredentialsString string
 	AdditionalParams    map[string]interface{}
 	FailureMessage      string
@@ -643,9 +622,6 @@ func (v *VertexAI) ToConfig() map[string]interface{} {
 	}
 	if v.options.OutputModalities != nil {
 		config["output_modalities"] = v.options.OutputModalities
-	}
-	if v.options.Messages != nil {
-		config["messages"] = v.options.Messages
 	}
 	addMllmTools(config, v.options.Tools, v.options.McpServers)
 	if v.options.TurnDetection != nil {

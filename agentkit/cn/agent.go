@@ -1,6 +1,8 @@
 package cn
 
 import (
+	"slices"
+
 	Agora "github.com/AgoraIO/agora-agents-go/v2"
 	base "github.com/AgoraIO/agora-agents-go/v2/agentkit"
 	cnvendors "github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors"
@@ -8,6 +10,7 @@ import (
 )
 
 type (
+	Message              = base.Message
 	AgentOption          = agentcore.AgentOption
 	CreateSessionOptions = base.CreateSessionOptions
 	AgentSession         = base.AgentSession
@@ -113,6 +116,12 @@ func NewAgent(client *AgoraClient, opts ...AgentOption) *Agent {
 }
 
 func WithPipelineID(id string) AgentOption { return agentcore.WithPipelineID(id) }
+
+// WithMessages replaces initial user and assistant history.
+func WithMessages(messages []Message) AgentOption {
+	return agentcore.WithMessages(messages)
+}
+
 func WithInstructions(instructions string) AgentOption {
 	return agentcore.WithInstructions(instructions)
 }
@@ -194,6 +203,17 @@ func NewSession(agent *Agent, opts CreateSessionOptions) *AgentSession {
 
 func (a *Agent) PipelineID() string   { return a.base.PipelineID }
 func (a *Agent) Instructions() string { return a.base.Instructions }
+
+// Messages returns a copy of the agent's initial history.
+func (a *Agent) Messages() []Message { return slices.Clone(a.base.Messages) }
+
+// WithMessages replaces initial history. An empty slice clears it.
+func (a *Agent) WithMessages(messages []Message) *Agent {
+	clone := a.base.Clone()
+	WithMessages(messages)(clone)
+	return &Agent{base: clone}
+}
+
 func (a *Agent) WithInstructions(instructions string) *Agent {
 	clone := a.base.Clone()
 	WithInstructions(instructions)(clone)

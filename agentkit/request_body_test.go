@@ -230,7 +230,7 @@ func TestRequestBodyScenario3AgentGreeting(t *testing.T) {
 
 	llm := props["llm"].(map[string]interface{})
 	assert.Equal(t, "agent greeting", llm["greeting_message"])
-	// System messages from vendor
+	// System instructions from the agent
 	assert.NotNil(t, llm["system_messages"])
 }
 
@@ -1451,12 +1451,12 @@ func TestMLLMVendorShapes(t *testing.T) {
 			Mode: Agora.MllmTurnDetectionModeServerVad.Ptr(),
 		}
 		agent := NewAgent(testAgoraClient()).
+			WithMessages([]Message{{Role: "user", Content: "can you please count to 3 after greeting。"}}).
 			WithMllm(vendors.NewAzureOpenAIRealtime(vendors.AzureOpenAIRealtimeOptions{
 				APIKey:           "APIKEY",
 				URL:              "AZURE_URL",
 				Model:            "gpt-realtime-2",
 				Voice:            "alloy",
-				Messages:         messages,
 				OutputModalities: []string{"audio"},
 				MaxHistory:       &maxHistory,
 				TurnDetection:    turnDetection,

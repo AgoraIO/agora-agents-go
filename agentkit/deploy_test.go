@@ -14,16 +14,42 @@ import (
 	"github.com/AgoraIO/agora-agents-go/v2/v3"
 )
 
+func TestV3ReplaceInitialMessages(t *testing.T) {
+	history := []Message{{Role: "user", Content: "First"}}
+	original := NewAgent(testAgoraClient()).WithInstructions("Help").WithMessages(history)
+	history[0].Content = "Changed"
+	original.Messages()[0].Content = "Also changed"
+	next := original.WithMessages([]Message{{Role: "assistant", Content: "Second"}})
+	for _, tc := range []struct {
+		agent *Agent
+		want  string
+	}{{original, "First"}, {next, "Second"}} {
+		body, err := tc.agent.toV3("Test")
+		if err != nil || len(body.Messages) != 1 || body.Messages[0].Content != tc.want {
+			t.Fatalf("history = %v, err = %v", body.Messages, err)
+		}
+	}
+	cleared, err := next.WithMessages([]Message{}).toV3("Test")
+	if err != nil || cleared.Instructions == nil || *cleared.Instructions != "Help" {
+		t.Fatal(cleared, err)
+	}
+	patch, err := savePatch(v3.Agent{Messages: history}, cleared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertJSONEqual(t, patch["messages"], "[]")
+}
+
 func TestSaveMappingAndStrictFields(t *testing.T) {
-	a := NewAgent(NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token"}), WithInstructions("Help"), WithVariable("result", VariableDefinition{Type: "bool", Extract: true, Description: "Resolved?"}))
-	a.base.LLM = map[string]interface{}{"vendor": "openai", "api_key": SecretRef("prod", "openai"), "params": map[string]interface{}{"model": "gpt-4o"}, "messages": []map[string]string{{"role": "user", "content": "Hi"}}}
+	a := NewAgent(NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token"}), WithInstructions("Help"), WithMessages([]Message{{Role: "user", Content: "Hi"}}), WithVariable("result", VariableDefinition{Type: "bool", Extract: true, Description: "Resolved?"}))
+	a.base.LLM = map[string]interface{}{"vendor": "openai", "api_key": SecretRef("prod", "openai"), "params": map[string]interface{}{"model": "gpt-4o"}}
 	a.base.TTS = map[string]interface{}{"vendor": "elevenlabs", "params": map[string]interface{}{"key": "tts-key", "voice_id": "v1"}}
 	body, err := a.toV3("Support")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if body.Instructions == nil || *body.Instructions != "Help" || len(body.Messages) != 1 {
-		t.Fatalf("messages not split: %#v", body)
+		t.Fatalf("missing agent history: %#v", body)
 	}
 	if body.Pipeline.LLM["model"] != "gpt-4o" {
 		t.Fatalf("model missing: %#v", body.Pipeline.LLM)

@@ -95,7 +95,6 @@ Panics if `Model` is empty. Panics if `APIKey` is empty unless `Model` is one of
 | `Temperature`     | `*float64`                 | No       | —                                              | Sampling temperature    |
 | `TopP`            | `*float64`                 | No       | —                                              | Nucleus sampling        |
 | `MaxTokens`       | `*int`                     | No       | —                                              | Max tokens in response  |
-| `Messages`  | `[]map[string]interface{}` | No       | —                                              | Initial user and assistant history         |
 | `FailureMessage`  | `string`                   | No       | —                                              | Fallback on error       |
 | `InputModalities` | `[]string`                 | No       | `["text"]`                                     | Input modality types    |
 | `OutputModalities` | `[]string`                | No       | —                                              | Output modality types   |
@@ -129,7 +128,6 @@ Panics if `APIKey`, `Model`, `Endpoint`, or `DeploymentName` is empty.
 | `Temperature`     | `*float64`                 | No       | —                      | Sampling temperature |
 | `TopP`            | `*float64`                 | No       | —                      | Nucleus sampling     |
 | `MaxTokens`       | `*int`                     | No       | —                      | Max tokens           |
-| `Messages`  | `[]map[string]interface{}` | No       | —                      | Initial user and assistant history      |
 | `FailureMessage`  | `string`                   | No       | —                      | Fallback on error    |
 | `InputModalities` | `[]string`                 | No       | `["text"]`             | Input modality types |
 | `OutputModalities` | `[]string`                | No       | —                      | Output modality types |
@@ -157,7 +155,6 @@ Panics if `APIKey`, `Model`, `URL`, `Headers`, or `MaxTokens` is empty.
 | `MaxTokens`       | `*int`                     | Yes      | —                              | Max tokens           |
 | `Temperature`     | `*float64`                 | No       | —                              | Sampling temperature |
 | `TopP`            | `*float64`                 | No       | —                              | Nucleus sampling     |
-| `Messages`  | `[]map[string]interface{}` | No       | —                              | Initial user and assistant history      |
 | `FailureMessage`  | `string`                   | No       | —                              | Fallback on error    |
 | `InputModalities` | `[]string`                 | No       | `["text"]`                     | Input modality types |
 | `OutputModalities` | `[]string`                | No       | —                              | Output modality types |
@@ -184,7 +181,6 @@ Panics if `APIKey` or `Model` is empty.
 | `TopP`            | `*float64`                 | No       | —                        | Nucleus sampling     |
 | `TopK`            | `*int`                     | No       | —                        | Top-K sampling       |
 | `MaxOutputTokens` | `*int`                     | No       | —                        | Max output tokens    |
-| `Messages`  | `[]map[string]interface{}` | No       | —                        | Initial user and assistant history      |
 | `FailureMessage`  | `string`                   | No       | —                        | Fallback on error    |
 | `InputModalities` | `[]string`                 | No       | `["text"]`               | Input modality types |
 | `OutputModalities` | `[]string`                | No       | —                        | Output modality types |
@@ -960,7 +956,6 @@ Panics if `APIKey` is empty.
 | `FailureMessage`  | `string`                   | No       | —                           | Fallback message                                   |
 | `InputModalities` | `[]string`                 | No       | —                           | Input modalities                                   |
 | `OutputModalities` | `[]string`                | No       | —                           | Output modalities                                  |
-| `Messages`        | `[]map[string]interface{}` | No       | —                           | Conversation messages for short-term memory        |
 | `Params`          | `map[string]interface{}`   | No       | —                           | Additional realtime params such as `voice`         |
 | `Tools`           | `[]*Agora.LlmTool`          | No       | —                           | Inline REST tools exposed to the MLLM               |
 | `McpServers`      | `[]*Agora.McpServer`        | No       | —                           | MCP servers exposed to the MLLM                     |
@@ -993,7 +988,6 @@ The SDK omits `params.alpha_selector` by default. Set `AlphaSelector` only when 
 | `ResponsesModel` | `string` | `params.responses_model`. Tool delegate model; provider default gpt-5.6-sol. |
 | `InterruptOnUserTurn` | `*bool` | `params.interrupt_on_user_turn`. Interrupt playback on caller speech; provider default false. |
 | `SessionParams` | `map[string]interface{}` | `params.session_params`. Unmodelled v3 session fields. Cannot override model, delegation, audio, instructions, prompt or input. |
-| `Messages` | list | `mllm.messages`; prior conversation seeded by Agora. |
 | `Tools` | `[]*Agora.LlmTool` | `mllm.tools`; inline REST tools exposed to GPT Live. Requires `WithTools(true)`. |
 | `McpServerConfigs` | `[]*Agora.McpServer` | `mllm.mcp_servers`; typed MCP servers exposed to GPT Live. Takes precedence over `McpServers`. |
 | `McpServers` | `[]map[string]interface{}` | Deprecated compatibility representation for `mllm.mcp_servers`; use `McpServerConfigs`. Missing transport defaults to `streamable_http`. |
@@ -1030,7 +1024,6 @@ Panics if `APIKey` or `URL` is empty, or if `TurnDetection` is nil. Azure OpenAI
 | `Voice` | `string` | No | — | Voice identifier under `mllm.params.voice` |
 | `MaxHistory` | `*int` | No | — | Azure-only conversation history limit at `mllm.max_history` |
 | `OutputModalities` | `[]string` | No | — | Output modalities |
-| `Messages` | `[]map[string]interface{}` | No | — | Conversation messages for short-term memory |
 | `Tools` | `[]*Agora.LlmTool` | No | — | Inline REST tools exposed to the MLLM |
 | `McpServers` | `[]*Agora.McpServer` | No | — | MCP servers exposed to the MLLM |
 | `TurnDetection` | `*Agora.MllmTurnDetection` | Yes | — | Required MLLM turn detection configuration; overrides top-level turn detection |
@@ -1059,7 +1052,6 @@ Panics if `APIKey` is empty. An empty `Model` defaults to `models/gemini-3.8-liv
 | `FailureMessage`   | `string`                   | No       | —       | Fallback message |
 | `InputModalities`  | `[]string`                 | No       | —       | Input modalities |
 | `OutputModalities` | `[]string`                 | No       | —       | Output modalities |
-| `Messages`         | `[]map[string]interface{}` | No       | —       | Conversation messages |
 | `AdditionalParams` | `map[string]interface{}`   | No       | —       | Additional Gemini params |
 | `Tools`            | `[]*Agora.LlmTool`          | No       | —       | Inline REST tools exposed to the MLLM |
 | `McpServers`       | `[]*Agora.McpServer`        | No       | —       | MCP servers exposed to the MLLM |
@@ -1101,7 +1093,6 @@ Deprecated. Use `NewXaiGrok` instead.
 | `FailureMessage` | `string` | No | — | Fallback message |
 | `InputModalities` | `[]string` | No | — | Input modalities |
 | `OutputModalities` | `[]string` | No | — | Output modalities |
-| `Messages` | `[]map[string]interface{}` | No | — | Conversation messages |
 | `Params` | `map[string]interface{}` | No | — | Additional xAI params |
 | `Tools` | `[]*Agora.LlmTool` | No | — | Inline REST tools exposed to the MLLM |
 | `McpServers` | `[]*Agora.McpServer` | No | — | MCP servers exposed to the MLLM |
@@ -1126,7 +1117,6 @@ func NewVertexAI(opts VertexAIOptions) *VertexAI
 | `URL`             | `string`   | No       | —                        | Custom realtime WebSocket URL                   |
 | `ADCredentialsString` | `string` | Yes     | —                        | ADC JSON credentials string                     |
 | `Voice`           | `string`   | No       | —                        | Voice name                                      |
-| `Messages`        | `[]map[string]interface{}` | No       | —                        | Conversation messages                           |
 | `FailureMessage`  | `string`                   | No       | —                        | Fallback message                                |
 | `InputModalities` | `[]string`                 | No       | —                        | Input modalities                                |
 | `OutputModalities` | `[]string`                | No       | —                        | Output modalities                               |
@@ -1159,7 +1149,6 @@ Panics if `APIKey`, `Model`, or `URL` is empty. Qwen Omni is a mainland China ML
 | `FailureMessage` | `string` | No | — | Fallback message |
 | `InputModalities` | `[]string` | No | — | Input modalities |
 | `OutputModalities` | `[]string` | No | — | Output modalities |
-| `Messages` | `[]map[string]interface{}` | No | — | Conversation messages for short-term memory |
 | `Params` | `map[string]interface{}` | No | — | Additional realtime parameters; explicit entries override typed defaults |
 | `Tools` | `[]*Agora.LlmTool` | No | — | Inline REST tools exposed to Qwen Omni |
 | `McpServers` | `[]*Agora.McpServer` | No | — | Typed MCP servers exposed to Qwen Omni |

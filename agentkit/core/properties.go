@@ -306,6 +306,9 @@ func resolveTurnDetectionConfig(base *BaseAgent) (map[string]interface{}, error)
 // docs/guides/preview-endpoint.md#the-vendor-type-is-not-the-whole-wire-shape.
 func buildMllmConfigMap(base *BaseAgent) map[string]interface{} {
 	mllmConfig := CloneConfig(base.MLLM)
+	if base.Messages != nil {
+		mllmConfig["messages"] = historyMaps(base.Messages)
+	}
 	if base.Greeting != "" {
 		if _, exists := mllmConfig["greeting_message"]; !exists {
 			mllmConfig["greeting_message"] = base.Greeting
@@ -319,10 +322,17 @@ func buildMllmConfigMap(base *BaseAgent) map[string]interface{} {
 	return mllmConfig
 }
 
+func historyMaps(messages []v3.Message) []map[string]interface{} {
+	var history []map[string]interface{}
+	for _, m := range messages {
+		history = append(history, map[string]any{"role": m.Role, "content": m.Content})
+	}
+	return history
+}
+
 func buildLlmConfigMap(base *BaseAgent) map[string]interface{} {
 	llmConfig := CloneConfig(base.LLM)
-	history, _ := llmConfig["messages"].([]map[string]interface{})
-	delete(llmConfig, "messages")
+	history := historyMaps(base.Messages)
 	if base.InstructionsSet || base.Instructions != "" {
 		history = append([]map[string]interface{}{{"role": "system", "content": base.Instructions}}, history...)
 	}

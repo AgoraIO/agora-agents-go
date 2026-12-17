@@ -11,7 +11,6 @@ type QwenOmniOptions struct {
 	FailureMessage   string
 	InputModalities  []string
 	OutputModalities []string
-	Messages         []map[string]interface{}
 	Params           map[string]interface{}
 	// Tools configures inline LLM tools exposed to Qwen Omni.
 	Tools []*Agora.LlmTool
@@ -63,9 +62,6 @@ func (q *QwenOmni) ToConfig() map[string]interface{} {
 	}
 	if q.options.OutputModalities != nil {
 		config["output_modalities"] = q.options.OutputModalities
-	}
-	if q.options.Messages != nil {
-		config["messages"] = q.options.Messages
 	}
 	if q.options.Tools != nil {
 		config["tools"] = q.options.Tools

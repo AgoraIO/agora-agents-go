@@ -1,6 +1,8 @@
 package agentkit
 
 import (
+	"slices"
+
 	"encoding/json"
 	"fmt"
 	"time"
@@ -12,6 +14,7 @@ import (
 	"github.com/AgoraIO/agora-agents-go/v2/v3"
 )
 
+type Message = v3.Message
 type TurnDetectionConfig = agentcore.TurnDetectionConfig
 type SalConfig = agentcore.SalConfig
 type SalMode = agentcore.SalMode
@@ -122,6 +125,12 @@ func NewAgent(client *AgoraClient, opts ...AgentOption) *Agent {
 }
 
 func WithPipelineID(pipelineID string) AgentOption { return agentcore.WithPipelineID(pipelineID) }
+
+// WithMessages replaces initial user and assistant history.
+func WithMessages(messages []Message) AgentOption {
+	return agentcore.WithMessages(messages)
+}
+
 func WithInstructions(instructions string) AgentOption {
 	return agentcore.WithInstructions(instructions)
 }
@@ -218,6 +227,16 @@ func (a *Agent) WithTurnDetection(td *TurnDetectionConfig) *Agent {
 func (a *Agent) WithInterruption(interruption *InterruptionConfig) *Agent {
 	clone := a.base.Clone()
 	clone.Interruption = interruption
+	return &Agent{base: clone}
+}
+
+// Messages returns a copy of the agent's initial history.
+func (a *Agent) Messages() []Message { return slices.Clone(a.base.Messages) }
+
+// WithMessages replaces initial history. An empty slice clears it.
+func (a *Agent) WithMessages(messages []Message) *Agent {
+	clone := a.base.Clone()
+	WithMessages(messages)(clone)
 	return &Agent{base: clone}
 }
 

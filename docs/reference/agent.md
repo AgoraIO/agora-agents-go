@@ -275,6 +275,12 @@ func (a *Agent) WithInstructions(instructions string) *Agent
 
 Set the agent’s behavioral instructions.
 
+### `func (a *Agent) WithMessages(messages []Message) *Agent`
+
+Return a new agent with the entire initial conversation history replaced. Each message has a `user` or `assistant` role and string content. The builder copies the input and preserves its order. Pass an empty list to clear the history. Instructions and running sessions stay unchanged.
+
+For example, `agent.WithMessages([]agentkit.Message{{Role: "user", Content: "I need help."}})` starts the history with one user message.
+
 ### WithGreeting (method)
 
 <!-- snippet: fragment -->

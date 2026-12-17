@@ -3,6 +3,7 @@ package core
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 
 	Agora "github.com/AgoraIO/agora-agents-go/v2"
@@ -58,6 +59,7 @@ type BaseAgent struct {
 	PipelineID               string
 	Instructions             string
 	InstructionsSet          bool
+	Messages                 []v3.Message
 	Greeting                 string
 	FailureMessage           string
 	MaxHistory               *int
@@ -126,6 +128,11 @@ func WithPipelineID(pipelineID string) AgentOption {
 	return func(a *BaseAgent) {
 		a.PipelineID = pipelineID
 	}
+}
+
+func WithMessages(messages []v3.Message) AgentOption {
+	snapshot := slices.Clone(messages)
+	return func(a *BaseAgent) { a.Messages = snapshot }
 }
 
 func WithInstructions(instructions string) AgentOption {

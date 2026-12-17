@@ -83,9 +83,6 @@ func buildGemini38Config(o GeminiLiveOptions) map[string]interface{} {
 		"url":     url,
 		"params":  params,
 	}
-	if o.Messages != nil {
-		config["messages"] = o.Messages
-	}
 	if o.FailureMessage != "" {
 		config["failure_message"] = o.FailureMessage
 	}

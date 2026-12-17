@@ -33,7 +33,9 @@ The provisional contract supports cascaded pipelines. Realtime and MLLM builders
 
 Use `WithInstructions(text)` for both saved and ephemeral agents. Each call returns a new agent and replaces its full prompt. Compose shared rules and model-specific guidance into one string before calling it.
 
-Move system entries from the old vendor `SystemMessages` option and any realtime behavioral prompt into that string. Keep user and assistant history in `Messages`. The API receives `instructions` first, followed by `messages`. A running session’s message update replaces the entire history, so include the system message first to retain the instructions.
+Move system entries from the old vendor `SystemMessages` option and any realtime behavioral prompt into that string. Move user and assistant history from the model vendor to `WithMessages(messages)` on the agent. Each call replaces the full list. An empty list clears it. Switching providers preserves it. The API receives `instructions` first, followed by `messages`. A running session’s message update replaces the entire history, so include the system message first to retain the instructions.
+
+For example, `agent.WithMessages([]agentkit.Message{{Role: "user", Content: "I need help."}})` returns a new agent. Saving it makes that history available to every new session using the saved agent. Keep private caller history on an ephemeral agent.
 
 ## Control speech boundaries manually
 
