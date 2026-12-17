@@ -339,11 +339,6 @@ func buildLlmConfigMap(base *BaseAgent) map[string]interface{} {
 			llmConfig["greeting_message"] = base.Greeting
 		}
 	}
-	if base.MaxHistory != nil {
-		if _, exists := llmConfig["max_history"]; !exists {
-			llmConfig["max_history"] = *base.MaxHistory
-		}
-	}
 	return llmConfig
 }
 

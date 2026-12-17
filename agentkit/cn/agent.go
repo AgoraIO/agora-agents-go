@@ -136,7 +136,6 @@ const (
 func WithGreeting(text string, options ...GreetingOptions) AgentOption {
 	return agentcore.WithGreeting(text, options...)
 }
-func WithMaxHistory(n int) AgentOption          { return agentcore.WithMaxHistory(n) }
 func WithSessionOptOut(optOut bool) AgentOption { return agentcore.WithSessionOptOut(optOut) }
 func WithTurnDetectionConfig(cfg *TurnDetectionConfig) AgentOption {
 	return agentcore.WithTurnDetectionConfig(cfg)
@@ -249,7 +248,6 @@ func (a *Agent) AvatarRequiredSampleRate() *cnvendors.SampleRate {
 	sr := cnvendors.SampleRate(*a.base.AvatarRequiredSampleRate)
 	return &sr
 }
-func (a *Agent) MaxHistory() *int                    { return a.base.MaxHistory }
 func (a *Agent) Avatar() map[string]interface{}      { return a.base.Avatar }
 func (a *Agent) TurnDetection() *TurnDetectionConfig { return a.base.TurnDetection }
 func (a *Agent) Interruption() *InterruptionConfig   { return a.base.Interruption }

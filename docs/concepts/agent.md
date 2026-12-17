@@ -53,7 +53,6 @@ These are passed to `agentkit.NewAgent(client, opts ...AgentOption)`:
 | `WithPipelineID(pipelineID string)` | AI Studio pipeline ID | Default pipeline for sessions created from this agent |
 | `WithInstructions(instructions string)` | System prompt | Set the agent’s behavioral instructions. |
 | `WithGreeting(text string, options ...GreetingOptions)` | Greeting text | Text spoken when a participant joins. |
-| `WithMaxHistory(n int)` | History depth | Deprecated. Use LLM vendor `MaxHistory` instead. |
 | `WithTurnDetectionConfig(td *TurnDetectionConfig)` | Turn detection config | Configure `turn_detection.language` and cascading-flow SOS/EOS detection |
 | `WithSalConfig(sal *SalConfig)` | SAL config | Speech analytics configuration |
 | `WithAdvancedFeatures(af *AdvancedFeatures)` | Feature flags | RTM, tools, and other advanced features |
@@ -110,7 +109,6 @@ agent := agentkit.NewAgent(client).WithInstructions("You are helpful.").WithLlm(
 | `WithSal(sal *SalConfig)` | Pointer to config | Set SAL configuration |
 | `WithAdvancedFeatures(af *AdvancedFeatures)` | Pointer to config | Set advanced features |
 | `WithParameters(params *SessionParams)` | Pointer to config | Set session parameters |
-| `WithMaxHistory(n int)` | Int | Deprecated. Use LLM vendor `MaxHistory` instead. |
 | `WithGeofence(gf *GeofenceConfig)` | Pointer to config | Set geofence configuration |
 | `WithLabels(labels map[string]string)` | Map | Set custom labels |
 | `WithRtc(rtc *RtcConfig)` | Pointer to config | Set RTC configuration |
@@ -128,7 +126,6 @@ The agent instance `name` sent on `/join` is set on `CreateSession`, not on the 
 ```go
 agent.Instructions() string
 agent.Greeting() string
-agent.MaxHistory() *int
 agent.LlmConfig() map[string]interface{}
 agent.TtsConfig() map[string]interface{}
 agent.SttConfig() map[string]interface{}

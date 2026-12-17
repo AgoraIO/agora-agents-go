@@ -55,15 +55,6 @@ func WithGreeting(text string, options ...GreetingOptions) AgentOption
 
 Sets the agent greeting. Choose `each_join` (default) or `first_join` and an optional delay of 0–5000 milliseconds.
 
-### WithMaxHistory
-
-<!-- snippet: fragment -->
-```go
-func WithMaxHistory(n int) AgentOption
-```
-
-Deprecated. Configure `MaxHistory` on the LLM vendor instead.
-
 ### WithTurnDetectionConfig
 
 <!-- snippet: fragment -->
@@ -320,15 +311,6 @@ Sets `parameters.audio_scenario` on immutable agent clones.
 func (a *Agent) WithParameters(params *SessionParams) *Agent
 ```
 
-### WithMaxHistory (method)
-
-<!-- snippet: fragment -->
-```go
-func (a *Agent) WithMaxHistory(n int) *Agent
-```
-
-Deprecated. Configure `MaxHistory` on the LLM vendor instead.
-
 ### WithGeofence (method)
 
 <!-- snippet: fragment -->
@@ -363,7 +345,6 @@ func (a *Agent) WithFillerWords(fw *FillerWordsConfig) *Agent
 ```go
 func (a *Agent) Instructions() string
 func (a *Agent) Greeting() string
-func (a *Agent) MaxHistory() *int
 func (a *Agent) LlmConfig() map[string]interface{}
 func (a *Agent) TtsConfig() map[string]interface{}
 func (a *Agent) SttConfig() map[string]interface{}

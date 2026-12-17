@@ -1012,7 +1012,7 @@ func NewAzureOpenAIRealtime(opts AzureOpenAIRealtimeOptions) *AzureOpenAIRealtim
 
 Panics if `APIKey` or `URL` is empty, or if `TurnDetection` is nil. Azure OpenAI Realtime is a global MLLM provider and emits `mllm.vendor = "azure"`.
 
-`MaxHistory` is serialized at `mllm.max_history`, not inside `mllm.params`. The generated API limits this field to Azure OpenAI Realtime; the cascading agent-level `WithMaxHistory` option configures `llm.max_history` and is unrelated.
+Azure OpenAI Realtime serializes `MaxHistory` as `mllm.max_history`. For cascaded agents, set `MaxHistory` on the LLM vendor to configure `pipeline.llm.max_history`.
 
 #### AzureOpenAIRealtimeOptions
 

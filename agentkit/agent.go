@@ -145,7 +145,6 @@ const (
 func WithGreeting(text string, options ...GreetingOptions) AgentOption {
 	return agentcore.WithGreeting(text, options...)
 }
-func WithMaxHistory(n int) AgentOption          { return agentcore.WithMaxHistory(n) }
 func WithSessionOptOut(optOut bool) AgentOption { return agentcore.WithSessionOptOut(optOut) }
 func WithTurnDetectionConfig(td *TurnDetectionConfig) AgentOption {
 	return agentcore.WithTurnDetectionConfig(td)
@@ -296,12 +295,6 @@ func (a *Agent) WithAudioScenario(audioScenario ParametersAudioScenario) *Agent 
 	return &Agent{base: clone}
 }
 
-func (a *Agent) WithMaxHistory(n int) *Agent {
-	clone := a.base.Clone()
-	clone.MaxHistory = &n
-	return &Agent{base: clone}
-}
-
 func (a *Agent) WithGeofence(gf *GeofenceConfig) *Agent {
 	clone := a.base.Clone()
 	clone.Geofence = gf
@@ -349,7 +342,6 @@ func (a *Agent) AvatarRequiredSampleRate() *vendors.SampleRate {
 	sr := vendors.SampleRate(*a.base.AvatarRequiredSampleRate)
 	return &sr
 }
-func (a *Agent) MaxHistory() *int                    { return a.base.MaxHistory }
 func (a *Agent) Avatar() map[string]interface{}      { return a.base.Avatar }
 func (a *Agent) TurnDetection() *TurnDetectionConfig { return a.base.TurnDetection }
 func (a *Agent) Interruption() *InterruptionConfig   { return a.base.Interruption }

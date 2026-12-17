@@ -19,7 +19,7 @@ For string values with a finite set of options (e.g. `data_channel`, `sal_mode`,
 | `tools` | `WithTools` | Enable tool invocation for MCP servers and inline LLM tools |
 | `parameters` | `WithParameters` | Silence config, farewell config, data channel |
 | `failureMessage` | LLM/MLLM vendor option | Message spoken when LLM fails |
-| `maxHistory` | LLM vendor option | Max conversation turns in LLM context |
+| `MaxHistory` | LLM vendor option | Maximum recent messages in context, excluding agent instructions |
 | `geofence` | `WithGeofence` | Restrict backend server regions |
 | `labels` | `WithLabels` | Custom key-value labels (returned in callbacks) |
 | `rtc` | `WithRtc` | RTC media encryption |

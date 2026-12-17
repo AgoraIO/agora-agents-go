@@ -480,15 +480,6 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 	if b.InstructionsSet || b.Instructions != "" {
 		out.Instructions = &b.Instructions
 	}
-	if pipe.LLM != nil {
-		if _, ok := pipe.LLM["max_history"]; !ok && b.MaxHistory != nil {
-			pipe.LLM["max_history"] = *b.MaxHistory
-		}
-	} else {
-		if b.MaxHistory != nil {
-			unsupported = append(unsupported, "maxHistory")
-		}
-	}
 	opts := b.GreetingOptions
 	if opts.On != "" && opts.On != EachJoin && opts.On != FirstJoin {
 		unsupported = append(unsupported, "greeting.on")
