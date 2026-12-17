@@ -250,7 +250,6 @@ agent.Labels()         // map[string]string
 agent.Sal()            // *SalConfig
 agent.AdvancedFeatures()
 agent.Parameters()
-agent.FailureMessage()
 agent.Rtc()
 agent.FillerWords()
 ```

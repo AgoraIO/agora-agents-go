@@ -511,6 +511,7 @@ func (c *CustomLLM) ToConfig() map[string]interface{} {
 
 // SpekoLLMOptions configures the OpenAI-compatible Speko LLM.
 type SpekoLLMOptions struct {
+	FailureMessage  string
 	APIKey          string
 	BaseURL         string
 	Model           string
@@ -546,10 +547,11 @@ func NewSpekoLLM(opts SpekoLLMOptions) *SpekoLLM {
 	}
 
 	return &SpekoLLM{llm: NewCustomLLM(CustomLLMOptions{
-		APIKey:  opts.APIKey,
-		BaseURL: opts.BaseURL,
-		Model:   opts.Model,
-		Params:  params,
+		FailureMessage: opts.FailureMessage,
+		APIKey:         opts.APIKey,
+		BaseURL:        opts.BaseURL,
+		Model:          opts.Model,
+		Params:         params,
 	})}
 }
 

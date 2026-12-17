@@ -61,7 +61,6 @@ type BaseAgent struct {
 	InstructionsSet          bool
 	Messages                 []v3.Message
 	Greeting                 string
-	FailureMessage           string
 	MaxHistory               *int
 	LLM                      map[string]interface{}
 	TTS                      map[string]interface{}
@@ -163,12 +162,6 @@ func WithGreeting(text string, options ...GreetingOptions) AgentOption {
 	return func(a *BaseAgent) {
 		a.Greeting = text
 		a.GreetingOptions = opts
-	}
-}
-
-func WithFailureMessage(msg string) AgentOption {
-	return func(a *BaseAgent) {
-		a.FailureMessage = msg
 	}
 }
 

@@ -484,15 +484,9 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 		if _, ok := pipe.LLM["max_history"]; !ok && b.MaxHistory != nil {
 			pipe.LLM["max_history"] = *b.MaxHistory
 		}
-		if _, ok := pipe.LLM["failure_message"]; !ok && b.FailureMessage != "" {
-			pipe.LLM["failure_message"] = b.FailureMessage
-		}
 	} else {
 		if b.MaxHistory != nil {
 			unsupported = append(unsupported, "maxHistory")
-		}
-		if b.FailureMessage != "" {
-			unsupported = append(unsupported, "failureMessage")
 		}
 	}
 	opts := b.GreetingOptions

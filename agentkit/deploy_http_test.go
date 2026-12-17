@@ -277,6 +277,24 @@ func TestV3ManualSpeechBoundaries(t *testing.T) {
 	assertJSONEqual(t, pipeline["turn_detection"], `{"start_of_speech":{"type":"manual"},"end_of_speech":{"type":"manual"}}`)
 }
 
+func TestSaveVendorFailureMessage(t *testing.T) {
+	var body map[string]any
+	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", V3: &V3Options{BaseURL: "https://stage.example"}, HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		return v3Reply(201, `{"agent_id":"id","agent_name":"Support","create_ts":1,"update_ts":1}`, "e1"), nil
+	})})
+	agent := NewAgent(c).WithLlm(vendors.NewSpekoLLM(vendors.SpekoLLMOptions{APIKey: SecretRef("prod", "speko"), FailureMessage: "Please try again."}))
+	if _, err := agent.Save(context.Background(), SaveOptions{Name: "Support"}); err != nil {
+		t.Fatal(err)
+	}
+	llm := body["pipeline"].(map[string]any)["llm"].(map[string]any)
+	if llm["failure_message"] != "Please try again." || body["failure_message"] != nil {
+		t.Fatal("expected LLM fallback only on pipeline.llm")
+	}
+}
+
 func TestSaveGreetingOptions(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -767,6 +785,9 @@ func TestAgentConfigWithSecretRefStartsEphemeralV3Session(t *testing.T) {
 		pipeline := agent["pipeline"].(map[string]any)
 		llm := pipeline["llm"].(map[string]any)
 		assertJSONEqual(t, agent["messages"], `[{"role":"user","content":"Hello"}]`)
+		if llm["failure_message"] != "Please try again." || agent["failure_message"] != nil {
+			t.Fatal("expected LLM fallback only on pipeline.llm")
+		}
 		if _, ok := llm["messages"]; ok {
 			t.Fatal("history leaked into LLM config")
 		}
@@ -780,7 +801,7 @@ func TestAgentConfigWithSecretRefStartsEphemeralV3Session(t *testing.T) {
 		return v3Reply(201, `{"agent_session_id":"ephemeral1","status":"running","created_at":1781827200}`, ""), nil
 	})})
 	config := NewAgent(c).WithMessages([]Message{{Role: "user", Content: "Hello"}}).
-		WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{APIKey: SecretRef("prod", "openai"), Model: "gpt-4o", BaseURL: "https://api.openai.com/v1/chat/completions"})).
+		WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{FailureMessage: "Please try again.", APIKey: SecretRef("prod", "openai"), Model: "gpt-4o", BaseURL: "https://api.openai.com/v1/chat/completions"})).
 		WithVariable("priority", VariableDefinition{Type: "str", Description: "Main priority"})
 	session := config.CreateSession(CreateSessionOptions{
 		Channel: "support", AgentUID: "1001", RemoteUIDs: []string{"1002"},

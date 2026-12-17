@@ -314,11 +314,6 @@ func buildMllmConfigMap(base *BaseAgent) map[string]interface{} {
 			mllmConfig["greeting_message"] = base.Greeting
 		}
 	}
-	if base.FailureMessage != "" {
-		if _, exists := mllmConfig["failure_message"]; !exists {
-			mllmConfig["failure_message"] = base.FailureMessage
-		}
-	}
 	return mllmConfig
 }
 
@@ -342,11 +337,6 @@ func buildLlmConfigMap(base *BaseAgent) map[string]interface{} {
 	if base.Greeting != "" {
 		if _, exists := llmConfig["greeting_message"]; !exists {
 			llmConfig["greeting_message"] = base.Greeting
-		}
-	}
-	if base.FailureMessage != "" {
-		if _, exists := llmConfig["failure_message"]; !exists {
-			llmConfig["failure_message"] = base.FailureMessage
 		}
 	}
 	if base.MaxHistory != nil {

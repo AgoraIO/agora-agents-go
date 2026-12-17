@@ -55,15 +55,6 @@ func WithGreeting(text string, options ...GreetingOptions) AgentOption
 
 Sets the agent greeting. Choose `each_join` (default) or `first_join` and an optional delay of 0–5000 milliseconds.
 
-### WithFailureMessage
-
-<!-- snippet: fragment -->
-```go
-func WithFailureMessage(msg string) AgentOption
-```
-
-Deprecated. Configure `FailureMessage` on the LLM or MLLM vendor instead.
-
 ### WithMaxHistory
 
 <!-- snippet: fragment -->
@@ -329,15 +320,6 @@ Sets `parameters.audio_scenario` on immutable agent clones.
 func (a *Agent) WithParameters(params *SessionParams) *Agent
 ```
 
-### WithFailureMessage (method)
-
-<!-- snippet: fragment -->
-```go
-func (a *Agent) WithFailureMessage(msg string) *Agent
-```
-
-Deprecated. Configure `FailureMessage` on the LLM or MLLM vendor instead.
-
 ### WithMaxHistory (method)
 
 <!-- snippet: fragment -->
@@ -381,7 +363,6 @@ func (a *Agent) WithFillerWords(fw *FillerWordsConfig) *Agent
 ```go
 func (a *Agent) Instructions() string
 func (a *Agent) Greeting() string
-func (a *Agent) FailureMessage() string
 func (a *Agent) MaxHistory() *int
 func (a *Agent) LlmConfig() map[string]interface{}
 func (a *Agent) TtsConfig() map[string]interface{}

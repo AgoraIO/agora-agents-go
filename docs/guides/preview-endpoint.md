@@ -122,10 +122,9 @@ Every field the builder injects is listed below. Each one is a candidate for a s
 | Category | Key                                                                                         | Written from                                                                              | When                                     |
 | -------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------- |
 | `mllm`   | `greeting_message`                                                                          | agent-level `Greeting`                                                                    | only when the key is absent              |
-| `mllm`   | `failure_message`                                                                           | agent-level `FailureMessage`                                                              | only when the key is absent              |
 | `mllm`   | `enable`                                                                                    | `WithMllm()`                                                                              | always                                   |
 | `asr`    | `language`                                                                                  | turn detection `language`                                                                 | **always — overwrites any vendor value** |
-| `llm`    | `system_messages`, `failure_message`, `max_history` | agent-level `Instructions`, `Greeting`, `GreetingConfigs`, `FailureMessage`, `MaxHistory` | only when the key is absent              |
+| `llm`    | `system_messages`, `greeting_message`, `max_history` | agent-level `Instructions`, `Messages`, `Greeting`, `MaxHistory` | only when the key is absent              |
 
 So when a preview provider documents a field that appears in that table, putting it on the vendor options struct is not the whole fix. One of three things applies:
 
