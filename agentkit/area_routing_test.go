@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-	"github.com/AgoraIO/agora-agents-go/v2/client"
 	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v2/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -34,13 +34,13 @@ func (c *captureStartHTTPClient) Do(req *http.Request) (*http.Response, error) {
 
 func TestSessionStartWithAreaUsesConvoAIPathAndAppCredentialsAuth(t *testing.T) {
 	httpClient := &captureStartHTTPClient{}
-	rawClient := client.NewClient(
+	rawClient := v3.NewClient("app",
 		option.WithArea(option.AreaUS),
 		option.WithHTTPClient(httpClient),
 	)
 
 	agoraClient := &AgoraClient{
-		Agents:         rawClient.Agents,
+		Sessions:       rawClient.Sessions,
 		appID:          "0123456789abcdef0123456789abcdef",
 		appCertificate: "fedcba9876543210fedcba9876543210",
 		AuthMode:       AuthModeAppCredentials,
@@ -81,13 +81,13 @@ func TestSessionStartWithAreaUsesConvoAIPathAndAppCredentialsAuth(t *testing.T) 
 
 func TestSessionStartAutoGeneratesRESTAuthTokenWhenSessionTokenMissing(t *testing.T) {
 	httpClient := &captureStartHTTPClient{}
-	rawClient := client.NewClient(
+	rawClient := v3.NewClient("app",
 		option.WithArea(option.AreaUS),
 		option.WithHTTPClient(httpClient),
 	)
 
 	agoraClient := &AgoraClient{
-		Agents:         rawClient.Agents,
+		Sessions:       rawClient.Sessions,
 		appID:          "0123456789abcdef0123456789abcdef",
 		appCertificate: "fedcba9876543210fedcba9876543210",
 		AuthMode:       AuthModeAppCredentials,

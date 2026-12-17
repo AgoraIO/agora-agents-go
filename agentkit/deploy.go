@@ -223,13 +223,13 @@ func (a *Agent) save(ctx context.Context, name, id string) (*SavedAgent, error) 
 		return nil, err
 	}
 	if id == "" {
-		r, err := c.V3.Agents.Create(ctx, body)
+		r, err := c.Agents.Create(ctx, body)
 		if err != nil {
 			return nil, err
 		}
-		return &DeployedAgent{ID: r.Body.AgentID, ETag: r.ETag, Name: r.Body.AgentName, Raw: c.V3.Agents, client: c}, nil
+		return &DeployedAgent{ID: r.Body.AgentID, ETag: r.ETag, Name: r.Body.AgentName, Raw: c.Agents, client: c}, nil
 	}
-	current, err := c.V3.Agents.Get(ctx, id)
+	current, err := c.Agents.Get(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -240,11 +240,11 @@ func (a *Agent) save(ctx context.Context, name, id string) (*SavedAgent, error) 
 	if err != nil {
 		return nil, err
 	}
-	r, err := c.V3.Agents.Update(ctx, id, current.ETag, patch)
+	r, err := c.Agents.Update(ctx, id, current.ETag, patch)
 	if err != nil {
 		return nil, translatePrecondition(err)
 	}
-	return &SavedAgent{ID: r.Body.AgentID, ETag: r.ETag, Name: r.Body.AgentName, Raw: c.V3.Agents, client: c}, nil
+	return &SavedAgent{ID: r.Body.AgentID, ETag: r.ETag, Name: r.Body.AgentName, Raw: c.Agents, client: c}, nil
 }
 
 func validateSavedCredentials(pipeline *v3.Pipeline) error {
@@ -273,11 +273,11 @@ func GetSavedAgent(ctx context.Context, c *AgoraClient, id string) (*SavedAgent,
 	if c == nil {
 		return nil, misconfiguredV3("agentkit: client is required")
 	}
-	r, err := c.V3.Agents.Get(ctx, id)
+	r, err := c.Agents.Get(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	return &SavedAgent{ID: r.Body.AgentID, ETag: r.ETag, Name: r.Body.AgentName, Raw: c.V3.Agents, client: c}, nil
+	return &SavedAgent{ID: r.Body.AgentID, ETag: r.ETag, Name: r.Body.AgentName, Raw: c.Agents, client: c}, nil
 }
 
 // GetDeployedAgent is retained for source compatibility. New code should use GetSavedAgent.

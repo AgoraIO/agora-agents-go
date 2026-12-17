@@ -64,7 +64,7 @@ func TestCNClientAuthenticationParity(t *testing.T) {
 			if client.AuthMode != tc.mode || client.AppCertificate() != certificate || client.Area != option.AreaCN {
 				t.Fatal("client options not forwarded")
 			}
-			if _, err := client.V3.Sessions.List(context.Background(), v3.SessionListOptions{}); err != nil {
+			if _, err := client.Sessions.List(context.Background(), v3.SessionListOptions{}); err != nil {
 				t.Fatal(err)
 			}
 			if calls != 1 {

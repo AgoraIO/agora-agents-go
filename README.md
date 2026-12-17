@@ -27,12 +27,12 @@ Use the same immutable `Agent` configuration to start an existing session or sav
 
 ## Conversational AI v3 P1 preview
 
-This checkout includes a handwritten client for the Conversational AI API v1 path used by the v3 preview. Install these features with `go get github.com/AgoraIO/agora-agents-go/v2@v2.14.0-alpha.3`; the `@latest` installation command above does not select prereleases. This checkout prepares alpha.3; the versioned command is available after publication. Before publication, use `@v3-api-preview`. The module path remains `/v2` because that suffix is the Go module's semantic major version, not the REST API version. Use `Agent.CreateEphemeralSession(...).Start(ctx)` for an explicit unsaved Platform session, or `SavedAgent.CreateSession` for a saved agent. `Agent.Call` and `SavedAgent.Call` configure outbound calls. Existing `Agent.CreateSession` automatic routing remains available.
+This checkout includes a handwritten client for the Conversational AI API v1 path used by the v3 preview. Install these features with `go get github.com/AgoraIO/agora-agents-go/v2@v2.14.0-alpha.3`; the `@latest` installation command above does not select prereleases. This checkout prepares alpha.3; the versioned command is available after publication. Before publication, use `@v3-api-preview`. The module path remains `/v2` because that suffix is the Go module's semantic major version, not the REST API version. Use `Agent.CreateEphemeralSession(...).Start(ctx)` for an explicit unsaved Platform session, or `SavedAgent.CreateSession` for a saved agent. `Agent.Call` and `SavedAgent.Call` configure outbound calls. Inline agents always start ephemeral sessions.
 
 - `Agent.Save` creates a stored configuration, and `SavedAgent.Update` updates it with an ETag guarded patch. `WithVariable` adds typed template or extraction variables.
 - `AgoraClient.Secrets` and `AgoraClient.Numbers` provide project setup. `agentkit.SecretRef("set", "key")` stores a `$secrets.set.key` reference in the agent configuration; secret values are write-only.
 - `SavedAgent.AssignNumber`, `UnassignNumber`, and `ListNumbers` manage project-scoped number assignments. E.164 lookup and `ListNumbers` scan project number pages, so the scan cost grows with the project.
-- `c.V3` exposes the 32 operations in the checked-in OpenAPI snapshot. Lists use cursor pagination; resource updates use ETags, and sessions support the documented limited PATCH. AgentKit starts sessions from saved agents or ephemeral configs that use variables, secret references, or inline credentials. Saved-agent BYOK credentials must use secret references. Campaign create accepts up to 50,000 contacts and a data policy; this preview does not provide contacts/events APIs or a dialing state machine.
+- `c` exposes the 32 operations in the checked-in OpenAPI snapshot. Lists use cursor pagination; resource updates use ETags, and sessions support the documented limited PATCH. AgentKit starts sessions from saved agents or ephemeral configs that use variables, secret references, or inline credentials. Saved-agent BYOK credentials must use secret references. Campaign create accepts up to 50,000 contacts and a data policy; this preview does not provide contacts/events APIs or a dialing state machine.
 
 Campaign create and lifecycle actions accept an optional idempotency key with a 24-hour server window. Agent updates remain conditional merge PATCHes. See the [v3 preview guide](docs/guides/v3-preview.md) for staging setup, examples, and limits.
 
@@ -240,6 +240,8 @@ If you want to bring your own vendor credentials instead of using Agora-managed 
 - [BYOK Guide](./docs/guides/byok.md)
 
 ## MLLM (Realtime / Multimodal)
+
+The current preview supports cascaded pipelines only. The following MLLM builder example cannot start a session yet.
 
 Use `WithMllm()` for OpenAI Realtime, Gemini Live, Vertex AI, or xAI Grok. No STT, LLM, or TTS vendor is needed when MLLM mode is enabled.
 

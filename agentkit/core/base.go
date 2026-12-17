@@ -6,8 +6,6 @@ import (
 	"strconv"
 
 	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	"github.com/AgoraIO/agora-agents-go/v2/agentmanagement"
-	"github.com/AgoraIO/agora-agents-go/v2/agents"
 	basecore "github.com/AgoraIO/agora-agents-go/v2/core"
 	"github.com/AgoraIO/agora-agents-go/v2/v3"
 )
@@ -50,8 +48,6 @@ type AvatarVendorConfig interface {
 type AgentOption func(*BaseAgent)
 
 type ClientRuntime interface {
-	AgentsClient() *agents.Client
-	AgentManagementClient() *agentmanagement.Client
 	AppID() string
 	AppCertificate() string
 	IsAppCredentialsMode() bool

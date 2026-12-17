@@ -1,6 +1,16 @@
 ---
+sidebar_position: 10
+title: Conversational AI v3 preview
+description: Manage agents, sessions, secrets, numbers, and campaigns with the v1 REST path from the v3 preview SDK.
+---
+
+# Conversational AI v3 preview (P1)
+
+In v3, an **agent** is a saved configuration identified by `agent_id`. A running instance is a **session**, identified by `agent_session_id`. Use `Agent.CreateEphemeralSession(...).Start(ctx)` to explicitly start an unsaved Platform session. Inline agents always start ephemeral sessions. `Save` creates or updates a saved configuration; it does not start a session. The Go import path remains `github.com/AgoraIO/agora-agents-go/v2`: its `/v2` suffix is the module's semantic major version, independent of the REST API version.
 
 ## Migrating from v2
+
+The client exposes `client.Agents`, `client.Sessions`, `client.Secrets`, `client.Numbers`, `client.Campaigns`. Use `Agents` for saved configurations and `Sessions` for individual runs.
 
 Calling `CreateSession` on an inline agent now creates an ephemeral session. The same method on a saved agent starts a session by agent ID. Neither path falls back to v2. Choose one explicit RTC subscriber. Wildcards and multiple subscribers are unsupported.
 
@@ -13,20 +23,11 @@ For low-level clients, replace the join request with one of the following projec
 
 Move channel, token, agent UID and remote UIDs into RTC transport as `channel`, `token`, `uid` and `subscribe_uids`. Move provider settings into `agent.pipeline` and use milliseconds for `lifecycle.idle_timeout_ms`. Saved BYOK credentials require secret references. Inline agents can supply provider credentials directly.
 
-Persist the returned `agent_session_id` separately from the saved agent ID. Read status after a restart with `client.V3.Sessions.Get(ctx, sessionID)`. Session updates replace the full messages or LLM parameters supplied. Include the initial system message to retain instructions.
+Persist the returned `agent_session_id` separately from the saved agent ID. Read status after a restart with `client.Sessions.Get(ctx, sessionID)`. Session updates replace the full messages or LLM parameters supplied. Include the initial system message to retain instructions.
 
 RTC sessions support token authentication. For phone calls, numbers and campaigns configure Basic authentication with `AppID, CustomerID, CustomerSecret` from the project and Agora Console RESTful API keys. The SDK enforces this policy before HTTP. Use a registered number ID for `from` and an E.164 destination for `to`. Omit RTC settings. Campaigns require a saved agent.
 
 The provisional contract supports cascaded pipelines. Realtime and MLLM builders and conversation controls remain pending confirmation. They cannot currently run on Platform sessions. Audit preset and pipeline IDs, speech controls, history and turn retrieval before switching.
-
-sidebar_position: 10
-title: Conversational AI v3 preview
-description: Manage agents, sessions, secrets, numbers, and campaigns with the v1 REST path from the v3 preview SDK.
----
-
-# Conversational AI v3 preview (P1)
-
-In v3, an **agent** is a saved configuration identified by `agent_id`. A running instance is a **session**, identified by `agent_session_id`. Use `Agent.CreateEphemeralSession(...).Start(ctx)` to explicitly start an unsaved Platform session. `Agent.CreateSession` retains automatic routing for compatibility. `Save` creates or updates a saved configuration; it does not start a session. The Go import path remains `github.com/AgoraIO/agora-agents-go/v2`: its `/v2` suffix is the module's semantic major version, independent of the REST API version.
 
 ## Retrieve an existing session
 
@@ -80,7 +81,7 @@ func main() {
         Token: os.Getenv("AGORA_REST_TOKEN"),
         V3: &agentkit.V3Options{BaseURL: os.Getenv("AGORA_AGENTS_V3_BASE_URL")},
     })
-    page, err := c.V3.Agents.List(context.Background(), v3.ListOptions{Limit: 10})
+    page, err := c.Agents.List(context.Background(), v3.ListOptions{Limit: 10})
     if err != nil { log.Fatal(err) }
     fmt.Printf("count=%d next=%v request=%s\n", page.Body.Data.Count,
         page.Body.NextCursor, page.RequestID)
@@ -157,11 +158,11 @@ Assignment accepts `number_id`, `agentkit.Number`, `*agentkit.Number`, or a form
 
 ## Low-level reference: all 32 operations
 
-Import `github.com/AgoraIO/agora-agents-go/v2/v3`. `agentkit.AgoraClient.V3` already has the App ID. The root `client.NewClient(...)` has no App ID option: use `api.V3.ForAppID(appID)` before calling its resources, or construct `v3.NewClient(appID, opts...)` directly. An empty App ID or resource ID fails locally before HTTP.
+Import `github.com/AgoraIO/agora-agents-go/v2/v3`. `agentkit.AgoraClient` already has the App ID. The root `client.NewClient(...)` has no App ID option: use `api.ForAppID(appID)` before calling its resources, or construct `v3.NewClient(appID, opts...)` directly. An empty App ID or resource ID fails locally before HTTP.
 
 Every method takes `ctx context.Context` first and returns `(*v3.Response[T], error)`. Below are its **exact remaining arguments**, response body `T`, and relevant headers. A `Response[T]` contains `Body`, a detached `Header http.Header` with all response headers, raw `ETag`, `RequestID` (from `Agora-Request-Id`), and `StatusCode`. Use `response.Header.Get("Location")` or `response.Header.Get("Idempotent-Replayed")` to inspect those headers. `ifMatch` must be the literal ETag, including quotes if the server sent them. `""` omits optional header arguments.
 
-| Method after `c.V3` | Arguments after `ctx` | Body `T` | Header/filter note |
+| Method after `c` | Arguments after `ctx` | Body `T` | Header/filter note |
 |---|---|---|---|
 | `Agents.Create` | `body v3.AgentCreate` | `v3.Agent` | No idempotency key |
 | `Agents.List` | `opts v3.ListOptions` | `v3.Page[v3.AgentListItem]` | limit, cursor, order |
@@ -203,7 +204,7 @@ The staging defaults and limits differ by resource: agents and secrets default t
 ```go
 cursor := ""
 for {
-    page, err := c.V3.Agents.List(ctx, v3.ListOptions{Limit: 100, Cursor: cursor})
+    page, err := c.Agents.List(ctx, v3.ListOptions{Limit: 100, Cursor: cursor})
     if err != nil { return err }
     for _, item := range page.Body.Data.List { fmt.Println(item.AgentID, item.AgentName) }
     if !page.Body.HasMore || page.Body.NextCursor == nil || *page.Body.NextCursor == "" { break }
@@ -214,9 +215,9 @@ for {
 Conditional writes use ETags from GET responses. A stale tag returns `*v3.PreconditionFailedError`. `Latest(ctx)` performs a **new GET only when called** and returns `(any, string, error)` for latest body and ETag; the body is a `v3.Agent`, `v3.SecretSet`, or `v3.Number` depending on the resource. For example:
 
 ```go
-current, err := c.V3.Agents.Get(ctx, agentID)
+current, err := c.Agents.Get(ctx, agentID)
 if err != nil { return err }
-_, err = c.V3.Agents.Update(ctx, agentID, current.ETag,
+_, err = c.Agents.Update(ctx, agentID, current.ETag,
     v3.AgentPatch{"instructions": "Updated instructions"})
 var stale *v3.PreconditionFailedError
 if errors.As(err, &stale) {
@@ -245,7 +246,7 @@ Every error from a `v3` operation, and from AgentKit paths that call v3, belongs
 `*v3.APIError` exposes `StatusCode`, `Header`, raw `Body []byte`, `ParsedBody` (decoded JSON, or `nil`), the body's `Detail` and `Reason` strings, and `RequestID` from `Agora-Request-Id`. For a 2xx contract violation these fields describe the real 2xx response and `Err` describes the violation (`v3: API error: status 200 (request ID ...): response has no ETag`); `v3.ContractViolation(resp, cause)` builds one from a `*v3.Response[T]`. `*v3.ConnectionError` unwraps to the transport error, so `errors.As(err, &netErr)` with a `net.Error` target and `errors.Is(err, context.DeadlineExceeded)` or `errors.Is(err, context.Canceled)` keep working. Validation and configuration errors carry the complete message in `Message` and any underlying cause in `Err`. Messages keep the `v3: ` (or `agentkit: `) prefix and never include credentials.
 
 ```go
-_, err := c.V3.Agents.Get(ctx, agentID)
+_, err := c.Agents.Get(ctx, agentID)
 var apiErr *v3.APIError
 switch {
 case err == nil:

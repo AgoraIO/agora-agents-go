@@ -10,8 +10,8 @@ import (
 
 	Agora "github.com/AgoraIO/agora-agents-go/v2"
 	"github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors"
-	"github.com/AgoraIO/agora-agents-go/v2/client"
 	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v2/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -114,7 +114,7 @@ func TestQwenOmniMLLMProperties(t *testing.T) {
 
 func TestQwenOmniStartRequestContainsRequiredMLLMFields(t *testing.T) {
 	httpClient := &captureQwenStartHTTPClient{}
-	rawClient := client.NewClient(
+	rawClient := v3.NewClient("app",
 		option.WithBaseURL("https://api.example.test"),
 		option.WithHTTPClient(httpClient),
 	)
@@ -122,7 +122,7 @@ func TestQwenOmniStartRequestContainsRequiredMLLMFields(t *testing.T) {
 		AppID:          "0123456789abcdef0123456789abcdef",
 		AppCertificate: "fedcba9876543210fedcba9876543210",
 	})
-	agoraClient.Agents = rawClient.Agents
+	agoraClient.Sessions = rawClient.Sessions
 
 	agent := NewAgent(agoraClient).WithMllm(
 		vendors.NewQwenOmni(vendors.QwenOmniOptions{

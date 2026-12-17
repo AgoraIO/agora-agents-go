@@ -28,7 +28,7 @@ func (d *SavedAgent) ListNumbers(ctx context.Context) ([]v3.Number, error) {
 	cursor := ""
 	seen := map[string]bool{}
 	for {
-		page, err := d.client.V3.Numbers.List(ctx, v3.ListOptions{Limit: 100, Cursor: cursor})
+		page, err := d.client.Numbers.List(ctx, v3.ListOptions{Limit: 100, Cursor: cursor})
 		if err != nil {
 			return nil, err
 		}
@@ -108,7 +108,7 @@ func (d *SavedAgent) setNumber(ctx context.Context, number any, agent any, polic
 		if strings.TrimSpace(current.ETag) == "" {
 			return nil, v3.ContractViolation(current, errors.New("number response has no ETag"))
 		}
-		r, err := d.client.V3.Numbers.Update(ctx, current.Body.NumberID, current.ETag, v3.NumberPatch{"inbound": inbound})
+		r, err := d.client.Numbers.Update(ctx, current.Body.NumberID, current.ETag, v3.NumberPatch{"inbound": inbound})
 		if err == nil {
 			return &r.Body, nil
 		}
@@ -116,7 +116,7 @@ func (d *SavedAgent) setNumber(ctx context.Context, number any, agent any, polic
 		if !errors.As(err, &conflict) || attempt == 1 {
 			return nil, translatePrecondition(err)
 		}
-		current, err = d.client.V3.Numbers.Get(ctx, current.Body.NumberID)
+		current, err = d.client.Numbers.Get(ctx, current.Body.NumberID)
 		if err != nil {
 			return nil, err
 		}
@@ -144,7 +144,7 @@ func (d *SavedAgent) resolveNumber(ctx context.Context, number any) (*v3.Respons
 	// The API's canonical identifier is number_id. E.164 values require a scan:
 	// GET /numbers has no number filter in the staging schema.
 	if !strings.HasPrefix(input, "+") {
-		got, err := d.client.V3.Numbers.Get(ctx, input)
+		got, err := d.client.Numbers.Get(ctx, input)
 		if err == nil {
 			return got, nil
 		}
@@ -153,13 +153,13 @@ func (d *SavedAgent) resolveNumber(ctx context.Context, number any) (*v3.Respons
 	cursor := ""
 	seen := map[string]bool{}
 	for {
-		page, err := d.client.V3.Numbers.List(ctx, v3.ListOptions{Limit: 100, Cursor: cursor})
+		page, err := d.client.Numbers.List(ctx, v3.ListOptions{Limit: 100, Cursor: cursor})
 		if err != nil {
 			return nil, err
 		}
 		for _, item := range page.Body.Data.List {
 			if normalizeNumber(item.Number) == normalizeNumber(input) {
-				return d.client.V3.Numbers.Get(ctx, item.NumberID)
+				return d.client.Numbers.Get(ctx, item.NumberID)
 			}
 		}
 		if !page.Body.HasMore {

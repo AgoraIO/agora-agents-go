@@ -439,9 +439,7 @@ func newSessionState(agent agentcore.AgentRuntime, opts CreateSessionOptions) *A
 	}
 
 	return NewAgentSession(AgentSessionOptions{
-		Client:                   client.AgentsClient(),
 		HTTPClient:               httpClient,
-		AgentManagementClient:    client.AgentManagementClient(),
 		Agent:                    agent,
 		AppID:                    client.AppID(),
 		AppCertificate:           client.AppCertificate(),

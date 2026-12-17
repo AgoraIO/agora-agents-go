@@ -3,18 +3,11 @@ package agentkit
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	"github.com/AgoraIO/agora-agents-go/v2/agentmanagement"
-	"github.com/AgoraIO/agora-agents-go/v2/agents"
-	"github.com/AgoraIO/agora-agents-go/v2/client"
 	"github.com/AgoraIO/agora-agents-go/v2/core"
 	"github.com/AgoraIO/agora-agents-go/v2/option"
-	"github.com/AgoraIO/agora-agents-go/v2/phonenumbers"
-	"github.com/AgoraIO/agora-agents-go/v2/telephony"
 	"github.com/AgoraIO/agora-agents-go/v2/v3"
 )
 
@@ -56,36 +49,18 @@ type V3Options struct {
 	BaseURL string
 }
 
-// AgoraClient wraps the Fern-generated client with AppID, AppCertificate, and
-// auth mode tracking—providing the same client API as the TypeScript and Python SDKs.
-//
-// Agents, AgentManagement, Telephony, and PhoneNumbers expose the underlying
-// REST clients for advanced usage.
+// AgoraClient exposes the five project resources and shared authentication.
 type AgoraClient struct {
-	Area            option.Area
-	Agents          *agents.Client
-	AgentManagement *agentmanagement.Client
-	Telephony       *telephony.Client
-	PhoneNumbers    *phonenumbers.Client
-	// Secrets and Numbers are the version-neutral AgentKit accessors for the
-	// same project-scoped resources exposed under V3.
-	Secrets   *v3.SecretsClient
-	Numbers   *v3.NumbersClient
-	Campaigns *v3.CampaignsClient
-	// V3 exposes the complete low-level API, including sessions and raw CRUD.
-	V3             *v3.Client
+	Area           option.Area
+	Agents         *v3.AgentsClient
+	Sessions       *v3.SessionsClient
+	Secrets        *v3.SecretsClient
+	Numbers        *v3.NumbersClient
+	Campaigns      *v3.CampaignsClient
 	appID          string
 	appCertificate string
 	AuthMode       AuthMode
 	httpClient     core.HTTPClient
-}
-
-func (c *AgoraClient) AgentsClient() *agents.Client {
-	return c.Agents
-}
-
-func (c *AgoraClient) AgentManagementClient() *agentmanagement.Client {
-	return c.AgentManagement
 }
 
 func (c *AgoraClient) AppID() string {
@@ -154,7 +129,6 @@ func NewAgoraClient(opts AgoraClientOptions) *AgoraClient {
 		}
 		reqOpts = append(reqOpts, option.WithHTTPClient(&appCredentialsHTTPClient{transport: transport, appID: opts.AppID, appCertificate: opts.AppCertificate}))
 	}
-	c := client.NewClient(reqOpts...)
 	v3Opts := append([]option.RequestOption(nil), reqOpts...)
 	explicitV3BaseURL := ""
 	if opts.V3 != nil {
@@ -165,19 +139,16 @@ func NewAgoraClient(opts AgoraClientOptions) *AgoraClient {
 	v3Opts = append(v3Opts, option.WithBaseURL(v3.ResolveBaseURL(explicitV3BaseURL)))
 	v3Client := v3.NewClient(opts.AppID, v3Opts...)
 	return &AgoraClient{
-		Area:            opts.Area,
-		Agents:          c.Agents,
-		AgentManagement: c.AgentManagement,
-		Telephony:       c.Telephony,
-		PhoneNumbers:    c.PhoneNumbers,
-		Secrets:         v3Client.Secrets,
-		Numbers:         v3Client.Numbers,
-		Campaigns:       v3Client.Campaigns,
-		V3:              v3Client,
-		appID:           opts.AppID,
-		appCertificate:  opts.AppCertificate,
-		AuthMode:        authMode,
-		httpClient:      opts.HTTPClient,
+		Area:           opts.Area,
+		Agents:         v3Client.Agents,
+		Sessions:       v3Client.Sessions,
+		Secrets:        v3Client.Secrets,
+		Numbers:        v3Client.Numbers,
+		Campaigns:      v3Client.Campaigns,
+		appID:          opts.AppID,
+		appCertificate: opts.AppCertificate,
+		AuthMode:       authMode,
+		httpClient:     opts.HTTPClient,
 	}
 }
 
@@ -228,24 +199,7 @@ func (c *appCredentialsHTTPClient) Do(req *http.Request) (*http.Response, error)
 //	    log.Printf("stop failed: %v", err)
 //	}
 func (c *AgoraClient) StopAgent(ctx context.Context, agentID string) error {
-	var reqOpts []option.RequestOption
-	if c.AuthMode == AuthModeAppCredentials && c.appCertificate != "" {
-		token, err := GenerateConvoAIToken(GenerateConvoAITokenOptions{
-			AppID:          c.appID,
-			AppCertificate: c.appCertificate,
-			ChannelName:    "stop",
-			UID:            0,
-		})
-		if err != nil {
-			return fmt.Errorf("agentkit: failed to generate token for StopAgent: %w", err)
-		}
-		reqOpts = []option.RequestOption{option.WithToken(token)}
-	}
-
-	err := c.Agents.Stop(ctx, &Agora.StopAgentsRequest{
-		Appid:   c.appID,
-		AgentID: agentID,
-	}, reqOpts...)
+	_, err := c.Sessions.Stop(ctx, agentID)
 	if err != nil {
 		var apiErr *core.APIError
 		if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound {

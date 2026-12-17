@@ -120,7 +120,7 @@ func TestAssignUnassignNumberRetriesOneConflict(t *testing.T) {
 		}
 	})
 	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", CustomerID: "id", CustomerSecret: "secret", HTTPClient: httpClient, V3: &V3Options{BaseURL: "https://stage.example"}})
-	d := &DeployedAgent{ID: "a1", Raw: c.V3.Agents, client: c}
+	d := &DeployedAgent{ID: "a1", Raw: c.Agents, client: c}
 	if _, err := d.AssignNumber(context.Background(), "+1 (202) 555-0123", AssignNumberOptions{}); err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestListNumbersScansPagesWithoutDetailGets(t *testing.T) {
 		return nil, nil
 	})
 	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", CustomerID: "id", CustomerSecret: "secret", HTTPClient: httpClient, V3: &V3Options{BaseURL: "https://stage.example"}})
-	d := &DeployedAgent{ID: "a1", Raw: c.V3.Agents, client: c}
+	d := &DeployedAgent{ID: "a1", Raw: c.Agents, client: c}
 	numbers, err := d.ListNumbers(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -445,8 +445,8 @@ func TestSaveSavedAgentUpdateAndProjectResourceAliases(t *testing.T) {
 		}
 	})
 	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: httpClient, V3: &V3Options{BaseURL: "https://stage.example"}})
-	if c.Secrets != c.V3.Secrets || c.Numbers != c.V3.Numbers {
-		t.Fatal("version-neutral resource accessors must share the V3 client resources")
+	if c.Secrets == nil || c.Numbers == nil || c.Agents == nil || c.Sessions == nil || c.Campaigns == nil {
+		t.Fatal("all five project resources are required")
 	}
 	a := NewAgent(c)
 	saved, err := a.Save(context.Background(), SaveOptions{Name: "Support"})
@@ -1141,13 +1141,13 @@ func TestLatestIssuedSessionReadWins(t *testing.T) {
 	}
 }
 
-func TestAppCredentialsSignLegacyAndPreviewResourcesAndPreserveExplicitTokens(t *testing.T) {
+func TestAppCredentialsSignSessionsAndAgentsAndPreserveExplicitTokens(t *testing.T) {
 	calls := 0
 	client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: strings.Repeat("a", 32), AppCertificate: strings.Repeat("b", 32), HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
 		calls++
 		auth := r.Header.Get("Authorization")
 		if calls == 2 {
-			if auth != "agora token=per-call-token" {
+			if auth != `agora token="per-call-token"` {
 				t.Fatalf("per-call token overwritten: %q", auth)
 			}
 		} else if !strings.HasPrefix(auth, "agora token=") || len(auth) < 30 {
@@ -1155,18 +1155,17 @@ func TestAppCredentialsSignLegacyAndPreviewResourcesAndPreserveExplicitTokens(t 
 		}
 		return v3Reply(200, `{}`, ""), nil
 	})})
-	request := &Agora.GetAgentsRequest{Appid: strings.Repeat("a", 32), AgentID: "running"}
-	if _, err := client.Agents.Get(context.Background(), request); err != nil {
+	if _, err := client.Sessions.Get(context.Background(), "running"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := client.Agents.Get(context.Background(), request, option.WithToken("per-call-token")); err != nil {
+	if _, err := client.Sessions.Start(context.Background(), v3.SessionStartRequest{AgentID: "saved", Transport: v3.SessionTransport{Type: "rtc", Channel: "room", SubscribeUIDs: []string{"2"}}}, v3.SessionWriteOptions{ConvoAIToken: "per-call-token"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := client.V3.Agents.Get(context.Background(), "saved"); err != nil {
+	if _, err := client.Agents.Get(context.Background(), "saved"); err != nil {
 		t.Fatal(err)
 	}
 	if calls != 3 {
-		t.Fatalf("expected legacy+override+preview calls, got %d", calls)
+		t.Fatalf("expected session+override+agent calls, got %d", calls)
 	}
 }
 
@@ -1180,10 +1179,6 @@ func TestTokenOnlyPublicClientRejectsOtherSchemesAcrossResources(t *testing.T) {
 	} {
 		calls := 0
 		transport := v3HTTPFunc(func(*http.Request) (*http.Response, error) { calls++; return v3Reply(200, `{}`, ""), nil })
-		client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: strings.Repeat("a", 32), AppCertificate: strings.Repeat("b", 32), HTTPClient: transport})
-		if _, err := client.Agents.Get(context.Background(), &Agora.GetAgentsRequest{Appid: "app", AgentID: "id"}, opts...); err == nil {
-			t.Error("legacy resource accepted non-Agora auth")
-		}
 		preview := v3.NewClient("app", append(opts, option.WithHTTPClient(transport))...)
 		if _, err := preview.Agents.Get(context.Background(), "id"); err == nil {
 			t.Error("preview resource accepted non-Agora auth")
@@ -1256,7 +1251,7 @@ func TestBlankV3BaseURLUsesV3OriginNotAreaGateway(t *testing.T) {
 				host = r.URL.Host
 				return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"data":{"count":0,"list":[]},"has_more":false}`))}, nil
 			})})
-			if _, err := c.V3.Agents.List(context.Background(), v3.ListOptions{}); err != nil {
+			if _, err := c.Agents.List(context.Background(), v3.ListOptions{}); err != nil {
 				t.Fatal(err)
 			}
 			if host != tc.wantHost {

@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-	"github.com/AgoraIO/agora-agents-go/v2/client"
 	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v2/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -16,13 +16,13 @@ func startPipelineIDSession(t *testing.T, agent *Agent, opts CreateSessionOption
 	t.Helper()
 
 	httpClient := &captureStartHTTPClient{}
-	rawClient := client.NewClient(
+	rawClient := v3.NewClient("app",
 		option.WithBaseURL("https://api.example.test"),
 		option.WithHTTPClient(httpClient),
 	)
 	agoraClient := &AgoraClient{
-		Agents: rawClient.Agents,
-		appID:  "appid",
+		Sessions: rawClient.Sessions,
+		appID:    "appid",
 	}
 
 	agent.base.Client = agoraClient

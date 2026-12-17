@@ -106,7 +106,7 @@ func TestPlatformSessionAuthorizationContainsConvoAIService(t *testing.T) {
 		return v3Reply(200, `{"agent_session_id":"session","status":"RUNNING"}`, ""), nil
 	})})
 	ctx := context.Background()
-	if _, err := client.V3.Sessions.List(ctx, v3.SessionListOptions{}); err != nil {
+	if _, err := client.Sessions.List(ctx, v3.SessionListOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	saved := (&SavedAgent{ID: "saved", client: client}).CreateSession(CreateSessionOptions{Channel: "room", AgentUID: "1", RemoteUIDs: []string{"2"}})
@@ -140,7 +140,7 @@ func TestPlatformPrebuiltAuthorizationIsPreserved(t *testing.T) {
 		}
 		return v3Reply(200, `{"data":{"list":[],"count":0},"has_more":false}`, ""), nil
 	})})
-	if _, err := client.V3.Sessions.List(context.Background(), v3.SessionListOptions{}); err != nil {
+	if _, err := client.Sessions.List(context.Background(), v3.SessionListOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if requests != 1 {

@@ -43,7 +43,7 @@ func TestBasicAuthSessionPathsAndIndependentRTCToken(t *testing.T) {
 				t.Fatal("wrong auth mode")
 			}
 			ctx := context.Background()
-			if _, err := client.V3.Sessions.List(ctx, v3.SessionListOptions{}); err != nil {
+			if _, err := client.Sessions.List(ctx, v3.SessionListOptions{}); err != nil {
 				t.Fatal(err)
 			}
 			saved := (&SavedAgent{ID: "saved", client: client}).CreateSession(CreateSessionOptions{Channel: "room", AgentUID: "1", RemoteUIDs: []string{"2"}})

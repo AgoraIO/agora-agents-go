@@ -197,12 +197,12 @@ func NewAgentSession(opts AgentSessionOptions) *AgentSession {
 // GetAgentSession retrieves an existing Platform session by agent_session_id.
 // The handle has no local agent configuration and cannot start a new session.
 func GetAgentSession(ctx context.Context, c *AgoraClient, id string) (*AgentSession, error) {
-	if c == nil || c.V3 == nil || c.V3.Sessions == nil {
+	if c == nil || c.Sessions == nil {
 		return nil, misconfiguredV3("agentkit: v3 sessions client is required")
 	}
 	s := NewAgentSession(AgentSessionOptions{AppID: c.AppID(), Name: id})
 	s.backend = sessionBackendRetrieved
-	s.v3Sessions = c.V3.Sessions
+	s.v3Sessions = c.Sessions
 	s.agentID = id
 	if _, err := s.GetInfo(ctx); err != nil {
 		return nil, err
@@ -261,11 +261,11 @@ func newV3AgentSession(agent agentcore.AgentRuntime, client *AgoraClient, opts C
 			}
 		}
 	}
-	if client == nil || client.V3 == nil || client.V3.Sessions == nil {
+	if client == nil || client.Sessions == nil {
 		session.initErr = misconfiguredV3("agentkit: v3 sessions client is required")
 		return session
 	}
-	session.v3Sessions = client.V3.Sessions
+	session.v3Sessions = client.Sessions
 	if opts.ClientReference != "" {
 		session.initErr = invalidV3("agentkit: ClientReference was removed from the v3 session contract")
 	}
