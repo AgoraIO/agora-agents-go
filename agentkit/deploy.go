@@ -498,78 +498,33 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 			unsupported = append(unsupported, "failureMessage")
 		}
 	}
-	greetingText := b.Greeting
-	if llm != nil {
-		if s, ok := llm["greeting_message"].(string); ok && s != "" {
-			greetingText = s
+	opts := b.GreetingOptions
+	if opts.On != "" && opts.On != EachJoin && opts.On != FirstJoin {
+		unsupported = append(unsupported, "greeting.on")
+	}
+	if opts.DelayMs < 0 || opts.DelayMs > 5000 {
+		unsupported = append(unsupported, "greeting.delay_ms")
+	}
+	if b.Greeting != "" || opts != (GreetingOptions{}) {
+		greeting := v3.Greeting{Mode: "text", Text: b.Greeting, On: opts.On}
+		if opts.DelayMs != 0 {
+			greeting.DelayMs = &opts.DelayMs
 		}
-	}
-	var gc map[string]interface{}
-	if b.GreetingConfigs != nil {
-		gc = *b.GreetingConfigs
-	}
-	if llm != nil {
-		if x, ok := llm["greeting_configs"]; ok && x != nil {
-			if m, ok := x.(map[string]interface{}); ok {
-				gc = m
+		if opts.AudioURL != "" {
+			if b.Greeting == "" || strings.TrimSpace(opts.AudioURL) == "" {
+				unsupported = append(unsupported, "greeting.audio requires a URL and fallback text")
 			}
-		}
-	}
-	greet := map[string]any{}
-	if greetingText != "" {
-		greet["mode"] = "text"
-		greet["text"] = greetingText
-	}
-	if llm != nil {
-		if audio, ok := llm["greeting_audio_url"].(string); ok && audio != "" {
-			greet["mode"] = "audio"
-			greet["url"] = audio
-			greet["text"] = greetingText
-		}
-	}
-	if len(gc) > 0 && len(greet) == 0 {
-		unsupported = append(unsupported, "greetingConfigs without greeting")
-	}
-	if gc != nil {
-		if mode, exists := gc["mode"]; exists {
-			var on string
-			switch mode {
-			case "single_every":
-				on = "each_join"
-			case "single_first":
-				on = "first_join"
-			default:
-				unsupported = append(unsupported, "greetingConfigs.mode")
+			greeting.Mode, greeting.URL = "audio", opts.AudioURL
+			if opts.DownloadTimeoutMs != 0 {
+				greeting.DownloadTimeoutMs = &opts.DownloadTimeoutMs
 			}
-			if _, explicit := gc["on"]; !explicit && on != "" {
-				greet["on"] = on
+			if opts.PCMSampleRate != 0 {
+				greeting.PCMSampleRate = &opts.PCMSampleRate
 			}
+		} else if opts.DownloadTimeoutMs != 0 || opts.PCMSampleRate != 0 {
+			unsupported = append(unsupported, "greeting audio options require AudioURL")
 		}
-		for k, v := range gc {
-			switch k {
-			case "mode": // Legacy aliases are normalized above; explicit on wins.
-			case "on", "delay_ms":
-				greet[k] = v
-			case "audio_download_timeout_ms", "audio_pcm_sample_rate":
-				if v == nil {
-					continue
-				}
-				if greet["mode"] != "audio" {
-					unsupported = append(unsupported, "greetingConfigs."+k+" requires audio greeting")
-					continue
-				}
-				field := "download_timeout_ms"
-				if k == "audio_pcm_sample_rate" {
-					field = "pcm_sample_rate"
-				}
-				greet[field] = v
-			default:
-				unsupported = append(unsupported, "greetingConfigs."+k)
-			}
-		}
-	}
-	if len(greet) > 0 {
-		out.Greeting = greet
+		out.Greeting = greeting
 	}
 	if b.FillerWords != nil {
 		m, _ := agentcore.StructToMap(b.FillerWords)
@@ -719,7 +674,7 @@ func convertModule(name string, input map[string]interface{}) (map[string]any, [
 	for _, key := range map[string][]string{"asr": {"language", "model"}, "llm": {"style", "model", "input_modalities", "output_modalities", "max_history", "failure_message", "mcp_servers", "tools", "headers"}, "tts": {"headers", "skip_patterns"}}[name] {
 		allowed[key] = true
 	}
-	consumed := map[string]bool{"api_key": true, "system_messages": true, "messages": true, "greeting_message": true, "greeting_audio_url": true, "template_variables": true, "greeting_configs": true, "turn_detection": true, "enable": true, "_minimax_preset_model": true, "keywords": name == "asr"}
+	consumed := map[string]bool{"api_key": true, "system_messages": true, "messages": true, "template_variables": true, "turn_detection": true, "enable": true, "_minimax_preset_model": true, "keywords": name == "asr"}
 	out := map[string]any{}
 	bad := []string{}
 	for k, v := range input {

@@ -96,13 +96,11 @@ Panics if `Model` is empty. Panics if `APIKey` is empty unless `Model` is one of
 | `TopP`            | `*float64`                 | No       | —                                              | Nucleus sampling        |
 | `MaxTokens`       | `*int`                     | No       | —                                              | Max tokens in response  |
 | `SystemMessages`  | `[]map[string]interface{}` | No       | —                                              | System messages         |
-| `GreetingMessage` | `string`                   | No       | —                                              | Initial greeting        |
 | `FailureMessage`  | `string`                   | No       | —                                              | Fallback on error       |
 | `InputModalities` | `[]string`                 | No       | `["text"]`                                     | Input modality types    |
 | `OutputModalities` | `[]string`                | No       | —                                              | Output modality types   |
 | `Params`          | `map[string]interface{}`   | No       | —                                              | Additional model params |
 | `Headers`         | `map[string]string`        | No       | —                                              | Custom HTTP headers forwarded to the LLM provider |
-| `GreetingConfigs` | `map[string]interface{}`   | No       | —                                              | Greeting playback configuration |
 | `TemplateVariables` | `map[string]string`      | No       | —                                              | Template variables for messages |
 | `McpServers`      | `[]map[string]interface{}` | No       | —                                              | MCP servers exposed to the model |
 | `Tools`           | `[]*Agora.LlmTool`         | No       | —                                              | Inline REST tool definitions exposed to the model |
@@ -132,13 +130,11 @@ Panics if `APIKey`, `Model`, `Endpoint`, or `DeploymentName` is empty.
 | `TopP`            | `*float64`                 | No       | —                      | Nucleus sampling     |
 | `MaxTokens`       | `*int`                     | No       | —                      | Max tokens           |
 | `SystemMessages`  | `[]map[string]interface{}` | No       | —                      | System messages      |
-| `GreetingMessage` | `string`                   | No       | —                      | Initial greeting     |
 | `FailureMessage`  | `string`                   | No       | —                      | Fallback on error    |
 | `InputModalities` | `[]string`                 | No       | `["text"]`             | Input modality types |
 | `OutputModalities` | `[]string`                | No       | —                      | Output modality types |
 | `Params`          | `map[string]interface{}`   | No       | —                      | Additional model params |
 | `Headers`         | `map[string]string`        | No       | —                      | Custom HTTP headers forwarded to the LLM provider |
-| `GreetingConfigs` | `map[string]interface{}`   | No       | —                      | Greeting playback configuration |
 | `TemplateVariables` | `map[string]string`      | No       | —                      | Template variables for messages |
 
 ### NewAnthropic
@@ -162,12 +158,10 @@ Panics if `APIKey`, `Model`, `URL`, `Headers`, or `MaxTokens` is empty.
 | `Temperature`     | `*float64`                 | No       | —                              | Sampling temperature |
 | `TopP`            | `*float64`                 | No       | —                              | Nucleus sampling     |
 | `SystemMessages`  | `[]map[string]interface{}` | No       | —                              | System messages      |
-| `GreetingMessage` | `string`                   | No       | —                              | Initial greeting     |
 | `FailureMessage`  | `string`                   | No       | —                              | Fallback on error    |
 | `InputModalities` | `[]string`                 | No       | `["text"]`                     | Input modality types |
 | `OutputModalities` | `[]string`                | No       | —                              | Output modality types |
 | `Params`          | `map[string]interface{}`   | No       | —                              | Additional model params |
-| `GreetingConfigs` | `map[string]interface{}`   | No       | —                              | Greeting playback configuration |
 | `TemplateVariables` | `map[string]string`      | No       | —                              | Template variables for messages |
 
 ### NewGemini
@@ -191,13 +185,11 @@ Panics if `APIKey` or `Model` is empty.
 | `TopK`            | `*int`                     | No       | —                        | Top-K sampling       |
 | `MaxOutputTokens` | `*int`                     | No       | —                        | Max output tokens    |
 | `SystemMessages`  | `[]map[string]interface{}` | No       | —                        | System messages      |
-| `GreetingMessage` | `string`                   | No       | —                        | Initial greeting     |
 | `FailureMessage`  | `string`                   | No       | —                        | Fallback on error    |
 | `InputModalities` | `[]string`                 | No       | `["text"]`               | Input modality types |
 | `OutputModalities` | `[]string`                | No       | —                        | Output modality types |
 | `Params`          | `map[string]interface{}`   | No       | —                        | Additional model params |
 | `Headers`         | `map[string]string`        | No       | —                        | Custom HTTP headers forwarded to the LLM provider |
-| `GreetingConfigs` | `map[string]interface{}`   | No       | —                        | Greeting playback configuration |
 | `TemplateVariables` | `map[string]string`      | No       | —                        | Template variables for messages |
 
 ### Other LLM vendors
@@ -965,7 +957,6 @@ Panics if `APIKey` is empty.
 | `APIKey`          | `string`   | Yes      | —                           | OpenAI API key                                     |
 | `Model`           | `string`   | No       | `"gpt-4o-realtime-preview"` | Model identifier                                   |
 | `URL`             | `string`   | No       | `"wss://api.openai.com/v1/realtime"` | Realtime WebSocket URL                  |
-| `GreetingMessage` | `string`                   | No       | —                           | Initial greeting                                   |
 | `FailureMessage`  | `string`                   | No       | —                           | Fallback message                                   |
 | `InputModalities` | `[]string`                 | No       | —                           | Input modalities                                   |
 | `OutputModalities` | `[]string`                | No       | —                           | Output modalities                                  |
@@ -1004,7 +995,6 @@ The SDK omits `params.alpha_selector` by default. Set `AlphaSelector` only when 
 | `InterruptOnUserTurn` | `*bool` | `params.interrupt_on_user_turn`. Interrupt playback on caller speech; provider default false. |
 | `SessionParams` | `map[string]interface{}` | `params.session_params`. Unmodelled v3 session fields. Cannot override model, delegation, audio, instructions or input. |
 | `Instructions` | string | Compatibility alias for `prompt`; explicit prompt wins. |
-| `GreetingMessage` | string | `mllm.greeting_message`; v3 may reword this request. |
 | `Messages` | list | `mllm.messages`; prior conversation seeded by Agora. |
 | `Tools` | `[]*Agora.LlmTool` | `mllm.tools`; inline REST tools exposed to GPT Live. Requires `WithTools(true)`. |
 | `McpServerConfigs` | `[]*Agora.McpServer` | `mllm.mcp_servers`; typed MCP servers exposed to GPT Live. Takes precedence over `McpServers`. |
@@ -1041,7 +1031,6 @@ Panics if `APIKey` or `URL` is empty, or if `TurnDetection` is nil. Azure OpenAI
 | `Model` | `string` | No | — | Model identifier under `mllm.params.model` |
 | `Voice` | `string` | No | — | Voice identifier under `mllm.params.voice` |
 | `Instructions` | `string` | No | — | System instructions under `mllm.params.instructions` |
-| `GreetingMessage` | `string` | No | — | Initial greeting |
 | `MaxHistory` | `*int` | No | — | Azure-only conversation history limit at `mllm.max_history` |
 | `OutputModalities` | `[]string` | No | — | Output modalities |
 | `Messages` | `[]map[string]interface{}` | No | — | Conversation messages for short-term memory |
@@ -1051,7 +1040,7 @@ Panics if `APIKey` or `URL` is empty, or if `TurnDetection` is nil. Azure OpenAI
 
 ### NewGeminiLive
 
-`NewGeminiLive` supports existing Gemini Live models and both public Gemini 3.8 voice models. Every model ID uses production routing and `greeting_message`. `GeminiLivePreviewURL` remains exported for source compatibility only; it does not enable preview routing. See [Preview Endpoint](../guides/preview-endpoint.md).
+`NewGeminiLive` supports existing Gemini Live models and both public Gemini 3.8 voice models. Every model ID uses production routing. `GeminiLivePreviewURL` remains exported for source compatibility only; it does not enable preview routing. See [Preview Endpoint](../guides/preview-endpoint.md).
 
 <!-- snippet: fragment -->
 ```go
@@ -1071,7 +1060,6 @@ Panics if `APIKey` is empty. An empty `Model` defaults to `models/gemini-3.8-liv
 | `URL`              | `string`                   | No       | Model-specific endpoint | Custom endpoint; 3.8 defaults to the Gemini Developer API host without preview gateway routing |
 | `Instructions`     | `string`                   | No       | —       | System instruction |
 | `Voice`            | `string`                   | No       | —       | Voice name |
-| `GreetingMessage`  | `string`                   | No       | —       | Initial greeting |
 | `FailureMessage`   | `string`                   | No       | —       | Fallback message |
 | `InputModalities`  | `[]string`                 | No       | —       | Input modalities |
 | `OutputModalities` | `[]string`                 | No       | —       | Output modalities |
@@ -1114,7 +1102,6 @@ Deprecated. Use `NewXaiGrok` instead.
 | `Voice` | `string` | No | — | Voice identifier |
 | `Language` | `string` | No | — | Language code |
 | `SampleRate` | `*int` | No | — | Audio sample rate in Hz |
-| `GreetingMessage` | `string` | No | — | Initial greeting |
 | `FailureMessage` | `string` | No | — | Fallback message |
 | `InputModalities` | `[]string` | No | — | Input modalities |
 | `OutputModalities` | `[]string` | No | — | Output modalities |
@@ -1145,7 +1132,6 @@ func NewVertexAI(opts VertexAIOptions) *VertexAI
 | `Voice`           | `string`   | No       | —                        | Voice name                                      |
 | `Instructions`    | `string`                   | No       | —                        | System instruction                              |
 | `Messages`        | `[]map[string]interface{}` | No       | —                        | Conversation messages                           |
-| `GreetingMessage` | `string`                   | No       | —                        | Initial greeting                                |
 | `FailureMessage`  | `string`                   | No       | —                        | Fallback message                                |
 | `InputModalities` | `[]string`                 | No       | —                        | Input modalities                                |
 | `OutputModalities` | `[]string`                | No       | —                        | Output modalities                               |
@@ -1176,7 +1162,6 @@ Panics if `APIKey`, `Model`, or `URL` is empty. Qwen Omni is a mainland China ML
 | `URL` | `string` | Yes | — | Complete realtime WebSocket URL |
 | `Voice` | `string` | No | — | Voice identifier under `mllm.params.voice` |
 | `Instructions` | `string` | No | — | System instructions under `mllm.params.instructions` |
-| `GreetingMessage` | `string` | No | — | Initial greeting |
 | `FailureMessage` | `string` | No | — | Fallback message |
 | `InputModalities` | `[]string` | No | — | Input modalities |
 | `OutputModalities` | `[]string` | No | — | Output modalities |

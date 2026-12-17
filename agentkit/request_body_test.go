@@ -213,16 +213,15 @@ func TestRequestBodyScenario2aPresetBackedPipeline(t *testing.T) {
 // Scenario 3 — LLM vendor config wins over agent-level convenience fields
 // ─────────────────────────────────────────────────────────────────────────────
 
-func TestRequestBodyScenario3VendorGreetingWins(t *testing.T) {
+func TestRequestBodyScenario3AgentGreeting(t *testing.T) {
 	opts := basePropertiesOpts()
 	opts.AllowMissingVendorCategories = []string{"asr", "tts"}
 
 	agent := NewAgent(testAgoraClient()).
 		WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
-			APIKey:          "openai-key",
-			BaseURL:         "https://api.openai.com/v1/chat/completions",
-			Model:           "gpt-4o",
-			GreetingMessage: "vendor greeting",
+			APIKey:  "openai-key",
+			BaseURL: "https://api.openai.com/v1/chat/completions",
+			Model:   "gpt-4o",
 			SystemMessages: []map[string]interface{}{
 				{"role": "system", "content": "You are helpful."},
 			},
@@ -233,8 +232,7 @@ func TestRequestBodyScenario3VendorGreetingWins(t *testing.T) {
 	require.NoError(t, err)
 
 	llm := props["llm"].(map[string]interface{})
-	// Vendor greeting wins
-	assert.Equal(t, "vendor greeting", llm["greeting_message"])
+	assert.Equal(t, "agent greeting", llm["greeting_message"])
 	// System messages from vendor
 	assert.NotNil(t, llm["system_messages"])
 }
@@ -259,7 +257,7 @@ func TestRequestBodyScenario3AgentGreetingFillsIn(t *testing.T) {
 	assert.Equal(t, "agent greeting", llm["greeting_message"])
 }
 
-func TestRequestBodyScenario3GreetingAudioURLAndSessionOptOut(t *testing.T) {
+func TestRequestBodyScenario3SessionOptOut(t *testing.T) {
 	opts := basePropertiesOpts()
 	opts.AllowMissingVendorCategories = []string{"asr", "tts"}
 
@@ -269,14 +267,10 @@ func TestRequestBodyScenario3GreetingAudioURLAndSessionOptOut(t *testing.T) {
 			BaseURL: "https://api.openai.com/v1/chat/completions",
 			Model:   "gpt-4o",
 		})).
-		WithGreetingAudioURL("https://cdn.example.com/greeting.wav").
 		WithSessionOptOut(true)
 
 	props, err := agent.ToPropertiesMap(opts)
 	require.NoError(t, err)
-
-	llm := props["llm"].(map[string]interface{})
-	assert.Equal(t, "https://cdn.example.com/greeting.wav", llm["greeting_audio_url"])
 
 	parameters := props["parameters"].(map[string]interface{})
 	assert.Equal(t, true, parameters["opt_out"])
@@ -602,15 +596,14 @@ func TestRequestBodyScenario8bMLLMAgentGreetingFillIn(t *testing.T) {
 	assert.Equal(t, "hello from agent", mllm["greeting_message"])
 }
 
-func TestRequestBodyScenario8cMLLMVendorGreetingWins(t *testing.T) {
+func TestRequestBodyScenario8cMLLMAgentGreeting(t *testing.T) {
 	opts := basePropertiesOpts()
 
 	agent := NewAgent(testAgoraClient()).
 		WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{
-			APIKey:          "realtime-key",
-			Model:           "gpt-4o-realtime-preview",
-			Voice:           "coral",
-			GreetingMessage: "vendor greeting",
+			APIKey: "realtime-key",
+			Model:  "gpt-4o-realtime-preview",
+			Voice:  "coral",
 		})).
 		WithGreeting("agent greeting")
 
@@ -618,7 +611,7 @@ func TestRequestBodyScenario8cMLLMVendorGreetingWins(t *testing.T) {
 	require.NoError(t, err)
 
 	mllm := props["mllm"].(map[string]interface{})
-	assert.Equal(t, "vendor greeting", mllm["greeting_message"])
+	assert.Equal(t, "agent greeting", mllm["greeting_message"])
 }
 
 func TestRequestBodyScenario8dMLLMTools(t *testing.T) {
@@ -1470,7 +1463,6 @@ func TestMLLMVendorShapes(t *testing.T) {
 				Messages:         messages,
 				OutputModalities: []string{"audio"},
 				MaxHistory:       &maxHistory,
-				GreetingMessage:  "Hey There Sir",
 				TurnDetection:    turnDetection,
 			}))
 		props, err := agent.ToPropertiesMap(mllmOpts)
@@ -1488,7 +1480,6 @@ func TestMLLMVendorShapes(t *testing.T) {
 			},
 			"output_modalities": []string{"audio"},
 			"max_history":       20,
-			"greeting_message":  "Hey There Sir",
 			"vendor":            "azure",
 			"turn_detection":    turnDetection,
 		}, mllm)

@@ -135,7 +135,7 @@ func main() {
 
     sr := vendors.SampleRate24kHz
 
-    agent := agentkit.NewAgent(client).WithLlm(
+    agent := agentkit.NewAgent(client).WithGreeting("Hello! I can see you and you can see me!").WithLlm(
         vendors.NewOpenAI(vendors.OpenAIOptions{
             APIKey:  "<openai_key>",
             BaseURL: "https://api.openai.com/v1/chat/completions",
@@ -143,7 +143,6 @@ func main() {
             SystemMessages: []map[string]interface{}{
                 {"role": "system", "content": "You are a friendly virtual assistant with a visual avatar."},
             },
-            GreetingMessage: "Hello! I can see you and you can see me!",
         }),
     ).WithTts(
         // TTS sample rate MUST match the avatar's required rate (24kHz for LiveAvatar).

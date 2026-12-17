@@ -9,7 +9,6 @@ type QwenOmniOptions struct {
 	URL              string
 	Voice            string
 	Instructions     string
-	GreetingMessage  string
 	FailureMessage   string
 	InputModalities  []string
 	OutputModalities []string
@@ -59,9 +58,6 @@ func (q *QwenOmni) ToConfig() map[string]interface{} {
 		"api_key": q.options.APIKey,
 		"url":     q.options.URL,
 		"params":  params,
-	}
-	if q.options.GreetingMessage != "" {
-		config["greeting_message"] = q.options.GreetingMessage
 	}
 	if q.options.FailureMessage != "" {
 		config["failure_message"] = q.options.FailureMessage

@@ -29,14 +29,13 @@ The same rule applies to `agentkit/cn`: create `cn.NewAgoraClient` first, then `
 
 <!-- snippet: fragment -->
 ```go
-agent := agentkit.NewAgent(client).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
+agent := agentkit.NewAgent(client).WithGreeting("Hello! How can I help?").WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
     APIKey:  "your-openai-key",
     BaseURL: "https://api.openai.com/v1/chat/completions",
     Model:   "gpt-4o-mini",
     SystemMessages: []map[string]interface{}{
         {"role": "system", "content": "You are a helpful voice assistant."},
     },
-    GreetingMessage: "Hello! How can I help?",
     FailureMessage:  "Sorry, something went wrong.",
     MaxHistory:      intPtr(10),
 }))
@@ -56,7 +55,7 @@ These are passed to `agentkit.NewAgent(client, opts ...AgentOption)`:
 |---|---|---|
 | `WithPipelineID(pipelineID string)` | AI Studio pipeline ID | Default pipeline for sessions created from this agent |
 | `WithInstructions(instructions string)` | System prompt | Deprecated. Use LLM vendor `SystemMessages` instead. |
-| `WithGreeting(greeting string)` | Greeting text | Deprecated. Use LLM/MLLM vendor `GreetingMessage` instead. |
+| `WithGreeting(text string, options ...GreetingOptions)` | Greeting text | Text spoken when a participant joins. |
 | `WithFailureMessage(msg string)` | Fallback message | Deprecated. Use LLM/MLLM vendor `FailureMessage` instead. |
 | `WithMaxHistory(n int)` | History depth | Deprecated. Use LLM vendor `MaxHistory` instead. |
 | `WithTurnDetectionConfig(td *TurnDetectionConfig)` | Turn detection config | Configure `turn_detection.language` and cascading-flow SOS/EOS detection |
@@ -114,7 +113,7 @@ agent := agentkit.NewAgent(client).WithLlm(
 | `WithAvatar(vendor vendors.Avatar)` | `vendors.Avatar` interface | Set the avatar vendor (validates sample rate) |
 | `WithTurnDetection(td *TurnDetectionConfig)` | Pointer to config | Configure `turn_detection.language` and cascading-flow SOS/EOS detection; use interruption config for interruption behavior |
 | `WithInstructions(instructions string)` | String | Deprecated. Use LLM vendor `SystemMessages` instead. |
-| `WithGreeting(greeting string)` | String | Deprecated. Use LLM/MLLM vendor `GreetingMessage` instead. |
+| `WithGreeting(text string, options ...GreetingOptions)` | String | Text spoken when a participant joins. |
 | `WithSal(sal *SalConfig)` | Pointer to config | Set SAL configuration |
 | `WithAdvancedFeatures(af *AdvancedFeatures)` | Pointer to config | Set advanced features |
 | `WithParameters(params *SessionParams)` | Pointer to config | Set session parameters |
@@ -125,7 +124,7 @@ agent := agentkit.NewAgent(client).WithLlm(
 | `WithRtc(rtc *RtcConfig)` | Pointer to config | Set RTC configuration |
 | `WithFillerWords(fw *FillerWordsConfig)` | Pointer to config | Set filler words configuration |
 
-Note: `WithInstructions`, `WithGreeting`, `WithFailureMessage`, and `WithMaxHistory` are compatibility shims. New code should configure instructions and messages on the LLM or MLLM vendor. `WithMaxHistory` applies only to the cascading LLM; Azure MLLM history uses `AzureOpenAIRealtimeOptions.MaxHistory`.
+Note: `WithInstructions`, `WithFailureMessage`, and `WithMaxHistory` are compatibility shims. New code should configure instructions and messages on the LLM or MLLM vendor. `WithMaxHistory` applies only to the cascading LLM; Azure MLLM history uses `AzureOpenAIRealtimeOptions.MaxHistory`.
 
 ## Session name
 

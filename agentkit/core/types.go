@@ -80,9 +80,7 @@ type (
 )
 
 type (
-	LlmGreetingConfigs     = map[string]interface{}
-	LlmGreetingConfigsMode = string
-	McpServersItem         = map[string]interface{}
+	McpServersItem = map[string]interface{}
 )
 
 type (

@@ -37,13 +37,11 @@ type OpenAIOptions struct {
 	MaxTokens         *int
 	MaxHistory        *int
 	SystemMessages    []map[string]interface{}
-	GreetingMessage   string
 	FailureMessage    string
 	InputModalities   []string
 	Params            map[string]interface{}
 	Headers           map[string]string
 	OutputModalities  []string
-	GreetingConfigs   map[string]interface{}
 	TemplateVariables map[string]string
 	Vendor            string
 	McpServers        []map[string]interface{}
@@ -113,17 +111,11 @@ func (o *OpenAI) ToConfig() map[string]interface{} {
 	if o.options.SystemMessages != nil {
 		config["system_messages"] = o.options.SystemMessages
 	}
-	if o.options.GreetingMessage != "" {
-		config["greeting_message"] = o.options.GreetingMessage
-	}
 	if o.options.FailureMessage != "" {
 		config["failure_message"] = o.options.FailureMessage
 	}
 	if o.options.OutputModalities != nil {
 		config["output_modalities"] = o.options.OutputModalities
-	}
-	if o.options.GreetingConfigs != nil {
-		config["greeting_configs"] = o.options.GreetingConfigs
 	}
 	if o.options.TemplateVariables != nil {
 		config["template_variables"] = o.options.TemplateVariables
@@ -158,13 +150,11 @@ type AzureOpenAIOptions struct {
 	MaxTokens         *int
 	MaxHistory        *int
 	SystemMessages    []map[string]interface{}
-	GreetingMessage   string
 	FailureMessage    string
 	InputModalities   []string
 	Params            map[string]interface{}
 	Headers           map[string]string
 	OutputModalities  []string
-	GreetingConfigs   map[string]interface{}
 	TemplateVariables map[string]string
 	Vendor            string
 	McpServers        []map[string]interface{}
@@ -242,17 +232,11 @@ func (a *AzureOpenAI) ToConfig() map[string]interface{} {
 	if a.options.SystemMessages != nil {
 		config["system_messages"] = a.options.SystemMessages
 	}
-	if a.options.GreetingMessage != "" {
-		config["greeting_message"] = a.options.GreetingMessage
-	}
 	if a.options.FailureMessage != "" {
 		config["failure_message"] = a.options.FailureMessage
 	}
 	if a.options.OutputModalities != nil {
 		config["output_modalities"] = a.options.OutputModalities
-	}
-	if a.options.GreetingConfigs != nil {
-		config["greeting_configs"] = a.options.GreetingConfigs
 	}
 	if a.options.TemplateVariables != nil {
 		config["template_variables"] = a.options.TemplateVariables
@@ -279,13 +263,11 @@ type AnthropicOptions struct {
 	TopP              *float64
 	MaxHistory        *int
 	SystemMessages    []map[string]interface{}
-	GreetingMessage   string
 	FailureMessage    string
 	InputModalities   []string
 	Params            map[string]interface{}
 	Headers           map[string]string
 	OutputModalities  []string
-	GreetingConfigs   map[string]interface{}
 	TemplateVariables map[string]string
 	Vendor            string
 	McpServers        []map[string]interface{}
@@ -356,17 +338,11 @@ func (a *Anthropic) ToConfig() map[string]interface{} {
 	if a.options.SystemMessages != nil {
 		config["system_messages"] = a.options.SystemMessages
 	}
-	if a.options.GreetingMessage != "" {
-		config["greeting_message"] = a.options.GreetingMessage
-	}
 	if a.options.FailureMessage != "" {
 		config["failure_message"] = a.options.FailureMessage
 	}
 	if a.options.OutputModalities != nil {
 		config["output_modalities"] = a.options.OutputModalities
-	}
-	if a.options.GreetingConfigs != nil {
-		config["greeting_configs"] = a.options.GreetingConfigs
 	}
 	if a.options.TemplateVariables != nil {
 		config["template_variables"] = a.options.TemplateVariables
@@ -397,13 +373,11 @@ type GeminiOptions struct {
 	MaxOutputTokens   *int
 	MaxHistory        *int
 	SystemMessages    []map[string]interface{}
-	GreetingMessage   string
 	FailureMessage    string
 	InputModalities   []string
 	Params            map[string]interface{}
 	Headers           map[string]string
 	OutputModalities  []string
-	GreetingConfigs   map[string]interface{}
 	TemplateVariables map[string]string
 	Vendor            string
 	McpServers        []map[string]interface{}
@@ -472,17 +446,11 @@ func (g *Gemini) ToConfig() map[string]interface{} {
 	if g.options.Headers != nil {
 		config["headers"] = g.options.Headers
 	}
-	if g.options.GreetingMessage != "" {
-		config["greeting_message"] = g.options.GreetingMessage
-	}
 	if g.options.FailureMessage != "" {
 		config["failure_message"] = g.options.FailureMessage
 	}
 	if g.options.OutputModalities != nil {
 		config["output_modalities"] = g.options.OutputModalities
-	}
-	if g.options.GreetingConfigs != nil {
-		config["greeting_configs"] = g.options.GreetingConfigs
 	}
 	if g.options.TemplateVariables != nil {
 		config["template_variables"] = g.options.TemplateVariables
@@ -690,13 +658,11 @@ type AmazonBedrockOptions struct {
 	TopP              *float64
 	TopK              *int
 	SystemMessages    []map[string]interface{}
-	GreetingMessage   string
 	FailureMessage    string
 	InputModalities   []string
 	Params            map[string]interface{}
 	Headers           map[string]string
 	OutputModalities  []string
-	GreetingConfigs   map[string]interface{}
 	TemplateVariables map[string]string
 	Vendor            string
 	McpServers        []map[string]interface{}
@@ -771,14 +737,8 @@ func (a *AmazonBedrock) ToConfig() map[string]interface{} {
 	if a.options.SystemMessages != nil {
 		config["system_messages"] = a.options.SystemMessages
 	}
-	if a.options.GreetingMessage != "" {
-		config["greeting_message"] = a.options.GreetingMessage
-	}
 	if a.options.FailureMessage != "" {
 		config["failure_message"] = a.options.FailureMessage
-	}
-	if a.options.GreetingConfigs != nil {
-		config["greeting_configs"] = a.options.GreetingConfigs
 	}
 	if a.options.TemplateVariables != nil {
 		config["template_variables"] = a.options.TemplateVariables
@@ -803,13 +763,11 @@ type DifyOptions struct {
 	ConversationID    string
 	MaxHistory        *int
 	SystemMessages    []map[string]interface{}
-	GreetingMessage   string
 	FailureMessage    string
 	InputModalities   []string
 	Params            map[string]interface{}
 	Headers           map[string]string
 	OutputModalities  []string
-	GreetingConfigs   map[string]interface{}
 	TemplateVariables map[string]string
 	Vendor            string
 	McpServers        []map[string]interface{}
@@ -864,17 +822,11 @@ func (d *Dify) ToConfig() map[string]interface{} {
 	if d.options.SystemMessages != nil {
 		config["system_messages"] = d.options.SystemMessages
 	}
-	if d.options.GreetingMessage != "" {
-		config["greeting_message"] = d.options.GreetingMessage
-	}
 	if d.options.FailureMessage != "" {
 		config["failure_message"] = d.options.FailureMessage
 	}
 	if d.options.OutputModalities != nil {
 		config["output_modalities"] = d.options.OutputModalities
-	}
-	if d.options.GreetingConfigs != nil {
-		config["greeting_configs"] = d.options.GreetingConfigs
 	}
 	if d.options.TemplateVariables != nil {
 		config["template_variables"] = d.options.TemplateVariables

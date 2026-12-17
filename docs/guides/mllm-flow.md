@@ -102,7 +102,7 @@ messages := []map[string]interface{}{
         "content": "Can you please count to 3 after greeting?",
     },
 }
-agent := agentkit.NewAgent(client).WithMllm(
+agent := agentkit.NewAgent(client).WithGreeting("Hey There Sir").WithMllm(
     vendors.NewAzureOpenAIRealtime(vendors.AzureOpenAIRealtimeOptions{
         APIKey:           "<azure_openai_key>",
         URL:              "wss://<resource>.openai.azure.com/openai/realtime?api-version=<version>&deployment=<deployment>",
@@ -112,7 +112,6 @@ agent := agentkit.NewAgent(client).WithMllm(
         Messages:         messages,
         OutputModalities: []string{"audio"},
         MaxHistory:       &maxHistory,
-        GreetingMessage:  "Hey There Sir",
         TurnDetection: &Agora.MllmTurnDetection{
             Mode: Agora.MllmTurnDetectionModeServerVad.Ptr(),
         },

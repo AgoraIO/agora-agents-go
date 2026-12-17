@@ -162,16 +162,14 @@ func TestMLLMVendorsSupportToolsAndMCPServers(t *testing.T) {
 func TestOpenAIGPTLiveWireShape(t *testing.T) {
 	servers := []map[string]interface{}{{"name": "lookup", "endpoint": "https://tools.example/mcp"}}
 	config := NewOpenAIGPTLive(OpenAIGPTLiveOptions{
-		APIKey:          "openai-key",
-		GreetingMessage: "Hello from GPT Live",
-		McpServers:      servers,
+		APIKey:     "openai-key",
+		McpServers: servers,
 	}).ToConfig()
 
 	want := map[string]interface{}{
-		"vendor":           "openai_gpt_live",
-		"api_key":          "openai-key",
-		"url":              "wss://api.openai.com/v1/live/sessions",
-		"greeting_message": "Hello from GPT Live",
+		"vendor":  "openai_gpt_live",
+		"api_key": "openai-key",
+		"url":     "wss://api.openai.com/v1/live/sessions",
 		"params": map[string]interface{}{
 			"model": "gpt-live-1",
 		},
@@ -286,7 +284,6 @@ func TestAzureOpenAIRealtimeOptionsSurface(t *testing.T) {
 		"Voice",
 		"OutputModalities",
 		"MaxHistory",
-		"GreetingMessage",
 		"Tools",
 		"McpServers",
 		"TurnDetection",

@@ -29,6 +29,12 @@ RTC sessions support token authentication. For phone calls, numbers and campaign
 
 The provisional contract supports cascaded pipelines. Realtime and MLLM builders and conversation controls remain pending confirmation. They cannot currently run on Platform sessions. Audit preset and pipeline IDs, speech controls, history and turn retrieval before switching.
 
+## Configure the greeting
+
+Use `agent.WithGreeting("Hello {{name}}!", agentkit.GreetingOptions{On: agentkit.FirstJoin, DelayMs: 500})` on a builder that declares the `name` variable. For fixed text, pass only the message. Omit the greeting to stay silent. This setting belongs to the agent and survives changes to the model provider.
+
+The default is `each_join` with no delay. Choose `first_join` for a single greeting. The delay accepts 0–5000 milliseconds. The December 17 schema specifies text playback only. Prerecorded audio remains an unconfirmed SDK extension.
+
 ## Save and retrieve an agent
 
 With a configured client, save once and store the returned agent ID. A later process can use that ID with a client for the same project. Neither operation starts a session.
@@ -143,7 +149,7 @@ if err != nil { return err }
 
 For cascaded saves, an explicit `TurnDetection.Language` is preserved as `pipeline.asr.language`, taking precedence over the ASR vendor language as on v2. Otherwise the ASR vendor language is promoted to the block-level field, and Ares defaults to `en-US`. Without an explicit STT vendor, it uses the existing global `ares` default with managed credentials; endpoint availability remains a backend concern. The preview API supports cascading pipelines only; MLLM configurations cannot be saved or used with preview session features. Existing MLLM sessions remain supported through the original session API.
 
-Legacy greeting settings `mode: "single_every"` and `mode: "single_first"` map to `on: "each_join"` and `on: "first_join"`. An explicit `on` takes precedence. Unknown legacy modes and playback settings without an actual greeting are rejected before a request. Audio download timeout and PCM sample-rate settings require an audio greeting; supplying them for a text greeting is rejected. Empty message content remains valid. Variable descriptions allow up to 2000 Unicode characters, rather than 2000 UTF-8 bytes.
+Empty message content is valid. Variable descriptions allow up to 2000 Unicode characters.
 
 ### Secrets and numbers
 

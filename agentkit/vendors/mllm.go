@@ -16,7 +16,6 @@ type OpenAIRealtimeOptions struct {
 	Instructions            string
 	InputAudioTranscription map[string]interface{}
 	URL                     string
-	GreetingMessage         string
 	FailureMessage          string
 	InputModalities         []string
 	OutputModalities        []string
@@ -81,9 +80,6 @@ func (o *OpenAIRealtime) ToConfig() map[string]interface{} {
 		config["params"] = params
 	}
 
-	if o.options.GreetingMessage != "" {
-		config["greeting_message"] = o.options.GreetingMessage
-	}
 	if o.options.FailureMessage != "" {
 		config["failure_message"] = o.options.FailureMessage
 	}
@@ -111,7 +107,6 @@ type OpenAIGPTLiveOptions struct {
 	URL    string
 	// Deprecated: Use Prompt. Serialized as prompt; an explicit Prompt wins.
 	Instructions     string
-	GreetingMessage  string
 	FailureMessage   string
 	InputModalities  []string
 	OutputModalities []string
@@ -293,9 +288,6 @@ func (o *OpenAIGPTLive) ToConfig() map[string]interface{} {
 		"url":     endpoint,
 		"params":  params,
 	}
-	if opts.GreetingMessage != "" {
-		config["greeting_message"] = opts.GreetingMessage
-	}
 	if opts.FailureMessage != "" {
 		config["failure_message"] = opts.FailureMessage
 	}
@@ -325,7 +317,6 @@ type AzureOpenAIRealtimeOptions struct {
 	Voice            string
 	OutputModalities []string
 	MaxHistory       *int
-	GreetingMessage  string
 	// Tools configures inline REST tools exposed to Azure OpenAI Realtime.
 	Tools []*Agora.LlmTool
 	// McpServers configures MCP servers available to Azure OpenAI Realtime.
@@ -380,9 +371,6 @@ func (a *AzureOpenAIRealtime) ToConfig() map[string]interface{} {
 	if a.options.MaxHistory != nil {
 		config["max_history"] = *a.options.MaxHistory
 	}
-	if a.options.GreetingMessage != "" {
-		config["greeting_message"] = a.options.GreetingMessage
-	}
 	if a.options.OutputModalities != nil {
 		config["output_modalities"] = a.options.OutputModalities
 	}
@@ -401,7 +389,6 @@ type XaiGrokOptions struct {
 	Voice            string
 	Language         string
 	SampleRate       *int
-	GreetingMessage  string
 	FailureMessage   string
 	InputModalities  []string
 	OutputModalities []string
@@ -468,9 +455,6 @@ func (x *XaiGrok) ToConfig() map[string]interface{} {
 		"url":     x.options.URL,
 		"params":  params,
 	}
-	if x.options.GreetingMessage != "" {
-		config["greeting_message"] = x.options.GreetingMessage
-	}
 	if x.options.FailureMessage != "" {
 		config["failure_message"] = x.options.FailureMessage
 	}
@@ -505,7 +489,6 @@ type GeminiLiveOptions struct {
 	TranscribeAgent  *bool
 	TranscribeUser   *bool
 	HttpOptions      map[string]interface{}
-	GreetingMessage  string
 	FailureMessage   string
 	InputModalities  []string
 	OutputModalities []string
@@ -576,9 +559,6 @@ func (g *GeminiLive) ToConfig() map[string]interface{} {
 		"url":     g.options.URL,
 		"params":  params,
 	}
-	if g.options.GreetingMessage != "" {
-		config["greeting_message"] = g.options.GreetingMessage
-	}
 	if g.options.FailureMessage != "" {
 		config["failure_message"] = g.options.FailureMessage
 	}
@@ -613,7 +593,6 @@ type VertexAIOptions struct {
 	Messages            []map[string]interface{}
 	ADCredentialsString string
 	AdditionalParams    map[string]interface{}
-	GreetingMessage     string
 	FailureMessage      string
 	InputModalities     []string
 	OutputModalities    []string
@@ -682,9 +661,6 @@ func (v *VertexAI) ToConfig() map[string]interface{} {
 		"vendor": "vertexai",
 		"url":    v.options.URL,
 		"params": params,
-	}
-	if v.options.GreetingMessage != "" {
-		config["greeting_message"] = v.options.GreetingMessage
 	}
 	if v.options.FailureMessage != "" {
 		config["failure_message"] = v.options.FailureMessage

@@ -42,8 +42,6 @@ type Eagerness = agentcore.Eagerness
 type RTCEncryption = v3.RTCEncryption
 type SessionGeofence = v3.Geofence
 type SessionDataPolicy = v3.DataPolicy
-type LlmGreetingConfigs = agentcore.LlmGreetingConfigs
-type LlmGreetingConfigsMode = agentcore.LlmGreetingConfigsMode
 type McpServersItem = agentcore.McpServersItem
 type SilenceConfig = agentcore.SilenceConfig
 type SilenceAction = agentcore.SilenceAction
@@ -127,21 +125,25 @@ func WithPipelineID(pipelineID string) AgentOption { return agentcore.WithPipeli
 func WithInstructions(instructions string) AgentOption {
 	return agentcore.WithInstructions(instructions)
 }
-func WithGreeting(greeting string) AgentOption  { return agentcore.WithGreeting(greeting) }
+
+type GreetingOptions = agentcore.GreetingOptions
+
+const (
+	FirstJoin = agentcore.FirstJoin
+	EachJoin  = agentcore.EachJoin
+)
+
+func WithGreeting(text string, options ...GreetingOptions) AgentOption {
+	return agentcore.WithGreeting(text, options...)
+}
 func WithFailureMessage(msg string) AgentOption { return agentcore.WithFailureMessage(msg) }
 func WithMaxHistory(n int) AgentOption          { return agentcore.WithMaxHistory(n) }
-func WithGreetingAudioURL(url string) AgentOption {
-	return agentcore.WithGreetingAudioURL(url)
-}
 func WithSessionOptOut(optOut bool) AgentOption { return agentcore.WithSessionOptOut(optOut) }
 func WithTurnDetectionConfig(td *TurnDetectionConfig) AgentOption {
 	return agentcore.WithTurnDetectionConfig(td)
 }
 func WithInterruptionConfig(interruption *InterruptionConfig) AgentOption {
 	return agentcore.WithInterruptionConfig(interruption)
-}
-func WithGreetingConfigs(configs *LlmGreetingConfigs) AgentOption {
-	return agentcore.WithGreetingConfigs(configs)
 }
 func WithSalConfig(sal *SalConfig) AgentOption { return agentcore.WithSalConfig(sal) }
 func WithAdvancedFeatures(af *AdvancedFeatures) AgentOption {
@@ -219,30 +221,15 @@ func (a *Agent) WithInterruption(interruption *InterruptionConfig) *Agent {
 	return &Agent{base: clone}
 }
 
-func (a *Agent) WithGreetingConfigs(configs *LlmGreetingConfigs) *Agent {
-	clone := a.base.Clone()
-	clone.GreetingConfigs = configs
-	return &Agent{base: clone}
-}
-
 func (a *Agent) WithInstructions(instructions string) *Agent {
 	clone := a.base.Clone()
 	clone.Instructions = instructions
 	return &Agent{base: clone}
 }
 
-func (a *Agent) WithGreeting(greeting string) *Agent {
+func (a *Agent) WithGreeting(text string, options ...GreetingOptions) *Agent {
 	clone := a.base.Clone()
-	clone.Greeting = greeting
-	return &Agent{base: clone}
-}
-
-func (a *Agent) WithGreetingAudioURL(url string) *Agent {
-	clone := a.base.Clone()
-	if clone.LLM == nil {
-		clone.LLM = map[string]interface{}{}
-	}
-	clone.LLM["greeting_audio_url"] = url
+	WithGreeting(text, options...)(clone)
 	return &Agent{base: clone}
 }
 
@@ -350,19 +337,18 @@ func (a *Agent) AvatarRequiredSampleRate() *vendors.SampleRate {
 	sr := vendors.SampleRate(*a.base.AvatarRequiredSampleRate)
 	return &sr
 }
-func (a *Agent) FailureMessage() string               { return a.base.FailureMessage }
-func (a *Agent) MaxHistory() *int                     { return a.base.MaxHistory }
-func (a *Agent) Avatar() map[string]interface{}       { return a.base.Avatar }
-func (a *Agent) TurnDetection() *TurnDetectionConfig  { return a.base.TurnDetection }
-func (a *Agent) Interruption() *InterruptionConfig    { return a.base.Interruption }
-func (a *Agent) GreetingConfigs() *LlmGreetingConfigs { return a.base.GreetingConfigs }
-func (a *Agent) Sal() *SalConfig                      { return a.base.Sal }
-func (a *Agent) AdvancedFeatures() *AdvancedFeatures  { return a.base.AdvancedFeatures }
-func (a *Agent) Parameters() *SessionParams           { return a.base.Parameters }
-func (a *Agent) Geofence() *GeofenceConfig            { return a.base.Geofence }
-func (a *Agent) Labels() map[string]string            { return a.base.Labels }
-func (a *Agent) Rtc() *RtcConfig                      { return a.base.RTC }
-func (a *Agent) FillerWords() *FillerWordsConfig      { return a.base.FillerWords }
+func (a *Agent) FailureMessage() string              { return a.base.FailureMessage }
+func (a *Agent) MaxHistory() *int                    { return a.base.MaxHistory }
+func (a *Agent) Avatar() map[string]interface{}      { return a.base.Avatar }
+func (a *Agent) TurnDetection() *TurnDetectionConfig { return a.base.TurnDetection }
+func (a *Agent) Interruption() *InterruptionConfig   { return a.base.Interruption }
+func (a *Agent) Sal() *SalConfig                     { return a.base.Sal }
+func (a *Agent) AdvancedFeatures() *AdvancedFeatures { return a.base.AdvancedFeatures }
+func (a *Agent) Parameters() *SessionParams          { return a.base.Parameters }
+func (a *Agent) Geofence() *GeofenceConfig           { return a.base.Geofence }
+func (a *Agent) Labels() map[string]string           { return a.base.Labels }
+func (a *Agent) Rtc() *RtcConfig                     { return a.base.RTC }
+func (a *Agent) FillerWords() *FillerWordsConfig     { return a.base.FillerWords }
 
 // CreateSessionOptions configures a new AgentSession before Start.
 type CreateSessionOptions struct {

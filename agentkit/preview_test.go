@@ -575,9 +575,8 @@ func TestGeminiLiveStartRequestUsesProduction(t *testing.T) {
 	rec := &recordingClient{}
 	session := NewAgent(newTestPreviewClient(rec)).WithMllm(vendors.NewGeminiLive(vendors.GeminiLiveOptions{
 		APIKey: previewAPIKey, Model: vendors.GeminiLiveModel38LiveExtendedThinking,
-		GreetingMessage:  "Hello",
 		AdditionalParams: map[string]interface{}{"api_key": "ignored-key"},
-	})).CreateSession(CreateSessionOptions{Channel: "preview", AgentUID: "1", RemoteUIDs: []string{"100"}})
+	})).WithGreeting("Hello").CreateSession(CreateSessionOptions{Channel: "preview", AgentUID: "1", RemoteUIDs: []string{"100"}})
 	if _, err := session.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -610,8 +609,7 @@ func TestLegacyGeminiModelUsesProductionRouting(t *testing.T) {
 	rec := &recordingClient{}
 	session := NewAgent(newTestPreviewClient(rec)).WithMllm(vendors.NewGeminiLive(vendors.GeminiLiveOptions{
 		APIKey: previewAPIKey, Model: "future-live-model", URL: vendors.GeminiLivePreviewURL,
-		GreetingMessage: "Hello",
-	})).CreateSession(CreateSessionOptions{Channel: "preview", AgentUID: "1", RemoteUIDs: []string{"100"}})
+	})).WithGreeting("Hello").CreateSession(CreateSessionOptions{Channel: "preview", AgentUID: "1", RemoteUIDs: []string{"100"}})
 	if _, err := session.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}

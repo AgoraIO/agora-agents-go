@@ -69,7 +69,7 @@ type BaseAgent struct {
 	AvatarRequiredSampleRate *SampleRate
 	TurnDetection            *TurnDetectionConfig
 	Interruption             *InterruptionConfig
-	GreetingConfigs          *LlmGreetingConfigs
+	GreetingOptions          GreetingOptions
 	Sal                      *SalConfig
 	AdvancedFeatures         *AdvancedFeatures
 	Parameters               *SessionParams
@@ -133,9 +133,31 @@ func WithInstructions(instructions string) AgentOption {
 	}
 }
 
-func WithGreeting(greeting string) AgentOption {
+type GreetingOptions struct {
+	// TODO(platform-confirm): Remove audio options if engineering confirms text-only greetings.
+	AudioURL          string
+	DownloadTimeoutMs int
+	PCMSampleRate     int
+	On                string
+	DelayMs           int
+}
+
+const (
+	FirstJoin = "first_join"
+	EachJoin  = "each_join"
+)
+
+func WithGreeting(text string, options ...GreetingOptions) AgentOption {
+	if len(options) > 1 {
+		panic("WithGreeting accepts one options value")
+	}
+	var opts GreetingOptions
+	if len(options) == 1 {
+		opts = options[0]
+	}
 	return func(a *BaseAgent) {
-		a.Greeting = greeting
+		a.Greeting = text
+		a.GreetingOptions = opts
 	}
 }
 
@@ -160,12 +182,6 @@ func WithTurnDetectionConfig(td *TurnDetectionConfig) AgentOption {
 func WithInterruptionConfig(interruption *InterruptionConfig) AgentOption {
 	return func(a *BaseAgent) {
 		a.Interruption = interruption
-	}
-}
-
-func WithGreetingConfigs(configs *LlmGreetingConfigs) AgentOption {
-	return func(a *BaseAgent) {
-		a.GreetingConfigs = configs
 	}
 }
 
@@ -223,15 +239,6 @@ func WithRtc(rtc *RtcConfig) AgentOption {
 func WithFillerWords(fw *FillerWordsConfig) AgentOption {
 	return func(a *BaseAgent) {
 		a.FillerWords = fw
-	}
-}
-
-func WithGreetingAudioURL(url string) AgentOption {
-	return func(a *BaseAgent) {
-		if a.LLM == nil {
-			a.LLM = map[string]interface{}{}
-		}
-		a.LLM["greeting_audio_url"] = url
 	}
 }
 

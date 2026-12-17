@@ -32,7 +32,7 @@ func main() {
         AppCertificate: "<app_cert>",
     })
 
-    agent := agentkit.NewAgent(client).WithLlm(
+    agent := agentkit.NewAgent(client).WithGreeting("Hi there! What can I help you with?").WithLlm(
         vendors.NewOpenAI(vendors.OpenAIOptions{
             APIKey:  "<openai_key>",
             BaseURL: "https://api.openai.com/v1/chat/completions",
@@ -40,7 +40,6 @@ func main() {
             SystemMessages: []map[string]interface{}{
                 {"role": "system", "content": "You are a helpful voice assistant. Keep responses under 3 sentences."},
             },
-            GreetingMessage: "Hi there! What can I help you with?",
             MaxHistory:      Agora.Int(20),
         }),
     ).WithTts(
@@ -106,7 +105,7 @@ func main() {
         AppCertificate: "<app_cert>",
     })
 
-    agent := agentkit.NewAgent(client).WithLlm(
+    agent := agentkit.NewAgent(client).WithGreeting("Welcome to Acme Corp! How may I assist you?").WithLlm(
         vendors.NewAnthropic(vendors.AnthropicOptions{
             APIKey:    "<anthropic_key>",
             URL:       "https://api.anthropic.com/v1/messages",
@@ -116,7 +115,6 @@ func main() {
             SystemMessages: []map[string]interface{}{
                 {"role": "system", "content": "You are a customer service agent for Acme Corp."},
             },
-            GreetingMessage: "Welcome to Acme Corp! How may I assist you?",
             FailureMessage:  "I apologize for the inconvenience. Please try again shortly.",
         }),
     ).WithTts(

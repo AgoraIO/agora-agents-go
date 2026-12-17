@@ -82,12 +82,11 @@ func startConversation(ctx context.Context) (string, error) {
 	).WithStt(vendors.NewDeepgramSTT(vendors.DeepgramSTTOptions{
 		Model:    "nova-3",
 		Language: "en",
-	})).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
-		Model:           "gpt-4o-mini",
-		SystemMessages:  []map[string]interface{}{{"role": "system", "content": agentPrompt}},
-		GreetingMessage: greeting,
-		FailureMessage:  "Please wait a moment.",
-		MaxHistory:      intPtr(50),
+	})).WithGreeting(greeting).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
+		Model:          "gpt-4o-mini",
+		SystemMessages: []map[string]interface{}{{"role": "system", "content": agentPrompt}},
+		FailureMessage: "Please wait a moment.",
+		MaxHistory:     intPtr(50),
 		Params: map[string]interface{}{
 			"max_tokens":  1024,
 			"temperature": 0.7,

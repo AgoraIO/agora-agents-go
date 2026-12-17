@@ -44,13 +44,12 @@ func main() {
             Model:    "nova-3",
             Language: "en",
         }),
-    ).WithLlm(
+    ).WithGreeting("Hello! How can I help you today?").WithLlm(
         vendors.NewOpenAI(vendors.OpenAIOptions{
             Model: "gpt-5-mini",
             SystemMessages: []map[string]interface{}{
                 {"role": "system", "content": "You are a concise support voice assistant."},
             },
-            GreetingMessage: "Hello! How can I help you today?",
             MaxHistory:      intPtr(10),
         }),
     ).WithTts(

@@ -50,10 +50,10 @@ Deprecated. Configure `SystemMessages` on the LLM vendor instead.
 
 <!-- snippet: fragment -->
 ```go
-func WithGreeting(greeting string) AgentOption
+func WithGreeting(text string, options ...GreetingOptions) AgentOption
 ```
 
-Deprecated. Configure `GreetingMessage` on the LLM or MLLM vendor instead.
+Sets the agent greeting. Choose `each_join` (default) or `first_join` and an optional delay of 0–5000 milliseconds.
 
 ### WithFailureMessage
 
@@ -90,24 +90,6 @@ func WithInterruptionConfig(interruption *InterruptionConfig) AgentOption
 ```
 
 Sets unified interruption control using the top-level `interruption` object. Use the `agentkit.InterruptionModeStartOfSpeech` / `InterruptionModeKeywords` and `InterruptionDisabledStrategyAppend` / `InterruptionDisabledStrategyIgnore` convenience constants when populating `InterruptionConfig.Mode` and `InterruptionConfig.DisabledConfig.Strategy`.
-
-### WithGreetingConfigs
-
-<!-- snippet: fragment -->
-```go
-func WithGreetingConfigs(configs *LlmGreetingConfigs) AgentOption
-```
-
-Deprecated. Configure `GreetingConfigs` on the LLM vendor instead.
-
-### WithGreetingAudioURL
-
-<!-- snippet: fragment -->
-```go
-func WithGreetingAudioURL(url string) AgentOption
-```
-
-Sets `llm.greeting_audio_url` for the cascading-flow LLM configuration.
 
 ### WithSalConfig
 
@@ -297,10 +279,10 @@ Deprecated. Configure `SystemMessages` on the LLM vendor instead.
 
 <!-- snippet: fragment -->
 ```go
-func (a *Agent) WithGreeting(greeting string) *Agent
+func (a *Agent) WithGreeting(text string, options ...GreetingOptions) *Agent
 ```
 
-Deprecated. Configure `GreetingMessage` on the LLM or MLLM vendor instead.
+Sets the agent greeting. Choose `each_join` (default) or `first_join` and an optional delay of 0–5000 milliseconds.
 
 ### WithSal (method)
 
@@ -404,7 +386,6 @@ func (a *Agent) AvatarRequiredSampleRate() *vendors.SampleRate
 func (a *Agent) Avatar() map[string]interface{}
 func (a *Agent) TurnDetection() *TurnDetectionConfig
 func (a *Agent) Interruption() *InterruptionConfig
-func (a *Agent) GreetingConfigs() *LlmGreetingConfigs
 func (a *Agent) Sal() *SalConfig
 func (a *Agent) AdvancedFeatures() *AdvancedFeatures
 func (a *Agent) Parameters() *SessionParams

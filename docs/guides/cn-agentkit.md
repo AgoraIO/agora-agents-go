@@ -96,7 +96,7 @@ The CN facade currently supports:
 The CN facade does **not** support:
 
 - Chain methods such as `WithTurnDetection`, `WithSal`, or `WithLabels` on `cn.Agent` (use the matching `AgentOption` on `NewAgent` instead where available)
-- `WithSalConfig`, `WithGreetingConfigs`, or `WithLabels` as `AgentOption` helpers
+- `WithSalConfig`, `WithGreeting`, or `WithLabels` as `AgentOption` helpers
 - `AgentPresets` or `ResolveSessionPresets*` helpers
 
 For CN TTS vendors, `AdditionalParams map[string]interface{}` and `SkipPatterns []int` are available consistently across all TTS option structs.

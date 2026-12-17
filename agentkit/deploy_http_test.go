@@ -249,19 +249,34 @@ func TestVariableOptionSnapshotsAtConstructionAndCanBeReused(t *testing.T) {
 	}
 }
 
-func TestSaveNormalizesLegacyGreetingModes(t *testing.T) {
+func TestPendingAudioGreeting(t *testing.T) {
+	a := NewAgent(testAgoraClient())
+	opts := GreetingOptions{PCMSampleRate: 16000, DownloadTimeoutMs: 1000}
+	if _, err := a.WithGreeting("Hi", opts).toV3("Test"); !errors.Is(err, ErrUnsupportedField) {
+		t.Fatal(err)
+	}
+	opts.AudioURL = "https://example.test/hi.wav"
+	body, err := a.WithGreeting("Hi", opts).toV3("Test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := body.Greeting.(v3.Greeting)
+	if g.Mode != "audio" || g.Text != "Hi" || g.URL != opts.AudioURL || *g.PCMSampleRate != 16000 || *g.DownloadTimeoutMs != 1000 {
+		t.Fatal(g)
+	}
+}
+
+func TestSaveGreetingOptions(t *testing.T) {
 	cases := []struct {
-		name     string
-		config   map[string]interface{}
-		greeting string
-		want     string
-		bad      bool
+		name   string
+		config GreetingOptions
+		want   string
+		bad    bool
 	}{
-		{"each", map[string]interface{}{"mode": "single_every"}, "Hello", "each_join", false},
-		{"first", map[string]interface{}{"mode": "single_first"}, "Hello", "first_join", false},
-		{"explicit", map[string]interface{}{"mode": "single_every", "on": "first_join"}, "Hello", "first_join", false},
-		{"unknown", map[string]interface{}{"mode": "unknown"}, "Hello", "", true},
-		{"missing greeting", map[string]interface{}{"mode": "single_every"}, "", "", true},
+		{"each", GreetingOptions{On: EachJoin}, "each_join", false},
+		{"first", GreetingOptions{On: FirstJoin, DelayMs: 5000}, "first_join", false},
+		{"unknown", GreetingOptions{On: "single_every"}, "", true},
+		{"late", GreetingOptions{DelayMs: 5001}, "", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -274,12 +289,15 @@ func TestSaveNormalizesLegacyGreetingModes(t *testing.T) {
 				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 					t.Fatal(err)
 				}
+				if tc.config.DelayMs != 0 && body.Greeting["delay_ms"] != float64(tc.config.DelayMs) {
+					t.Fatal(body.Greeting)
+				}
 				if body.Greeting["mode"] != "text" || body.Greeting["text"] != "Hello" || body.Greeting["on"] != tc.want {
 					t.Fatalf("greeting: %#v", body.Greeting)
 				}
 				return v3Reply(201, `{"agent_id":"id","agent_name":"Greeting","create_ts":1,"update_ts":1}`, "e1"), nil
 			})})
-			a := NewAgent(c).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{APIKey: SecretRef("prod", "openai"), BaseURL: "https://api.openai.com/v1/chat/completions", Model: "gpt-4o-mini", GreetingMessage: tc.greeting, GreetingConfigs: tc.config}))
+			a := NewAgent(c).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{APIKey: SecretRef("prod", "openai"), BaseURL: "https://api.openai.com/v1/chat/completions", Model: "gpt-4o-mini"})).WithGreeting("Hello", tc.config)
 			_, err := a.Save(context.Background(), SaveOptions{Name: "Greeting"})
 			if tc.bad {
 				if !errors.Is(err, ErrUnsupportedField) || calls != 0 {
@@ -348,46 +366,6 @@ func TestSaveRejectsMissingMessageContent(t *testing.T) {
 		_, err := a.Save(context.Background(), SaveOptions{Name: "Missing content"})
 		if !errors.Is(err, ErrUnsupportedField) || calls != 0 {
 			t.Fatalf("message=%#v err=%v calls=%d", message, err, calls)
-		}
-	}
-}
-
-func TestSaveAudioGreetingSettingsStayAudioOnly(t *testing.T) {
-	for _, audio := range []bool{false, true} {
-		for _, field := range []string{"audio_download_timeout_ms", "audio_pcm_sample_rate"} {
-			t.Run(fmt.Sprintf("audio_%t_%s", audio, field), func(t *testing.T) {
-				calls := 0
-				c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", V3: &V3Options{BaseURL: "https://stage.example"}, HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
-					calls++
-					var body struct {
-						Greeting map[string]any `json:"greeting"`
-					}
-					if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-						t.Fatal(err)
-					}
-					wantField := "download_timeout_ms"
-					if field == "audio_pcm_sample_rate" {
-						wantField = "pcm_sample_rate"
-					}
-					if body.Greeting["mode"] != "audio" || body.Greeting[wantField] != float64(1000) {
-						t.Fatalf("audio greeting=%#v", body.Greeting)
-					}
-					return v3Reply(201, `{"agent_id":"id","agent_name":"Audio","create_ts":1,"update_ts":1}`, "e1"), nil
-				})})
-				config := vendors.OpenAIOptions{APIKey: SecretRef("prod", "openai"), BaseURL: "https://api.openai.com/v1/chat/completions", Model: "gpt-4o-mini", GreetingMessage: "Hello", GreetingConfigs: map[string]interface{}{field: 1000}}
-				a := NewAgent(c).WithLlm(vendors.NewOpenAI(config))
-				if audio {
-					a = a.WithGreetingAudioURL("https://example.com/hello.wav")
-				}
-				_, err := a.Save(context.Background(), SaveOptions{Name: "Audio"})
-				if audio {
-					if err != nil || calls != 1 {
-						t.Fatalf("audio save: err=%v calls=%d", err, calls)
-					}
-				} else if !errors.Is(err, ErrUnsupportedField) || calls != 0 {
-					t.Fatalf("text greeting accepted audio settings: err=%v calls=%d", err, calls)
-				}
-			})
 		}
 	}
 }

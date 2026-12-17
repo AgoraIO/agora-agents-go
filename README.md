@@ -125,10 +125,9 @@ func startConversation(ctx context.Context) (string, error) {
     ).WithStt(vendors.NewDeepgramSTT(vendors.DeepgramSTTOptions{
         Model: "nova-3",
         Language: "en",
-    })).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
+    })).WithGreeting(greeting).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
         Model:           "gpt-4o-mini",
         SystemMessages:  []map[string]interface{}{{"role": "system", "content": agentPrompt}},
-        GreetingMessage: greeting,
         FailureMessage:  "Please wait a moment.",
         MaxHistory:      intPtr(50),
         Params: map[string]interface{}{
@@ -213,12 +212,11 @@ agent := agentkit.NewAgent(client, agentkit.WithTurnDetectionConfig(&agentkit.Tu
     APIKey:   os.Getenv("DEEPGRAM_API_KEY"),
     Model:    "nova-3",
     Language: "en",
-})).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
+})).WithGreeting(greeting).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
     APIKey:          os.Getenv("OPENAI_API_KEY"),
     BaseURL:         "https://api.openai.com/v1/chat/completions",
     Model:           "gpt-4o-mini",
     SystemMessages:  []map[string]interface{}{{"role": "system", "content": agentPrompt}},
-    GreetingMessage: greeting,
     MaxTokens:       intPtr(1024),
     Temperature:     float64Ptr(0.7),
     TopP:            float64Ptr(0.95),
@@ -246,21 +244,19 @@ The current preview supports cascaded pipelines only. The following MLLM builder
 Use `WithMllm()` for OpenAI Realtime, Gemini Live, Vertex AI, or xAI Grok. No STT, LLM, or TTS vendor is needed when MLLM mode is enabled.
 
 ```go
-agent := agentkit.NewAgent(client).WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{
+agent := agentkit.NewAgent(client).WithGreeting("Hello! Ready to chat.").WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{
     APIKey:          os.Getenv("OPENAI_API_KEY"),
     Model:           "gpt-4o-realtime-preview",
-    GreetingMessage: "Hello! Ready to chat.",
 }))
 ```
 
 For Gemini 3.8 Live Extended Thinking, use the same single `GeminiLive` class as the regular Live model:
 
 ```go
-geminiAgent := agentkit.NewAgent(client).WithMllm(vendors.NewGeminiLive(vendors.GeminiLiveOptions{
+geminiAgent := agentkit.NewAgent(client).WithGreeting("Hello! Ready to chat.").WithMllm(vendors.NewGeminiLive(vendors.GeminiLiveOptions{
     APIKey:        os.Getenv("GOOGLE_API_KEY"),
     Model:         "models/gemini-3.8-live-extended-thinking",
     ThinkingLevel: "medium",
-    GreetingMessage: "Hello! Ready to chat.",
 }))
 ```
 
