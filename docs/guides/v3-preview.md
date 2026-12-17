@@ -58,7 +58,16 @@ Choose `semantic`, `vad`, or `manual` independently for each boundary. For push-
 }
 ```
 
-AgentKit maps each boundary’s `mode` to the REST field `type`. The platform enables RTM automatically. Omit the v2 fields `advanced_features.enable_rtm` and `parameters.data_channel`. The client still sends `manualSOS` on press and `manualEOS` on release through the client toolkit over RTM. Send only the signal for each boundary configured as manual.
+In AgentKit, remove the v2 `mode` and `config` wrapper. Give each boundary a `type` and put timing settings directly alongside it. Omit either boundary to use semantic detection for that boundary.
+
+```go
+pushToTalk := agent.WithTurnDetection(&agentkit.TurnDetectionConfig{
+    StartOfSpeech: &agentkit.StartOfSpeechConfig{Type: "manual"},
+    EndOfSpeech: &agentkit.EndOfSpeechConfig{Type: "manual"},
+})
+```
+
+The platform enables RTM automatically. Omit the v2 fields `advanced_features.enable_rtm` and `parameters.data_channel`. The client still sends `manualSOS` on press and `manualEOS` on release through the client toolkit over RTM. Send only the signal for each boundary configured as manual.
 
 ## Configure the greeting
 

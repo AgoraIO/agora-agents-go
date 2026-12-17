@@ -200,4 +200,4 @@ type TtsConfig = Agora.Tts
 type AvatarConfig = Agora.StartAgentsRequestPropertiesAvatar
 ```
 
-Additional SOS/EOS turn detection aliases (`TurnDetectionNestedConfig`, `StartOfSpeechConfig`, `EndOfSpeechConfig`, etc.) are available — see the [Agent Reference](../reference/agent.md).
+Additional SOS/EOS turn detection aliases (`StartOfSpeechConfig`, `EndOfSpeechConfig`, etc.) are available — see the [Agent Reference](../reference/agent.md).

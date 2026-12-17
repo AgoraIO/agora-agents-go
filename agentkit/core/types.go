@@ -19,31 +19,33 @@ const (
 	CredentialModeBYOK CredentialMode = "byok"
 )
 
-// TurnDetectionConfig configures conversation turn detection.
-//
-// AgentKit owns this type rather than aliasing the generated SDK struct so the
-// agentkit-specific `language` field (which drives ASR language; see
-// resolveTurnDetectionConfig) survives SDK regeneration. The remaining fields
-// mirror Agora.StartAgentsRequestPropertiesTurnDetection. AgentKit serializes
-// this config to a JSON map (see StructToMap) when building the join payload, so
-// only JSON tags are required.
+// TurnDetectionConfig describes v3 speech boundaries. Language sets pipeline.asr.language.
 type TurnDetectionConfig struct {
-	// Language is the BCP-47 language tag identifying the primary language used
-	// for agent interaction. AgentKit-only field; not present in the generated SDK.
-	Language            *Agora.AsrLanguage                                            `json:"language,omitempty"`
-	Mode                *string                                                       `json:"mode,omitempty"`
-	Config              *Agora.StartAgentsRequestPropertiesTurnDetectionConfig        `json:"config,omitempty"`
-	Type                *Agora.StartAgentsRequestPropertiesTurnDetectionType          `json:"type,omitempty"`
-	InterruptMode       *Agora.StartAgentsRequestPropertiesTurnDetectionInterruptMode `json:"interrupt_mode,omitempty"`
-	InterruptDurationMs *float64                                                      `json:"interrupt_duration_ms,omitempty"`
-	InterruptKeywords   []string                                                      `json:"interrupt_keywords,omitempty"`
-	PrefixPaddingMs     *int                                                          `json:"prefix_padding_ms,omitempty"`
-	SilenceDurationMs   *int                                                          `json:"silence_duration_ms,omitempty"`
-	Threshold           *float64                                                      `json:"threshold,omitempty"`
-	CreateResponse      *bool                                                         `json:"create_response,omitempty"`
-	InterruptResponse   *bool                                                         `json:"interrupt_response,omitempty"`
-	Eagerness           *Agora.StartAgentsRequestPropertiesTurnDetectionEagerness     `json:"eagerness,omitempty"`
+	Language        *Agora.AsrLanguage   `json:"language,omitempty"`
+	SpeechThreshold *float64             `json:"speech_threshold,omitempty"`
+	StartOfSpeech   *StartOfSpeechConfig `json:"start_of_speech,omitempty"`
+	EndOfSpeech     *EndOfSpeechConfig   `json:"end_of_speech,omitempty"`
+	Interruption    *TurnInterruption    `json:"interruption,omitempty"`
 }
+type StartOfSpeechConfig struct {
+	Type                        StartOfSpeechMode `json:"type"`
+	InterruptDurationMs         *int              `json:"interrupt_duration_ms,omitempty"`
+	SpeakingInterruptDurationMs *int              `json:"speaking_interrupt_duration_ms,omitempty"`
+	PrefixPaddingMs             *int              `json:"prefix_padding_ms,omitempty"`
+}
+type EndOfSpeechConfig struct {
+	Type              EndOfSpeechMode `json:"type"`
+	SilenceDurationMs *int            `json:"silence_duration_ms,omitempty"`
+	MaxWaitMs         *int            `json:"max_wait_ms,omitempty"`
+	PauseStateEnabled *bool           `json:"pause_state_enabled,omitempty"`
+}
+type TurnInterruption struct {
+	Mode     string   `json:"mode"`
+	Keywords []string `json:"keywords,omitempty"`
+	WhenOff  string   `json:"when_off,omitempty"`
+}
+type StartOfSpeechMode string
+type EndOfSpeechMode string
 type (
 	SalConfig          = Agora.StartAgentsRequestPropertiesSal
 	SalMode            = Agora.StartAgentsRequestPropertiesSalSalMode
@@ -58,25 +60,8 @@ type (
 )
 
 type (
-	TurnDetectionNestedConfig           = Agora.StartAgentsRequestPropertiesTurnDetectionConfig
-	StartOfSpeechConfig                 = Agora.StartAgentsRequestPropertiesTurnDetectionConfigStartOfSpeech
-	StartOfSpeechMode                   = Agora.StartAgentsRequestPropertiesTurnDetectionConfigStartOfSpeechMode
-	StartOfSpeechVadConfig              = Agora.StartAgentsRequestPropertiesTurnDetectionConfigStartOfSpeechVadConfig
-	StartOfSpeechKeywordsConfig         = Agora.StartAgentsRequestPropertiesTurnDetectionConfigStartOfSpeechKeywordsConfig
-	StartOfSpeechDisabledConfig         = Agora.StartAgentsRequestPropertiesTurnDetectionConfigStartOfSpeechDisabledConfig
-	StartOfSpeechDisabledConfigStrategy = Agora.StartAgentsRequestPropertiesTurnDetectionConfigStartOfSpeechDisabledConfigStrategy
-	EndOfSpeechConfig                   = Agora.StartAgentsRequestPropertiesTurnDetectionConfigEndOfSpeech
-	EndOfSpeechMode                     = Agora.StartAgentsRequestPropertiesTurnDetectionConfigEndOfSpeechMode
-	EndOfSpeechVadConfig                = Agora.StartAgentsRequestPropertiesTurnDetectionConfigEndOfSpeechVadConfig
-	EndOfSpeechSemanticConfig           = Agora.StartAgentsRequestPropertiesTurnDetectionConfigEndOfSpeechSemanticConfig
-	InterruptionConfig                  = Agora.StartAgentsRequestPropertiesInterruption
-	InterruptionMode                    = Agora.StartAgentsRequestPropertiesInterruptionMode
-)
-
-type (
-	TurnDetectionType = Agora.StartAgentsRequestPropertiesTurnDetectionType
-	InterruptMode     = Agora.StartAgentsRequestPropertiesTurnDetectionInterruptMode
-	Eagerness         = Agora.StartAgentsRequestPropertiesTurnDetectionEagerness
+	InterruptionConfig = Agora.StartAgentsRequestPropertiesInterruption
+	InterruptionMode   = Agora.StartAgentsRequestPropertiesInterruptionMode
 )
 
 type (

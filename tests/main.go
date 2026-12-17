@@ -53,31 +53,17 @@ func startConversation(ctx context.Context) (string, error) {
 	agent := agentkit.NewAgent(client,
 		agentkit.WithAudioScenario(agentkit.ParametersAudioScenarioChorus),
 		agentkit.WithTurnDetectionConfig(&agentkit.TurnDetectionConfig{
-			Language: Agora.AsrLanguageEnUs.Ptr(),
-			Config: &agentkit.TurnDetectionNestedConfig{
-				SpeechThreshold: float64Ptr(0.5),
-				StartOfSpeech: &agentkit.StartOfSpeechConfig{
-					Mode: agentkit.StartOfSpeechMode("vad"),
-					VadConfig: &agentkit.StartOfSpeechVadConfig{
-						InterruptDurationMs: intPtr(160),
-						PrefixPaddingMs:     intPtr(300),
-					},
-				},
-				EndOfSpeech: &agentkit.EndOfSpeechConfig{
-					Mode: agentkit.EndOfSpeechMode("vad").Ptr(),
-					VadConfig: &agentkit.EndOfSpeechVadConfig{
-						SilenceDurationMs: intPtr(480),
-					},
-				},
+			Language:        Agora.AsrLanguageEnUs.Ptr(),
+			SpeechThreshold: float64Ptr(0.5),
+			StartOfSpeech: &agentkit.StartOfSpeechConfig{
+				Type:                agentkit.StartOfSpeechModeVad,
+				InterruptDurationMs: intPtr(160),
+				PrefixPaddingMs:     intPtr(300),
 			},
-		}),
-		agentkit.WithAdvancedFeatures(&agentkit.AdvancedFeatures{
-			EnableRtm:   boolPtr(true),
-			EnableTools: boolPtr(true),
-		}),
-		agentkit.WithParameters(&agentkit.SessionParams{
-			DataChannel:        agentkit.DataChannelRtm.Ptr(),
-			EnableErrorMessage: boolPtr(true),
+			EndOfSpeech: &agentkit.EndOfSpeechConfig{
+				Type:              agentkit.EndOfSpeechModeVad,
+				SilenceDurationMs: intPtr(480),
+			},
 		}),
 	).WithStt(vendors.NewDeepgramSTT(vendors.DeepgramSTTOptions{
 		Model:    "nova-3",

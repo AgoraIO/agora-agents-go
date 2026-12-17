@@ -821,58 +821,63 @@ func credentialFieldName(module, vendor, field string) string {
 }
 
 func convertTurnDetection(td *TurnDetectionConfig, interruption *InterruptionConfig) (map[string]any, []string) {
-	m, err := agentcore.StructToMap(td)
+	out, err := agentcore.StructToMap(td)
 	if err != nil {
 		return nil, []string{"turnDetection"}
 	}
-	return convertTurnMap(m, interruption)
-}
-func convertTurnMap(m map[string]interface{}, interruption *InterruptionConfig) (map[string]any, []string) {
-	bad := []string{}
-	out := map[string]any{}
-	if threshold, ok := m["threshold"]; ok {
-		bad = append(bad, "turnDetection.threshold")
-		_ = threshold
-	}
-	if config, ok := m["config"].(map[string]interface{}); ok {
-		if threshold, ok := config["speech_threshold"]; ok {
-			out["speech_threshold"] = threshold
-		}
-		for _, key := range []string{"start_of_speech", "end_of_speech"} {
-			if value, ok := config[key].(map[string]interface{}); ok {
-				mode, _ := value["mode"].(string)
-				if mode == "keywords" || mode == "disabled" {
-					out["interruption"] = convertInterruption(value)
-					continue
-				}
-				part := map[string]any{}
-				part["type"] = mode
-				if nested, ok := value[mode+"_config"].(map[string]interface{}); ok {
-					for nk, nv := range nested {
-						part[nk] = nv
-					}
-				}
-				for k, v := range value {
-					if k != "mode" && k != mode+"_config" && v != nil {
-						bad = append(bad, "turnDetection.config."+key+"."+k)
-					}
-				}
-				// -1 means wait with no timeout; otherwise the API floor is 500 ms.
-				if wait, ok := part["max_wait_ms"].(float64); ok && wait != -1 && wait < 500 {
-					bad = append(bad, "turnDetection.config."+key+".max_wait_ms")
-				}
-				out[key] = part
-			}
-		}
-		for k, v := range config {
-			if k != "speech_threshold" && k != "start_of_speech" && k != "end_of_speech" && v != nil {
-				bad = append(bad, "turnDetection.config."+k)
-			}
+	delete(out, "language")
+	var bad []string
+	check := func(path string, value *int, min, max int) {
+		if value != nil && (*value < min || *value > max) {
+			bad = append(bad, "turnDetection."+path)
 		}
 	}
-	for k, v := range m {
-		if k != "config" && k != "language" && !(k == "mode" && v == "default") && v != nil {
-			bad = append(bad, "turnDetection."+k)
+	if v := td.SpeechThreshold; v != nil && (*v <= 0 || *v >= 1) {
+		bad = append(bad, "turnDetection.speech_threshold")
+	}
+	if b := td.StartOfSpeech; b != nil {
+		switch b.Type {
+		case "semantic", "vad":
+			check("start_of_speech.interrupt_duration_ms", b.InterruptDurationMs, 120, 1200)
+			check("start_of_speech.speaking_interrupt_duration_ms", b.SpeakingInterruptDurationMs, 120, 1200)
+			check("start_of_speech.prefix_padding_ms", b.PrefixPaddingMs, 0, 5000)
+		case "manual":
+			if b.InterruptDurationMs != nil || b.SpeakingInterruptDurationMs != nil || b.PrefixPaddingMs != nil {
+				bad = append(bad, "turnDetection.start_of_speech")
+			}
+		default:
+			bad = append(bad, "turnDetection.start_of_speech.type")
+		}
+	}
+	if b := td.EndOfSpeech; b != nil {
+		if b.Type != "semantic" && b.Type != "vad" && b.Type != "manual" {
+			bad = append(bad, "turnDetection.end_of_speech.type")
+		}
+		if b.Type != "semantic" && (b.MaxWaitMs != nil || b.PauseStateEnabled != nil) || b.Type == "manual" && b.SilenceDurationMs != nil {
+			bad = append(bad, "turnDetection.end_of_speech")
+		}
+		check("end_of_speech.silence_duration_ms", b.SilenceDurationMs, 120, 2000)
+		if b.MaxWaitMs != nil && *b.MaxWaitMs != -1 {
+			check("end_of_speech.max_wait_ms", b.MaxWaitMs, 500, 10000)
+		}
+	}
+	if i := td.Interruption; i != nil {
+		valid := false
+		switch i.Mode {
+		case "off":
+			valid = len(i.Keywords) == 0 && (i.WhenOff == "" || i.WhenOff == "append" || i.WhenOff == "ignore")
+		case "start_of_speech":
+			valid = len(i.Keywords) == 0 && i.WhenOff == ""
+		case "keywords":
+			valid = i.WhenOff == "" && len(i.Keywords) > 0 && len(i.Keywords) <= 128
+			for _, word := range i.Keywords {
+				if word == "" {
+					valid = false
+				}
+			}
+		}
+		if !valid || interruption != nil {
+			bad = append(bad, "turnDetection.interruption")
 		}
 	}
 	if interruption != nil {

@@ -84,19 +84,7 @@ var (
 )
 
 // =============================================================================
-// Turn detection type constants (deprecated; use Config.EndOfSpeech instead)
 // =============================================================================
-
-var (
-	// TurnDetectionTypeAgoraVad uses Agora voice activity detection.
-	TurnDetectionTypeAgoraVad = Agora.StartAgentsRequestPropertiesTurnDetectionTypeAgoraVad
-
-	// TurnDetectionTypeServerVad uses server-side voice activity detection.
-	TurnDetectionTypeServerVad = Agora.StartAgentsRequestPropertiesTurnDetectionTypeServerVad
-
-	// TurnDetectionTypeSemanticVad uses semantic voice activity detection.
-	TurnDetectionTypeSemanticVad = Agora.StartAgentsRequestPropertiesTurnDetectionTypeSemanticVad
-)
 
 // =============================================================================
 // Filler words constants
@@ -202,10 +190,11 @@ var (
 	MllmTurnDetectionModeSemanticVad = Agora.MllmTurnDetectionModeSemanticVad
 )
 
-var (
-	// StartOfSpeechModeManual lets the client explicitly signal the start of a user turn.
-	StartOfSpeechModeManual StartOfSpeechMode = "manual"
-
-	// EndOfSpeechModeManual lets the client explicitly signal the end of a user turn.
-	EndOfSpeechModeManual EndOfSpeechMode = "manual"
+const (
+	StartOfSpeechModeSemantic = "semantic"
+	StartOfSpeechModeVad      = "vad"
+	StartOfSpeechModeManual   = "manual"
+	EndOfSpeechModeSemantic   = "semantic"
+	EndOfSpeechModeVad        = "vad"
+	EndOfSpeechModeManual     = "manual"
 )

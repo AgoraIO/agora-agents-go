@@ -62,7 +62,7 @@ Sets the agent greeting. Choose `each_join` (default) or `first_join` and an opt
 func WithTurnDetectionConfig(td *TurnDetectionConfig) AgentOption
 ```
 
-Sets cascading-flow turn detection configuration. Use `Language` for the Agora interaction language, `Config.StartOfSpeech` and `Config.EndOfSpeech` for SOS/EOS detection, interruption config for interruption behavior, and MLLM vendor `TurnDetection` for MLLM turn detection.
+Sets cascading-flow turn detection configuration. Use `Language` for the Agora interaction language, `StartOfSpeech` and `EndOfSpeech` for SOS/EOS detection, interruption config for interruption behavior, and MLLM vendor `TurnDetection` for MLLM turn detection.
 
 ### WithInterruptionConfig
 
@@ -224,25 +224,17 @@ func (a *Agent) WithAvatar(vendor vendors.Avatar) *Agent
 func (a *Agent) WithTurnDetection(td *TurnDetectionConfig) *Agent
 ```
 
-Sets cascading-flow turn detection configuration. Use `Language` for the Agora interaction language, `Config.StartOfSpeech` and `Config.EndOfSpeech` for SOS/EOS detection, interruption config for interruption behavior, and MLLM vendor `TurnDetection` for MLLM turn detection.
+Sets cascading-flow turn detection configuration. Use `Language` for the Agora interaction language, `StartOfSpeech` and `EndOfSpeech` for SOS/EOS detection, interruption config for interruption behavior, and MLLM vendor `TurnDetection` for MLLM turn detection.
 
 Example with `pause_state_enabled`:
 
 ```go
 enabled := true
-mode := "default"
-eosMode := Agora.StartAgentsRequestPropertiesTurnDetectionConfigEndOfSpeechModeSemantic
-
 agent := agentkit.NewAgent(client,
     agentkit.WithTurnDetectionConfig(&agentkit.TurnDetectionConfig{
-        Mode: &mode,
-        Config: &agentkit.TurnDetectionNestedConfig{
-            EndOfSpeech: &agentkit.EndOfSpeechConfig{
-                Mode: &eosMode,
-                SemanticConfig: &agentkit.EndOfSpeechSemanticConfig{
-                    PauseStateEnabled: &enabled,
-                },
-            },
+        EndOfSpeech: &agentkit.EndOfSpeechConfig{
+            Type: agentkit.EndOfSpeechModeSemantic,
+            PauseStateEnabled: &enabled,
         },
     }),
 )
@@ -492,7 +484,7 @@ Filler words mode constants are `FillerWordsContentModeStatic` and
 `FillerWordsTriggerModeFixedTime`; the generated fallback constant is
 `FillerWordsFallbackStrategyStatic`.
 
-Additional SOS/EOS turn detection aliases: `TurnDetectionNestedConfig`, `StartOfSpeechConfig`, `EndOfSpeechConfig`, and related sub-types. Session/conversation aliases: `SessionListResponse`, `ConversationHistory`, `ConversationTurns`, etc. Think type aliases: `ThinkOnListeningAction`, `ThinkOnThinkingAction`, `ThinkOnSpeakingAction`.
+Additional SOS/EOS turn detection aliases: `StartOfSpeechConfig`, `EndOfSpeechConfig`, and related sub-types. Session/conversation aliases: `SessionListResponse`, `ConversationHistory`, `ConversationTurns`, etc. Think type aliases: `ThinkOnListeningAction`, `ThinkOnThinkingAction`, `ThinkOnSpeakingAction`.
 
 ## Cross-SDK discovery map
 

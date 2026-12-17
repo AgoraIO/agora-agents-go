@@ -259,10 +259,8 @@ func TestV3ManualSpeechBoundaries(t *testing.T) {
 			return v3Reply(201, `{"agent_id":"id","agent_name":"Manual","create_ts":1,"update_ts":1}`, "e1"), nil
 		})})
 	a := NewAgent(c).WithTurnDetection(&TurnDetectionConfig{
-		Config: &Agora.StartAgentsRequestPropertiesTurnDetectionConfig{
-			StartOfSpeech: &Agora.StartAgentsRequestPropertiesTurnDetectionConfigStartOfSpeech{Mode: StartOfSpeechModeManual},
-			EndOfSpeech:   &Agora.StartAgentsRequestPropertiesTurnDetectionConfigEndOfSpeech{Mode: EndOfSpeechModeManual.Ptr()},
-		},
+		StartOfSpeech: &StartOfSpeechConfig{Type: StartOfSpeechModeManual},
+		EndOfSpeech:   &EndOfSpeechConfig{Type: EndOfSpeechModeManual},
 	})
 	if _, err := a.Save(context.Background(), SaveOptions{Name: "Manual"}); err != nil {
 		t.Fatal(err)

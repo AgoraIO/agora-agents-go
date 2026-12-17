@@ -39,12 +39,6 @@ var (
 )
 
 var (
-	TurnDetectionTypeAgoraVad    = base.TurnDetectionTypeAgoraVad
-	TurnDetectionTypeServerVad   = base.TurnDetectionTypeServerVad
-	TurnDetectionTypeSemanticVad = base.TurnDetectionTypeSemanticVad
-)
-
-var (
 	FillerWordsSelectionRuleShuffle    = base.FillerWordsSelectionRuleShuffle
 	FillerWordsSelectionRuleRoundRobin = base.FillerWordsSelectionRuleRoundRobin
 	FillerWordsContentModeStatic       = base.FillerWordsContentModeStatic
@@ -80,7 +74,11 @@ var (
 	SpeakPriorityIgnore    = base.SpeakPriorityIgnore
 )
 
-var (
-	StartOfSpeechModeManual = base.StartOfSpeechModeManual
-	EndOfSpeechModeManual   = base.EndOfSpeechModeManual
+const (
+	StartOfSpeechModeSemantic = base.StartOfSpeechModeSemantic
+	StartOfSpeechModeVad      = base.StartOfSpeechModeVad
+	StartOfSpeechModeManual   = base.StartOfSpeechModeManual
+	EndOfSpeechModeSemantic   = base.EndOfSpeechModeSemantic
+	EndOfSpeechModeVad        = base.EndOfSpeechModeVad
+	EndOfSpeechModeManual     = base.EndOfSpeechModeManual
 )

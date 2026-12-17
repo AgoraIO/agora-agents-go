@@ -15,6 +15,7 @@ import (
 )
 
 type Message = v3.Message
+type TurnInterruption = agentcore.TurnInterruption
 type TurnDetectionConfig = agentcore.TurnDetectionConfig
 type SalConfig = agentcore.SalConfig
 type SalMode = agentcore.SalMode
@@ -26,22 +27,12 @@ type ParametersSpeak = agentcore.ParametersSpeak
 type GeofenceConfig = agentcore.GeofenceConfig
 type RtcConfig = agentcore.RtcConfig
 type FillerWordsConfig = agentcore.FillerWordsConfig
-type TurnDetectionNestedConfig = agentcore.TurnDetectionNestedConfig
 type StartOfSpeechConfig = agentcore.StartOfSpeechConfig
 type StartOfSpeechMode = agentcore.StartOfSpeechMode
-type StartOfSpeechVadConfig = agentcore.StartOfSpeechVadConfig
-type StartOfSpeechKeywordsConfig = agentcore.StartOfSpeechKeywordsConfig
-type StartOfSpeechDisabledConfig = agentcore.StartOfSpeechDisabledConfig
-type StartOfSpeechDisabledConfigStrategy = agentcore.StartOfSpeechDisabledConfigStrategy
 type EndOfSpeechConfig = agentcore.EndOfSpeechConfig
 type EndOfSpeechMode = agentcore.EndOfSpeechMode
-type EndOfSpeechVadConfig = agentcore.EndOfSpeechVadConfig
-type EndOfSpeechSemanticConfig = agentcore.EndOfSpeechSemanticConfig
 type InterruptionConfig = agentcore.InterruptionConfig
 type InterruptionMode = agentcore.InterruptionMode
-type TurnDetectionType = agentcore.TurnDetectionType
-type InterruptMode = agentcore.InterruptMode
-type Eagerness = agentcore.Eagerness
 type RTCEncryption = v3.RTCEncryption
 type SessionGeofence = v3.Geofence
 type SessionDataPolicy = v3.DataPolicy
@@ -494,10 +485,6 @@ func String(value string) *string    { return &value }
 
 type InterruptionKeywordsConfig = Agora.StartAgentsRequestPropertiesInterruptionKeywordsConfig
 type InterruptionDisabledConfig = Agora.StartAgentsRequestPropertiesInterruptionDisabledConfig
-
-const StartOfSpeechModeVad = Agora.StartAgentsRequestPropertiesTurnDetectionConfigStartOfSpeechModeVad
-const EndOfSpeechModeVad = Agora.StartAgentsRequestPropertiesTurnDetectionConfigEndOfSpeechModeVad
-const EndOfSpeechModeSemantic = Agora.StartAgentsRequestPropertiesTurnDetectionConfigEndOfSpeechModeSemantic
 
 type CallPolicy = v3.CampaignCallPolicy
 type EndCallPolicy = v3.CampaignEndCallPolicy
