@@ -1,7 +1,7 @@
 ---
 sidebar_position: 5
 title: Agent Builder Features
-description: Configure SAL, advanced features, parameters, geofence, labels, RTC, filler words, and more.
+description: Configure SAL, advanced features, parameters, geofence, RTC, filler words, and more.
 ---
 
 # Agent Builder Features
@@ -22,7 +22,6 @@ For string values with a finite set of options (e.g. `data_channel`, `sal_mode`,
 | `failureMessage` | LLM/MLLM vendor option | Message spoken when LLM fails |
 | `MaxHistory` | LLM vendor option | Maximum recent messages in context, excluding agent instructions |
 | `geofence` | `WithGeofence` | Restrict backend server regions |
-| `labels` | `WithLabels` | Custom key-value labels (returned in callbacks) |
 | `rtc` | `WithRtc` | RTC media encryption |
 | `fillerWords` | `WithFillerWords` | Filler words while waiting for LLM |
 
@@ -141,20 +140,6 @@ agent := agentkit.NewAgent(client,
 
 Available `GeofenceArea` constants: `agentkit.GeofenceAreaGlobal`, `GeofenceAreaNorthAmerica`, `GeofenceAreaEurope`, `GeofenceAreaAsia`, `GeofenceAreaIndia`, `GeofenceAreaJapan`.
 
-## Labels
-
-Attach custom labels returned in notification callbacks:
-
-```go
-agent := agentkit.NewAgent(client,
-    agentkit.WithLabels(map[string]string{
-        "environment": "production",
-        "team":        "support",
-        "version":     "1.2.0",
-    }),
-).WithLlm(/* ... */).WithTts(/* ... */).WithStt(/* ... */)
-```
-
 ## RTC Encryption
 
 Configure RTC media encryption:
@@ -194,11 +179,9 @@ agent := agentkit.NewAgent(client,
     agentkit.WithGeofence(&agentkit.GeofenceConfig{
         Area: agentkit.GeofenceAreaEurope,
     }),
-    agentkit.WithLabels(map[string]string{"env": "staging"}),
 )
 
 agent.Geofence()       // *GeofenceConfig
-agent.Labels()         // map[string]string
 agent.Sal()            // *SalConfig
 agent.AdvancedFeatures()
 agent.Parameters()
@@ -247,10 +230,6 @@ func main() {
         }),
         agentkit.WithGeofence(&agentkit.GeofenceConfig{
             Area: agentkit.GeofenceAreaNorthAmerica,
-        }),
-        agentkit.WithLabels(map[string]string{
-            "app":     "voice-assistant",
-            "version": "2.0",
         }),
         agentkit.WithFillerWords(&agentkit.FillerWordsConfig{
             Trigger: &agentkit.FillerWordsTrigger{ResponseWaitMs: 1500},

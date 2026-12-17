@@ -144,9 +144,6 @@ func BuildPropertiesMap(profile Profile, base *BaseAgent, opts ToPropertiesOptio
 			return nil, err
 		}
 	}
-	if len(base.Labels) > 0 {
-		propsMap["labels"] = CloneValue(base.Labels)
-	}
 	if base.RTC != nil {
 		if err := SetStructMap(propsMap, "rtc", base.RTC); err != nil {
 			return nil, err

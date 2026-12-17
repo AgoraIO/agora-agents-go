@@ -76,7 +76,6 @@ type BaseAgent struct {
 	Parameters               *SessionParams
 	AudioScenario            *ParametersAudioScenario
 	Geofence                 *GeofenceConfig
-	Labels                   map[string]string
 	RTC                      *RtcConfig
 	FillerWords              *FillerWordsConfig
 	Variables                map[string]VariableDefinition
@@ -213,12 +212,6 @@ func WithGeofence(gf *GeofenceConfig) AgentOption {
 	}
 }
 
-func WithLabels(labels map[string]string) AgentOption {
-	return func(a *BaseAgent) {
-		a.Labels = labels
-	}
-}
-
 func WithRtc(rtc *RtcConfig) AgentOption {
 	return func(a *BaseAgent) {
 		a.RTC = rtc
@@ -247,12 +240,6 @@ func (a *BaseAgent) Clone() *BaseAgent {
 		for k, v := range a.Variables {
 			v.Options = append([]any(nil), v.Options...)
 			clone.Variables[k] = v
-		}
-	}
-	if a.Labels != nil {
-		clone.Labels = make(map[string]string, len(a.Labels))
-		for k, v := range a.Labels {
-			clone.Labels[k] = v
 		}
 	}
 	return &clone

@@ -58,7 +58,6 @@ These are passed to `agentkit.NewAgent(client, opts ...AgentOption)`:
 | `WithAdvancedFeatures(af *AdvancedFeatures)` | Feature flags | RTM, tools, and other advanced features |
 | `WithParameters(params *SessionParams)` | Session params | Additional session parameters, including `Speak.Batch` |
 | `WithGeofence(gf *GeofenceConfig)` | Geofence config | Regional access restriction |
-| `WithLabels(labels map[string]string)` | Labels map | Custom key-value labels (returned in callbacks) |
 | `WithRtc(rtc *RtcConfig)` | RTC config | RTC media encryption |
 | `WithFillerWords(fw *FillerWordsConfig)` | Filler words | Filler words while waiting for LLM |
 
@@ -104,7 +103,6 @@ agent := agentkit.NewAgent(client).WithInstructions("You are helpful.").WithLlm(
 | `WithAdvancedFeatures(af *AdvancedFeatures)` | Pointer to config | Set advanced features |
 | `WithParameters(params *SessionParams)` | Pointer to config | Set session parameters |
 | `WithGeofence(gf *GeofenceConfig)` | Pointer to config | Set geofence configuration |
-| `WithLabels(labels map[string]string)` | Map | Set custom labels |
 | `WithRtc(rtc *RtcConfig)` | Pointer to config | Set RTC configuration |
 | `WithFillerWords(fw *FillerWordsConfig)` | Pointer to config | Set filler words configuration |
 
@@ -132,7 +130,6 @@ agent.Sal() *SalConfig
 agent.AdvancedFeatures() *AdvancedFeatures
 agent.Parameters() *SessionParams
 agent.Geofence() *GeofenceConfig
-agent.Labels() map[string]string
 agent.Rtc() *RtcConfig
 agent.FillerWords() *FillerWordsConfig
 ```

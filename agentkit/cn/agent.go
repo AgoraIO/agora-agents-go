@@ -245,7 +245,6 @@ func (a *Agent) Sal() *SalConfig                     { return a.base.Sal }
 func (a *Agent) AdvancedFeatures() *AdvancedFeatures { return a.base.AdvancedFeatures }
 func (a *Agent) Parameters() *SessionParams          { return a.base.Parameters }
 func (a *Agent) Geofence() *GeofenceConfig           { return a.base.Geofence }
-func (a *Agent) Labels() map[string]string           { return a.base.Labels }
 func (a *Agent) Rtc() *RtcConfig                     { return a.base.RTC }
 func (a *Agent) FillerWords() *FillerWordsConfig     { return a.base.FillerWords }
 

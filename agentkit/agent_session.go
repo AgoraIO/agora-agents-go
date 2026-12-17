@@ -222,9 +222,6 @@ func newV3AgentSession(agent agentcore.AgentRuntime, client *AgoraClient, opts C
 	session.savedAgentID = savedAgentID
 	if config, ok := agent.(*Agent); ok && config != nil && config.base != nil {
 		base := config.base
-		if session.labels == nil {
-			session.labels = cloneStringMap(base.Labels)
-		}
 		if session.audioScenario == "" && base.AudioScenario != nil {
 			value := strings.ToLower(string(*base.AudioScenario))
 			if value == "default" {

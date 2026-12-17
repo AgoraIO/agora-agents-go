@@ -136,15 +136,6 @@ func WithGeofence(gf *GeofenceConfig) AgentOption
 
 Sets geofence configuration (restricts backend server regions).
 
-### WithLabels
-
-<!-- snippet: fragment -->
-```go
-func WithLabels(labels map[string]string) AgentOption
-```
-
-Sets custom labels (key-value pairs returned in notification callbacks).
-
 ### WithRtc
 
 <!-- snippet: fragment -->
@@ -305,13 +296,6 @@ func (a *Agent) WithParameters(params *SessionParams) *Agent
 func (a *Agent) WithGeofence(gf *GeofenceConfig) *Agent
 ```
 
-### WithLabels (method)
-
-<!-- snippet: fragment -->
-```go
-func (a *Agent) WithLabels(labels map[string]string) *Agent
-```
-
 ### WithRtc (method)
 
 <!-- snippet: fragment -->
@@ -344,7 +328,6 @@ func (a *Agent) Sal() *SalConfig
 func (a *Agent) AdvancedFeatures() *AdvancedFeatures
 func (a *Agent) Parameters() *SessionParams
 func (a *Agent) Geofence() *GeofenceConfig
-func (a *Agent) Labels() map[string]string
 func (a *Agent) Rtc() *RtcConfig
 func (a *Agent) FillerWords() *FillerWordsConfig
 ```

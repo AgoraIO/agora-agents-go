@@ -130,7 +130,7 @@ func TestInlineAndSavedSessionsAfterSave(t *testing.T) {
 		t.Fatal(err)
 	}
 	policy := &CallPolicy{EndCall: &EndCallPolicy{OnUserRequest: true}}
-	call := config.Call(CallOptions{From: "number", To: "+12025550123", CallPolicy: policy})
+	call := config.Call(CallOptions{CreateSessionOptions: CreateSessionOptions{Labels: Labels{"team": "support"}}, From: "number", To: "+12025550123", CallPolicy: policy})
 	policy.EndCall.OnUserRequest = false
 	if _, err := call.Start(context.Background()); err != nil {
 		t.Fatal(err)
@@ -141,11 +141,19 @@ func TestInlineAndSavedSessionsAfterSave(t *testing.T) {
 	if bodies[0]["agent"] == nil || bodies[2]["agent_id"] != "saved" || !strings.HasSuffix(paths[2], "/sessions") {
 		t.Fatal(paths)
 	}
-	if _, err := saved.Call(CallOptions{From: "number", To: "+12025550123"}).Start(context.Background()); err != nil {
+	if _, err := saved.Call(CallOptions{CreateSessionOptions: CreateSessionOptions{Labels: Labels{"team": "support"}}, From: "number", To: "+12025550123"}).Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.HasSuffix(paths[0], "/sessions/ephemeral") || !strings.HasSuffix(paths[1], "/sessions/ephemeral") || !strings.HasSuffix(paths[3], "/sessions") {
 		t.Fatal(paths)
+	}
+	for _, i := range []int{1, 3} {
+		if bodies[i]["labels"].(map[string]any)["team"] != "support" {
+			t.Fatal(bodies[i])
+		}
+	}
+	if _, ok := bodies[2]["labels"]; ok {
+		t.Fatal("labels leaked to next session")
 	}
 	transport := bodies[1]["transport"].(map[string]any)
 	if transport["type"] != "telephony" || transport["from"] != "number" {

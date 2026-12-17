@@ -77,7 +77,6 @@ func (a *Agent) toV3Session() (v3.AgentCreate, error) {
 	copyBase := *a.base
 	copyBase.Geofence = nil
 	copyBase.AudioScenario = nil
-	copyBase.Labels = nil
 	if copyBase.Parameters != nil {
 		parameters := *copyBase.Parameters
 		parameters.FarewellConfig = nil
@@ -362,9 +361,6 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 	}
 	if b.Geofence != nil {
 		unsupported = append(unsupported, "geofence")
-	}
-	if len(b.Labels) > 0 {
-		unsupported = append(unsupported, "labels")
 	}
 	if b.RTC != nil {
 		unsupported = append(unsupported, "rtc")

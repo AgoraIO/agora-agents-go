@@ -155,7 +155,6 @@ func WithAudioScenario(audioScenario ParametersAudioScenario) AgentOption {
 	return agentcore.WithAudioScenario(audioScenario)
 }
 func WithGeofence(gf *GeofenceConfig) AgentOption       { return agentcore.WithGeofence(gf) }
-func WithLabels(labels map[string]string) AgentOption   { return agentcore.WithLabels(labels) }
 func WithRtc(rtc *RtcConfig) AgentOption                { return agentcore.WithRtc(rtc) }
 func WithFillerWords(fw *FillerWordsConfig) AgentOption { return agentcore.WithFillerWords(fw) }
 
@@ -288,12 +287,6 @@ func (a *Agent) WithGeofence(gf *GeofenceConfig) *Agent {
 	return &Agent{base: clone}
 }
 
-func (a *Agent) WithLabels(labels map[string]string) *Agent {
-	clone := a.base.Clone()
-	clone.Labels = labels
-	return &Agent{base: clone}
-}
-
 func (a *Agent) WithRtc(rtc *RtcConfig) *Agent {
 	clone := a.base.Clone()
 	clone.RTC = rtc
@@ -335,7 +328,6 @@ func (a *Agent) Sal() *SalConfig                     { return a.base.Sal }
 func (a *Agent) AdvancedFeatures() *AdvancedFeatures { return a.base.AdvancedFeatures }
 func (a *Agent) Parameters() *SessionParams          { return a.base.Parameters }
 func (a *Agent) Geofence() *GeofenceConfig           { return a.base.Geofence }
-func (a *Agent) Labels() map[string]string           { return a.base.Labels }
 func (a *Agent) Rtc() *RtcConfig                     { return a.base.RTC }
 func (a *Agent) FillerWords() *FillerWordsConfig     { return a.base.FillerWords }
 
@@ -357,8 +349,8 @@ type CreateSessionOptions struct {
 	MaxDuration *int
 	// Values supplies runtime values for declared agent variables.
 	Values map[string]any
-	// Labels are attached to v3 sessions. They are not sent by the v2 join API.
-	Labels map[string]string
+	// Labels are included in session notifications.
+	Labels Labels
 	// IdempotencyKey makes v3 session creation safe to retry for 24 hours.
 	IdempotencyKey  string
 	Encryption      *RTCEncryption

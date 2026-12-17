@@ -984,19 +984,15 @@ func TestAvatarOnlySecretReferenceSelectsEphemeralSession(t *testing.T) {
 	}
 }
 
-func TestEphemeralSessionInheritsBuilderLabelsWithoutSavingThem(t *testing.T) {
-	for _, override := range []bool{false, true} {
-		t.Run(fmt.Sprint(override), func(t *testing.T) {
-			expected := "builder"
-			if override {
-				expected = "session"
-			}
+func TestEphemeralSessionLabels(t *testing.T) {
+	for _, labeled := range []bool{false, true} {
+		t.Run(fmt.Sprint(labeled), func(t *testing.T) {
 			client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
 				var body map[string]any
 				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 					t.Fatal(err)
 				}
-				if body["labels"].(map[string]any)["source"] != expected {
+				if _, ok := body["labels"]; ok != labeled || (labeled && body["labels"].(map[string]any)["source"] != "session") {
 					t.Fatalf("labels lost: %#v", body)
 				}
 				if _, ok := body["agent"].(map[string]any)["labels"]; ok {
@@ -1004,17 +1000,14 @@ func TestEphemeralSessionInheritsBuilderLabelsWithoutSavingThem(t *testing.T) {
 				}
 				return v3Reply(200, `{"agent_session_id":"s","status":"RUNNING","create_ts":1}`, ""), nil
 			})})
-			config := NewAgent(client, WithLabels(map[string]string{"source": "builder"})).WithVariable("value", VariableDefinition{Type: "str"})
+			config := NewAgent(client).WithVariable("value", VariableDefinition{Type: "str"})
 			opts := CreateSessionOptions{Channel: "room", AgentUID: "1", RemoteUIDs: []string{"2"}}
-			if override {
+			if labeled {
 				opts.Labels = map[string]string{"source": "session"}
 			}
 			session := config.CreateSession(opts)
 			if _, err := session.Start(context.Background()); err != nil {
 				t.Fatal(err)
-			}
-			if config.base.Labels["source"] != "builder" {
-				t.Fatal("builder labels mutated")
 			}
 		})
 	}
