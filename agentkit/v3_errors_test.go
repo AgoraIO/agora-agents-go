@@ -24,7 +24,7 @@ func TestAgentKitV3SentinelsFoldIntoValidation(t *testing.T) {
 		{ErrUnsupportedField, "agentkit: fields cannot be mapped to v3"},
 		{ErrNumberNotFound, "agentkit: number not found in this project"},
 		{ErrUnsupportedSessionOperation, "agentkit: operation is not supported for v3 sessions"},
-		{ErrSecretRefNotSupported, "secret references are only supported by v3 deploy"},
+		{ErrSecretRefNotSupported, "use secret references with Save or an ephemeral session"},
 	} {
 		if tc.err.Error() != tc.message {
 			t.Errorf("message changed: %q", tc.err.Error())

@@ -29,6 +29,24 @@ RTC sessions support token authentication. For phone calls, numbers and campaign
 
 The provisional contract supports cascaded pipelines. Realtime and MLLM builders and conversation controls remain pending confirmation. They cannot currently run on Platform sessions. Audit preset and pipeline IDs, speech controls, history and turn retrieval before switching.
 
+## Save and retrieve an agent
+
+With a configured client, save once and store the returned agent ID. A later process can use that ID with a client for the same project. Neither operation starts a session.
+
+```go
+saved, err := agentkit.NewAgent(client).Save(ctx, agentkit.SaveOptions{Name: "Support"})
+if err != nil {
+    return err
+}
+loaded, err := agentkit.GetSavedAgent(ctx, client, saved.ID)
+if err != nil {
+    return err
+}
+fmt.Println(loaded.ID, loaded.Name, loaded.ETag)
+```
+
+The returned handle exposes the ID, name and ETag. For the full readable configuration, use `client.Agents.Get(ctx, saved.ID)`. Write-only credentials are omitted.
+
 ## Retrieve an existing session
 
 After a process restart, use a client for the same project and the saved `agent_session_id`. The lookup makes a single GET request. It works for RTC and phone sessions, including sessions started with inline configuration.
@@ -117,7 +135,7 @@ saved, err = saved.Update(ctx, updatedAgentConfig)
 if err != nil { return err }
 ```
 
-`WithVariable` also exists as `agent.WithVariable(name, def)`, returning a new immutable builder. Names match `^[a-z][a-z0-9_]{0,63}$`; types are `str`, `int`, `float`, `bool`, `date`, and `datetime`. `Options`, when provided, must contain 1–100 unique JSON scalar values. Descriptions are limited to 2000 Unicode characters; `Extract: true` requires a nonempty description. The no-error builder methods panic for invalid definitions. `agentkit.GetSavedAgent(ctx, c, id)` loads a handle; `saved.Delete(ctx)` deletes it. `saved.Update(ctx, config)` reuses its ID and name and returns a handle with the fresh ETag. Handles expose `ID`, `Name`, `ETag`, and `Raw` (`*v3.AgentsClient`). The old `Deploy`, `DeployOptions`, `DeployedAgent`, and `GetDeployedAgent` names remain available as compatibility aliases. Agent creation is not an upsert yet: repeated POSTs can create distinct agents. Agent PATCH uses JSON merge patch with conditional ETags.
+`WithVariable` also exists as `agent.WithVariable(name, def)`, returning a new immutable builder. Names match `^[a-z][a-z0-9_]{0,63}$`; types are `str`, `int`, `float`, `bool`, `date`, and `datetime`. `Options`, when provided, must contain 1–100 unique JSON scalar values. Descriptions are limited to 2000 Unicode characters; `Extract: true` requires a nonempty description. The no-error builder methods panic for invalid definitions. `agentkit.GetSavedAgent(ctx, c, id)` loads a handle; `saved.Delete(ctx)` deletes it. `saved.Update(ctx, config)` reuses its ID and name and returns a handle with the fresh ETag. Handles expose `ID`, `Name`, `ETag`, and `Raw` (`*v3.AgentsClient`). Agent creation is not an upsert yet: repeated POSTs can create distinct agents. Agent PATCH uses JSON merge patch with conditional ETags.
 
 `Save` without an ID POSTs a new agent. Save its returned ID: names are not unique upsert keys and agent POST has no supported idempotency key. `SavedAgent.Update` GETs the current ETag, then PATCHes. It sends recursive `null`s to clear readable stale fields, omitting server-owned IDs, timestamps, and resolved credential metadata. A 412 becomes `ErrPreconditionFailed` joined with the underlying `*v3.PreconditionFailedError`, so `errors.Is(err, v3.ErrPreconditionFailed)` and `errors.As(err, &apiErr)` also match; save does not retry the conflict automatically. See [Errors](#errors).
 

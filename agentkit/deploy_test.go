@@ -14,7 +14,7 @@ import (
 	"github.com/AgoraIO/agora-agents-go/v2/v3"
 )
 
-func TestDeployMappingAndStrictFields(t *testing.T) {
+func TestSaveMappingAndStrictFields(t *testing.T) {
 	a := NewAgent(NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token"}), WithVariable("result", VariableDefinition{Type: "bool", Extract: true, Description: "Resolved?"}))
 	a.base.LLM = map[string]interface{}{"vendor": "openai", "api_key": SecretRef("prod", "openai"), "params": map[string]interface{}{"model": "gpt-4o"}, "system_messages": []map[string]string{{"role": "system", "content": "Help"}, {"role": "user", "content": "Hi"}}}
 	a.base.TTS = map[string]interface{}{"vendor": "elevenlabs", "params": map[string]interface{}{"key": "tts-key", "voice_id": "v1"}}
@@ -150,10 +150,10 @@ func TestAmazonBedrockV3MappingUsesAmazonCredentialsAndRegionParam(t *testing.T)
 	}
 }
 
-func TestRedeployClearsOnlyOldVendorCredentialFields(t *testing.T) {
+func TestUpdateClearsOnlyOldVendorCredentialFields(t *testing.T) {
 	old := v3.Agent{AgentID: "id", AgentName: "Old", Pipeline: []byte(`{"mode":"cascaded","llm":{"vendor":"openai","credential":{"mode":"byok"}}}`)}
 	next := v3.AgentCreate{AgentName: "New", Pipeline: &v3.Pipeline{Mode: "cascaded", LLM: map[string]any{"vendor": "amazon", "credential": map[string]any{"mode": "byok", "fields": map[string]string{"access_key": "$secrets.prod.access", "secret_key": "$secrets.prod.secret"}}}}}
-	patch, err := deployPatch(old, next)
+	patch, err := savePatch(old, next)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,10 +163,10 @@ func TestRedeployClearsOnlyOldVendorCredentialFields(t *testing.T) {
 	}
 }
 
-func TestRedeployClearsNestedStaleFieldsAndKeepsMetadataOut(t *testing.T) {
+func TestUpdateClearsNestedStaleFieldsAndKeepsMetadataOut(t *testing.T) {
 	old := v3.Agent{AgentID: "id", AgentName: "Old", Pipeline: []byte(`{"mode":"cascaded","llm":{"vendor":"openai","params":{"old":1,"keep":2},"credential":{"mode":"byok","resolved_key_id":"server"}}}`)}
 	next := v3.AgentCreate{AgentName: "New", Pipeline: &v3.Pipeline{Mode: "cascaded", LLM: map[string]any{"vendor": "openai", "params": map[string]any{"keep": 2}, "credential": map[string]any{"mode": "managed"}}}}
-	patch, err := deployPatch(old, next)
+	patch, err := savePatch(old, next)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func TestVariableOptionsRequireJSONSemanticUniqueness(t *testing.T) {
 				}
 			}
 			// A custom option or externally constructed configuration can bypass
-			// the fluent validator. Deploy must apply the same validation.
+			// the fluent validator. Save must apply the same validation.
 			calls := 0
 			client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
 				calls++
@@ -247,13 +247,13 @@ func TestVariableOptionsRequireJSONSemanticUniqueness(t *testing.T) {
 			})})
 			agent := NewAgent(client)
 			agent.base.Variables = map[string]VariableDefinition{"choice": def}
-			_, err := agent.Deploy(context.Background(), DeployOptions{Name: "Choice"})
+			_, err := agent.Save(context.Background(), SaveOptions{Name: "Choice"})
 			if tc.invalid {
 				if !errors.Is(err, ErrUnsupportedField) || !strings.Contains(err.Error(), "variables.choice") || calls != 0 {
-					t.Fatalf("deploy err=%v calls=%d", err, calls)
+					t.Fatalf("save err=%v calls=%d", err, calls)
 				}
 			} else if err != nil || calls != 1 {
-				t.Fatalf("valid deploy err=%v calls=%d", err, calls)
+				t.Fatalf("valid save err=%v calls=%d", err, calls)
 			}
 		})
 	}

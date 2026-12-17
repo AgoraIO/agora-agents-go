@@ -11,7 +11,7 @@ import (
 
 // ErrSecretRefNotSupported prevents v3 secret references from reaching v2 join.
 // It also matches v3.ErrValidation.
-var ErrSecretRefNotSupported error = &v3.ValidationError{Message: "secret references are only supported by v3 deploy"}
+var ErrSecretRefNotSupported error = &v3.ValidationError{Message: "use secret references with Save or an ephemeral session"}
 
 func hasSecretRef(v any) bool {
 	if v == nil {

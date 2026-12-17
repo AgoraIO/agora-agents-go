@@ -178,9 +178,6 @@ type SaveOptions struct {
 	AgentID string
 }
 
-// DeployOptions is retained for source compatibility. New code should use SaveOptions.
-type DeployOptions = SaveOptions
-
 // SavedAgent represents a stored agent. Raw exposes the low-level client.
 type SavedAgent struct {
 	ID     string
@@ -190,17 +187,9 @@ type SavedAgent struct {
 	client *AgoraClient
 }
 
-// DeployedAgent is retained as a source-compatible name for SavedAgent.
-type DeployedAgent = SavedAgent
-
 // Save creates a stored configuration, or updates the saved agent identified
 // by opts.AgentID. It does not start a running session.
 func (a *Agent) Save(ctx context.Context, opts SaveOptions) (*SavedAgent, error) {
-	return a.save(ctx, opts.Name, opts.AgentID)
-}
-
-// Deploy is retained for source compatibility. New code should use Save.
-func (a *Agent) Deploy(ctx context.Context, opts DeployOptions) (*DeployedAgent, error) {
 	return a.save(ctx, opts.Name, opts.AgentID)
 }
 
@@ -227,7 +216,7 @@ func (a *Agent) save(ctx context.Context, name, id string) (*SavedAgent, error) 
 		if err != nil {
 			return nil, err
 		}
-		return &DeployedAgent{ID: r.Body.AgentID, ETag: r.ETag, Name: r.Body.AgentName, Raw: c.Agents, client: c}, nil
+		return &SavedAgent{ID: r.Body.AgentID, ETag: r.ETag, Name: r.Body.AgentName, Raw: c.Agents, client: c}, nil
 	}
 	current, err := c.Agents.Get(ctx, id)
 	if err != nil {
@@ -236,7 +225,7 @@ func (a *Agent) save(ctx context.Context, name, id string) (*SavedAgent, error) 
 	if strings.TrimSpace(current.ETag) == "" {
 		return nil, v3.ContractViolation(current, errors.New("agent response has no ETag"))
 	}
-	patch, err := deployPatch(current.Body, body)
+	patch, err := savePatch(current.Body, body)
 	if err != nil {
 		return nil, err
 	}
@@ -278,11 +267,6 @@ func GetSavedAgent(ctx context.Context, c *AgoraClient, id string) (*SavedAgent,
 		return nil, err
 	}
 	return &SavedAgent{ID: r.Body.AgentID, ETag: r.ETag, Name: r.Body.AgentName, Raw: c.Agents, client: c}, nil
-}
-
-// GetDeployedAgent is retained for source compatibility. New code should use GetSavedAgent.
-func GetDeployedAgent(ctx context.Context, c *AgoraClient, id string) (*DeployedAgent, error) {
-	return GetSavedAgent(ctx, c, id)
 }
 
 // Update saves config over this stored agent and returns a handle with the new
@@ -1007,7 +991,7 @@ func convertInterruption(m map[string]interface{}) map[string]any {
 	return map[string]any{"mode": "start_of_speech"}
 }
 
-func deployPatch(old v3.Agent, new v3.AgentCreate) (v3.AgentPatch, error) {
+func savePatch(old v3.Agent, new v3.AgentCreate) (v3.AgentPatch, error) {
 	b, err := json.Marshal(new)
 	if err != nil {
 		return nil, err

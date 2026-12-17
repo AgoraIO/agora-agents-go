@@ -28,7 +28,7 @@ func v3Reply(code int, body, etag string) *http.Response {
 	return &http.Response{StatusCode: code, Header: h, Body: io.NopCloser(strings.NewReader(body))}
 }
 
-func TestDeployUpdateUsesFreshETagAndClearsStale(t *testing.T) {
+func TestSaveUpdateUsesFreshETagAndClearsStale(t *testing.T) {
 	calls := 0
 	httpClient := v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
 		calls++
@@ -61,12 +61,12 @@ func TestDeployUpdateUsesFreshETagAndClearsStale(t *testing.T) {
 	})
 	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: httpClient, V3: &V3Options{BaseURL: "https://stage.example"}})
 	a := NewAgent(c)
-	d, err := a.Deploy(context.Background(), DeployOptions{Name: "New", AgentID: "id"})
+	d, err := a.Save(context.Background(), SaveOptions{Name: "New", AgentID: "id"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if d.ID != "id" || d.ETag != "e2" || calls != 2 {
-		t.Fatalf("deployed: %#v calls=%d", d, calls)
+		t.Fatalf("saved: %#v calls=%d", d, calls)
 	}
 }
 
@@ -120,7 +120,7 @@ func TestAssignUnassignNumberRetriesOneConflict(t *testing.T) {
 		}
 	})
 	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", CustomerID: "id", CustomerSecret: "secret", HTTPClient: httpClient, V3: &V3Options{BaseURL: "https://stage.example"}})
-	d := &DeployedAgent{ID: "a1", Raw: c.Agents, client: c}
+	d := &SavedAgent{ID: "a1", Raw: c.Agents, client: c}
 	if _, err := d.AssignNumber(context.Background(), "+1 (202) 555-0123", AssignNumberOptions{}); err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestListNumbersScansPagesWithoutDetailGets(t *testing.T) {
 		return nil, nil
 	})
 	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", CustomerID: "id", CustomerSecret: "secret", HTTPClient: httpClient, V3: &V3Options{BaseURL: "https://stage.example"}})
-	d := &DeployedAgent{ID: "a1", Raw: c.Agents, client: c}
+	d := &SavedAgent{ID: "a1", Raw: c.Agents, client: c}
 	numbers, err := d.ListNumbers(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -165,7 +165,7 @@ func TestListNumbersScansPagesWithoutDetailGets(t *testing.T) {
 	}
 }
 
-func TestDeployPreservesCascadedInteractionLanguage(t *testing.T) {
+func TestSavePreservesCascadedInteractionLanguage(t *testing.T) {
 	for _, withVendor := range []bool{false, true} {
 		t.Run(fmt.Sprintf("explicit_vendor_%t", withVendor), func(t *testing.T) {
 			calls := 0
@@ -197,7 +197,7 @@ func TestDeployPreservesCascadedInteractionLanguage(t *testing.T) {
 			if withVendor {
 				a = a.WithStt(vendors.NewDeepgramSTT(vendors.DeepgramSTTOptions{APIKey: SecretRef("prod", "asr"), Model: "nova-3"}))
 			}
-			if _, err := a.Deploy(context.Background(), DeployOptions{Name: "French"}); err != nil {
+			if _, err := a.Save(context.Background(), SaveOptions{Name: "French"}); err != nil {
 				t.Fatal(err)
 			}
 			if calls != 1 {
@@ -207,12 +207,12 @@ func TestDeployPreservesCascadedInteractionLanguage(t *testing.T) {
 	}
 }
 
-func TestDeployRejectsRealtimeInteractionLanguage(t *testing.T) {
+func TestSaveRejectsRealtimeInteractionLanguage(t *testing.T) {
 	calls := 0
 	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) { calls++; return nil, errors.New("unexpected request") })})
 	language := Agora.AsrLanguage("fr-FR")
 	a := NewAgent(c).WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{APIKey: "key", TurnDetection: &Agora.MllmTurnDetection{Mode: Agora.MllmTurnDetectionModeAgoraVad.Ptr()}})).WithTurnDetection(&TurnDetectionConfig{Language: &language})
-	_, err := a.Deploy(context.Background(), DeployOptions{Name: "French"})
+	_, err := a.Save(context.Background(), SaveOptions{Name: "French"})
 	if !errors.Is(err, ErrUnsupportedField) || !strings.Contains(err.Error(), "MLLM") || calls != 0 {
 		t.Fatalf("realtime language: err=%v calls=%d", err, calls)
 	}
@@ -240,7 +240,7 @@ func TestVariableOptionSnapshotsAtConstructionAndCanBeReused(t *testing.T) {
 	definition.Options[0] = "changed before reuse"
 	second := NewAgent(c, variable)
 	for _, agent := range []*Agent{first, second} {
-		if _, err := agent.Deploy(context.Background(), DeployOptions{Name: "Options"}); err != nil {
+		if _, err := agent.Save(context.Background(), SaveOptions{Name: "Options"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -249,7 +249,7 @@ func TestVariableOptionSnapshotsAtConstructionAndCanBeReused(t *testing.T) {
 	}
 }
 
-func TestDeployNormalizesLegacyGreetingModes(t *testing.T) {
+func TestSaveNormalizesLegacyGreetingModes(t *testing.T) {
 	cases := []struct {
 		name     string
 		config   map[string]interface{}
@@ -280,19 +280,19 @@ func TestDeployNormalizesLegacyGreetingModes(t *testing.T) {
 				return v3Reply(201, `{"agent_id":"id","agent_name":"Greeting","create_ts":1,"update_ts":1}`, "e1"), nil
 			})})
 			a := NewAgent(c).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{APIKey: SecretRef("prod", "openai"), BaseURL: "https://api.openai.com/v1/chat/completions", Model: "gpt-4o-mini", GreetingMessage: tc.greeting, GreetingConfigs: tc.config}))
-			_, err := a.Deploy(context.Background(), DeployOptions{Name: "Greeting"})
+			_, err := a.Save(context.Background(), SaveOptions{Name: "Greeting"})
 			if tc.bad {
 				if !errors.Is(err, ErrUnsupportedField) || calls != 0 {
 					t.Fatalf("expected local rejection: err=%v calls=%d", err, calls)
 				}
 			} else if err != nil || calls != 1 {
-				t.Fatalf("deploy: err=%v calls=%d", err, calls)
+				t.Fatalf("save: err=%v calls=%d", err, calls)
 			}
 		})
 	}
 }
 
-func TestDeployUnicodeDescriptionsAndEmptyMessages(t *testing.T) {
+func TestSaveUnicodeDescriptionsAndEmptyMessages(t *testing.T) {
 	for _, length := range []int{1000, 2000} {
 		t.Run(fmt.Sprintf("description_%d_characters", length), func(t *testing.T) {
 			description := strings.Repeat("解", length)
@@ -322,7 +322,7 @@ func TestDeployUnicodeDescriptionsAndEmptyMessages(t *testing.T) {
 				APIKey: SecretRef("prod", "openai"), BaseURL: "https://api.openai.com/v1/chat/completions", Model: "gpt-4o-mini",
 				SystemMessages: []map[string]interface{}{{"role": "system", "content": ""}, {"role": "user", "content": ""}},
 			}))
-			if _, err := a.Deploy(context.Background(), DeployOptions{Name: "Unicode"}); err != nil {
+			if _, err := a.Save(context.Background(), SaveOptions{Name: "Unicode"}); err != nil {
 				t.Fatal(err)
 			}
 			if calls != 1 {
@@ -340,19 +340,19 @@ func TestDeployUnicodeDescriptionsAndEmptyMessages(t *testing.T) {
 	})
 }
 
-func TestDeployRejectsMissingMessageContent(t *testing.T) {
+func TestSaveRejectsMissingMessageContent(t *testing.T) {
 	for _, message := range []map[string]interface{}{{"role": "user"}, {"role": "user", "content": nil}} {
 		calls := 0
 		c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) { calls++; return nil, errors.New("unexpected request") })})
 		a := NewAgent(c).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{APIKey: SecretRef("prod", "openai"), BaseURL: "https://api.openai.com/v1/chat/completions", Model: "gpt-4o-mini", SystemMessages: []map[string]interface{}{message}}))
-		_, err := a.Deploy(context.Background(), DeployOptions{Name: "Missing content"})
+		_, err := a.Save(context.Background(), SaveOptions{Name: "Missing content"})
 		if !errors.Is(err, ErrUnsupportedField) || calls != 0 {
 			t.Fatalf("message=%#v err=%v calls=%d", message, err, calls)
 		}
 	}
 }
 
-func TestDeployAudioGreetingSettingsStayAudioOnly(t *testing.T) {
+func TestSaveAudioGreetingSettingsStayAudioOnly(t *testing.T) {
 	for _, audio := range []bool{false, true} {
 		for _, field := range []string{"audio_download_timeout_ms", "audio_pcm_sample_rate"} {
 			t.Run(fmt.Sprintf("audio_%t_%s", audio, field), func(t *testing.T) {
@@ -379,10 +379,10 @@ func TestDeployAudioGreetingSettingsStayAudioOnly(t *testing.T) {
 				if audio {
 					a = a.WithGreetingAudioURL("https://example.com/hello.wav")
 				}
-				_, err := a.Deploy(context.Background(), DeployOptions{Name: "Audio"})
+				_, err := a.Save(context.Background(), SaveOptions{Name: "Audio"})
 				if audio {
 					if err != nil || calls != 1 {
-						t.Fatalf("audio deploy: err=%v calls=%d", err, calls)
+						t.Fatalf("audio save: err=%v calls=%d", err, calls)
 					}
 				} else if !errors.Is(err, ErrUnsupportedField) || calls != 0 {
 					t.Fatalf("text greeting accepted audio settings: err=%v calls=%d", err, calls)
@@ -412,7 +412,7 @@ func TestManagedProviderOmitsURLsButBYOKRetainsThem(t *testing.T) {
 	}
 }
 
-func TestSaveSavedAgentUpdateAndProjectResourceAliases(t *testing.T) {
+func TestSaveLoadAndUpdateAgent(t *testing.T) {
 	calls := 0
 	httpClient := v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
 		calls++
@@ -422,12 +422,12 @@ func TestSaveSavedAgentUpdateAndProjectResourceAliases(t *testing.T) {
 				t.Fatalf("create request: %s %s", r.Method, r.URL.Path)
 			}
 			return v3Reply(201, `{"agent_id":"a1","agent_name":"Support","create_ts":1,"update_ts":1}`, "e1"), nil
-		case 2:
+		case 2, 3:
 			if r.Method != "GET" || !strings.HasSuffix(r.URL.Path, "/agents/a1") {
 				t.Fatalf("get request: %s %s", r.Method, r.URL.Path)
 			}
 			return v3Reply(200, `{"agent_id":"a1","agent_name":"Support","create_ts":1,"update_ts":1}`, "e1"), nil
-		case 3:
+		case 4:
 			if r.Method != "PATCH" || r.Header.Get("If-Match") != "e1" {
 				t.Fatalf("update request: %s %v", r.Method, r.Header)
 			}
@@ -453,11 +453,18 @@ func TestSaveSavedAgentUpdateAndProjectResourceAliases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	updated, err := saved.Update(context.Background(), a.WithVariable("priority", VariableDefinition{Type: "str"}))
+	loaded, err := GetSavedAgent(context.Background(), c, saved.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if saved.ID != "a1" || saved.ETag != "e1" || updated.ID != "a1" || updated.ETag != "e2" || updated.Name != "Support" || calls != 3 {
+	if loaded.ID != saved.ID || loaded.Name != saved.Name || loaded.ETag != saved.ETag {
+		t.Fatalf("loaded handle differs from saved handle: %#v", loaded)
+	}
+	updated, err := loaded.Update(context.Background(), a.WithVariable("priority", VariableDefinition{Type: "str"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.ID != "a1" || saved.ETag != "e1" || updated.ID != "a1" || updated.ETag != "e2" || updated.Name != "Support" || calls != 4 {
 		t.Fatalf("save/update handles: saved=%#v updated=%#v calls=%d", saved, updated, calls)
 	}
 	if a.base.Variables != nil {
