@@ -3,13 +3,13 @@ package agentkit
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
 
 	Agora "github.com/AgoraIO/agora-agents-go/v2"
 	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-	"github.com/AgoraIO/agora-agents-go/v2/core"
 	"github.com/AgoraIO/agora-agents-go/v2/option"
 )
 
@@ -35,10 +35,6 @@ func TestGeminiTTSProductionLifecycle(t *testing.T) {
 					Area: tt.area, AppID: "81190c52971d4004b7244bdcd93e2f34",
 					AppCertificate: "0123456789abcdef0123456789abcdef", HTTPClient: rec,
 				})
-				pool, err := core.NewPool(tt.area)
-				if err != nil {
-					t.Fatal(err)
-				}
 				tts := vendors.NewGeminiTTS(vendors.GeminiTTSOptions{
 					APIKey: "test-key", Model: model, Voice: "Puck", Style: "warm and reassuring",
 				})
@@ -61,35 +57,35 @@ func TestGeminiTTSProductionLifecycle(t *testing.T) {
 				if _, err := session.Start(ctx); err != nil {
 					t.Fatal(err)
 				}
-				if err := session.Say(ctx, "hello", nil, nil); err != nil {
-					t.Fatal(err)
+				if err := session.Say(ctx, "hello", nil, nil); !errors.Is(err, ErrUnsupportedSessionOperation) {
+					t.Fatalf("expected unsupported v3 operation, got %v", err)
 				}
-				if err := session.Interrupt(ctx); err != nil {
-					t.Fatal(err)
+				if err := session.Interrupt(ctx); !errors.Is(err, ErrUnsupportedSessionOperation) {
+					t.Fatalf("expected unsupported v3 operation, got %v", err)
 				}
-				if _, err := session.ThinkWithOptions(ctx, "think", nil); err != nil {
-					t.Fatal(err)
+				if _, err := session.ThinkWithOptions(ctx, "think", nil); !errors.Is(err, ErrUnsupportedSessionOperation) {
+					t.Fatalf("expected unsupported v3 operation, got %v", err)
 				}
 				if err := session.Update(ctx, &Agora.UpdateAgentsRequestProperties{}); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := session.GetHistory(ctx); err != nil {
-					t.Fatal(err)
+				if _, err := session.GetHistory(ctx); !errors.Is(err, ErrUnsupportedSessionOperation) {
+					t.Fatalf("expected unsupported v3 operation, got %v", err)
 				}
 				if _, err := session.GetInfo(ctx); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := session.GetTurns(ctx); err != nil {
-					t.Fatal(err)
+				if _, err := session.GetTurns(ctx); !errors.Is(err, ErrUnsupportedSessionOperation) {
+					t.Fatalf("expected unsupported v3 operation, got %v", err)
 				}
 				if err := session.Stop(ctx); err != nil {
 					t.Fatal(err)
 				}
-				if len(rec.requests) != 9 {
+				if len(rec.requests) != 4 {
 					t.Fatalf("requests = %d", len(rec.requests))
 				}
 				for _, req := range rec.requests {
-					if !strings.HasPrefix(req.URL.String(), pool.GetCurrentURL()+"/") || req.Header.Get(PreviewFeatureHeader) != "" {
+					if !strings.HasPrefix(req.URL.String(), "https://preview.ai.agora.io/conversational-ai/v1/") || req.Header.Get(PreviewFeatureHeader) != "" {
 						t.Fatalf("wrong route: %s %v", req.URL, req.Header)
 					}
 				}
@@ -97,13 +93,14 @@ func TestGeminiTTSProductionLifecycle(t *testing.T) {
 				if err := json.Unmarshal(rec.bodies[0], &body); err != nil {
 					t.Fatal(err)
 				}
-				if got := body["properties"].(map[string]interface{})["tts"]; !reflect.DeepEqual(got, expected) {
+				expected = map[string]any{"vendor": "gemini", "credential": map[string]any{"mode": "byok", "fields": map[string]any{"api_key": "test-key"}}, "params": map[string]any{"model": model, "voice": "Puck", "style": "warm and reassuring"}}
+				if got := body["agent"].(map[string]any)["pipeline"].(map[string]interface{})["tts"]; !reflect.DeepEqual(got, expected) {
 					t.Fatalf("wire TTS = %v", got)
 				}
 				if err := client.StopAgent(ctx, "agent-1"); err != nil {
 					t.Fatal(err)
 				}
-				if req := rec.requests[9]; !strings.HasPrefix(req.URL.String(), pool.GetCurrentURL()+"/") ||
+				if req := rec.requests[4]; !strings.HasPrefix(req.URL.String(), "https://preview.ai.agora.io/conversational-ai/v1/") ||
 					req.Header.Get(PreviewFeatureHeader) != "" {
 					t.Fatalf("shared client route = %s %v", req.URL, req.Header)
 				}

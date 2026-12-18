@@ -2,7 +2,7 @@ package cn
 
 import (
 	"context"
-	"encoding/json"
+
 	"io"
 	"net/http"
 	"strings"
@@ -98,7 +98,7 @@ func TestQwenOmniMLLMProperties(t *testing.T) {
 	assert.NotContains(t, props, "tts")
 }
 
-func TestQwenOmniStartRequestContainsRequiredMLLMFields(t *testing.T) {
+func TestQwenOmniRejectedBeforeV3Request(t *testing.T) {
 	httpClient := &captureQwenStartHTTPClient{}
 	rawClient := v3.NewClient("app",
 		option.WithBaseURL("https://api.example.test"),
@@ -126,18 +126,6 @@ func TestQwenOmniStartRequestContainsRequiredMLLMFields(t *testing.T) {
 	})
 
 	_, err := session.Start(context.Background())
-	require.NoError(t, err)
-
-	var payload map[string]interface{}
-	require.NoError(t, json.Unmarshal(httpClient.body, &payload))
-	properties := payload["properties"].(map[string]interface{})
-	assert.Equal(t, map[string]interface{}{
-		"enable":  true,
-		"vendor":  "qwen_omni",
-		"url":     "wss://dashscope.aliyuncs.com/api-ws/v1/realtime",
-		"api_key": "dashscope-key",
-		"params": map[string]interface{}{
-			"model": "qwen3.5-omni-plus-realtime",
-		},
-	}, properties["mllm"])
+	require.ErrorContains(t, err, "invalid MLLM vendor")
+	require.Empty(t, httpClient.body)
 }

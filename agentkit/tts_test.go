@@ -25,13 +25,12 @@ func TestSarvamTTSStartRequest(t *testing.T) {
 
 	payload, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
 	require.NoError(t, err)
-	properties, ok := payload["properties"].(map[string]any)
+	properties, ok := payload["agent"].(map[string]any)["pipeline"].(map[string]any)
 	require.True(t, ok)
 	ttsJSON, err := json.Marshal(properties["tts"])
 	require.NoError(t, err)
 	assert.JSONEq(t, `{
-		"vendor":"sarvam","params":{
-			"api_subscription_key":"sarvam-key","speaker":"anushka","target_language_code":"en-IN",
+		"vendor":"sarvam","credential":{"mode":"byok","fields":{"api_subscription_key":"sarvam-key"}},"params":{"speaker":"anushka","target_language_code":"en-IN",
 			"speech_sample_rate":24000,"enable_preprocessing":false,"model":"bulbul:v3","custom_option":"value"}
 	}`, string(ttsJSON))
 }

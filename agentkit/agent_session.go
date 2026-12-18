@@ -421,6 +421,8 @@ func (s *AgentSession) startV3(ctx context.Context) (string, error) {
 		config, ok := s.agent.(*Agent)
 		if !ok || config == nil || config.base == nil {
 			err = invalidV3("agentkit: ephemeral v3 sessions require an Agent config")
+		} else if avatarErr := s.validateAvatarConfig(); avatarErr != nil {
+			err = invalidV3(avatarErr.Error())
 		} else {
 			storedShape, mapErr := config.toV3("")
 			if mapErr != nil {

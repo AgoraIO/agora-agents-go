@@ -537,7 +537,7 @@ func convertModule(name string, input map[string]interface{}) (map[string]any, [
 	for _, key := range map[string][]string{"mllm": {"model", "turn_detection", "input_modalities", "output_modalities", "tools", "mcp_servers"}, "asr": {"language", "model"}, "llm": {"style", "model", "input_modalities", "output_modalities", "max_history", "failure_message", "mcp_servers", "tools", "headers"}, "tts": {"headers", "skip_patterns"}}[name] {
 		allowed[key] = true
 	}
-	consumed := map[string]bool{"api_key": true, "template_variables": true, "turn_detection": true, "enable": true, "_minimax_preset_model": true, "keywords": name == "asr"}
+	consumed := map[string]bool{"credential_mode": true, "api_key": true, "template_variables": true, "turn_detection": true, "enable": true, "_minimax_preset_model": true, "keywords": name == "asr"}
 	out := map[string]any{}
 	bad := []string{}
 	for k, v := range input {
@@ -638,6 +638,16 @@ func convertModule(name string, input map[string]interface{}) (map[string]any, [
 		out["vendor"] = vendor
 	}
 	fields := map[string]string{}
+	if name == "asr" && vendor == "rtzr" {
+		for _, k := range []string{"client_id", "client_secret"} {
+			if v, ok := params[k].(string); ok && v != "" {
+				fields[k] = v
+			} else {
+				bad = append(bad, "asr.credential."+k)
+			}
+			delete(params, k)
+		}
+	}
 	if key, _ := input["api_key"].(string); key == "" && urlCredential != "" {
 		fields["api_key"] = urlCredential
 	}
@@ -755,12 +765,16 @@ func convertModule(name string, input map[string]interface{}) (map[string]any, [
 	} else {
 		delete(out, "params")
 	}
+	credential := map[string]any{"mode": "managed"}
 	if len(fields) > 0 {
-		out["credential"] = map[string]any{"mode": "byok", "fields": fields}
+		credential = map[string]any{"mode": "byok", "fields": fields}
 	} else {
-		out["credential"] = map[string]any{"mode": "managed"}
 		delete(out, "url")
 	}
+	if mode, ok := input["credential_mode"]; ok && mode != credential["mode"] {
+		bad = append(bad, name+".credential_mode")
+	}
+	out["credential"] = credential
 	return out, bad
 }
 
@@ -976,6 +990,8 @@ func knownCredentialFields(module, vendor string) []string {
 	switch module {
 	case "asr":
 		switch vendor {
+		case "rtzr":
+			return []string{"client_id", "client_secret"}
 		case "amazon":
 			return []string{"api_key", "access_key_id", "secret_access_key"}
 		case "assemblyai", "deepgram", "gemini", "openai", "sarvam", "smallestai", "xai":

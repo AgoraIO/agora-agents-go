@@ -32,13 +32,13 @@ func TestRTZRSTTStartRequest(t *testing.T) {
 
 	payload, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
 	require.NoError(t, err)
-	properties, ok := payload["properties"].(map[string]any)
+	properties, ok := payload["agent"].(map[string]any)["pipeline"].(map[string]any)
 	require.True(t, ok)
 	asrJSON, err := json.Marshal(properties["asr"])
 	require.NoError(t, err)
 	assert.JSONEq(t, `{
-		"vendor":"rtzr","language":"en-US",
-		"params":{"client_id":"client-id","client_secret":"client-secret","language":"ko",
+		"vendor":"rtzr","language":"ko",
+		"credential":{"mode":"byok","fields":{"client_id":"client-id","client_secret":"client-secret"}},"params":{
 			"use_disfluency_filter":false,"keywords":[]}
 	}`, string(asrJSON))
 }
@@ -53,7 +53,7 @@ func TestDeepgramCredentialNormalizationPreservesBYOK(t *testing.T) {
 		{name: "new field", params: map[string]any{"api_key": "new-key", "model": "nova-2"}, expected: "new-key"},
 		{name: "legacy alias", params: map[string]any{"key": "legacy-key", "model": "nova-2"}, expected: "legacy-key"},
 		{
-			name: "new field wins", params: map[string]any{"api_key": "new-key", "key": "legacy-key", "model": "nova-2"},
+			name: "conflicting aliases", params: map[string]any{"api_key": "new-key", "key": "legacy-key", "model": "nova-2"},
 			expected: "new-key",
 		},
 	}
@@ -68,16 +68,18 @@ func TestDeepgramCredentialNormalizationPreservesBYOK(t *testing.T) {
 			assert.NotContains(t, generated.Asr.Deepgram.Params.ExtraProperties, "key")
 
 			payload, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
+			if tt.name == "conflicting aliases" {
+				require.ErrorContains(t, err, "ambiguous credential")
+				return
+			}
 			require.NoError(t, err)
-			assert.Equal(t, AgentPresets.Llm.OpenAIGpt4oMini, payload["preset"])
-			properties, ok := payload["properties"].(map[string]any)
+			assert.NotContains(t, payload, "preset")
+			properties, ok := payload["agent"].(map[string]any)["pipeline"].(map[string]any)
 			require.True(t, ok)
 			asr := asrFromProperties(t, properties)
-			params, ok := asr["params"].(map[string]any)
-			require.True(t, ok)
-			assert.Equal(t, tt.expected, params["api_key"])
-			assert.Equal(t, "nova-2", params["model"])
-			assert.NotContains(t, params, "key")
+			assert.Equal(t, tt.expected, asr["credential"].(map[string]any)["fields"].(map[string]any)["api_key"])
+			assert.Equal(t, "nova-2", asr["model"])
+			assert.NotContains(t, asr, "params")
 			assert.Equal(t, tt.params, agent.BaseAgent().STT["params"])
 		})
 	}

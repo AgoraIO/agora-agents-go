@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	Agora "github.com/AgoraIO/agora-agents-go/v2"
 	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
 	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v2/v3"
 )
 
 // Wire-shape expectations are copied from the TypeScript suite so the three
@@ -120,7 +122,7 @@ func (r *recordingClient) Do(req *http.Request) (*http.Response, error) {
 	r.bodies = append(r.bodies, body)
 	return &http.Response{
 		StatusCode: http.StatusOK,
-		Body:       io.NopCloser(strings.NewReader(`{"agent_id":"agent-1","data":{"list":[]}}`)),
+		Body:       io.NopCloser(strings.NewReader(`{"create_ts":1,"agent_session_id":"agent-1","status":"RUNNING","data":{"list":[]}}`)),
 		Header:     make(http.Header),
 	}, nil
 }
@@ -301,8 +303,8 @@ func TestGeminiASRSessionLifecycleUsesProductionRouting(t *testing.T) {
 	if err := json.Unmarshal(rec.bodies[0], &startBody); err != nil {
 		t.Fatalf("decode start body: %v", err)
 	}
-	if got := startBody["appid"]; got != "81190c52971d4004b7244bdcd93e2f34" {
-		t.Errorf("start body appid = %v, want SDK app ID", got)
+	if !strings.Contains(rec.requests[0].URL.Path, "/projects/81190c52971d4004b7244bdcd93e2f34/sessions/ephemeral") || startBody["agent"] == nil {
+		t.Fatal("invalid ephemeral start")
 	}
 	_ = session.Say(ctx, "hello", nil, nil)
 	_ = session.Interrupt(ctx)
@@ -313,8 +315,8 @@ func TestGeminiASRSessionLifecycleUsesProductionRouting(t *testing.T) {
 	_, _ = session.GetTurns(ctx)
 	_ = session.Stop(ctx)
 
-	if len(rec.requests) != 9 {
-		t.Fatalf("captured %d requests, want 9 lifecycle requests", len(rec.requests))
+	if len(rec.requests) != 4 {
+		t.Fatalf("captured %d requests, want 4 lifecycle requests", len(rec.requests))
 	}
 	for i, req := range rec.requests {
 		if got := req.Header.Get(PreviewFeatureHeader); got != "" {
@@ -326,22 +328,14 @@ func TestGeminiASRSessionLifecycleUsesProductionRouting(t *testing.T) {
 	}
 }
 
-func TestGeminiASRSessionPreservesPerCallHeaders(t *testing.T) {
+func TestV3SessionPreservesConfiguredHeaders(t *testing.T) {
 	rec := &recordingClient{}
-	session := newGeminiASRSession(rec)
-	if _, err := session.Start(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-
 	custom := make(http.Header)
 	custom.Set("x-custom", "kept")
-	reqOpts := append([]option.RequestOption(nil), session.routingOpts...)
-	reqOpts = append(reqOpts, option.WithHTTPHeader(custom))
-	_ = session.client.Stop(context.Background(), &Agora.StopAgentsRequest{
-		Appid:   "81190c52971d4004b7244bdcd93e2f34",
-		AgentID: "agent-1",
-	}, reqOpts...)
-
+	client := v3.NewClient("app", option.WithHTTPClient(rec), option.WithHTTPHeader(custom))
+	if _, err := client.Sessions.Stop(context.Background(), "agent-1"); err != nil {
+		t.Fatal(err)
+	}
 	req := rec.requests[len(rec.requests)-1]
 	if got := req.Header.Get(PreviewFeatureHeader); got != "" {
 		t.Errorf("%s = %q, want no preview gate", PreviewFeatureHeader, got)
@@ -498,8 +492,9 @@ func TestDebugLoggerLeavesNonReplayableBodyUntouched(t *testing.T) {
 func TestGPTLiveV3SessionLifecycleUsesProductionRouting(t *testing.T) {
 	rec := &recordingClient{}
 	zero := 0
+	description := "Lookup a product"
 	tool := &Agora.LlmTool{
-		Function: &Agora.LlmToolFunction{Name: "lookup"},
+		Function: &Agora.LlmToolFunction{Name: "lookup", Description: &description, Parameters: &Agora.LlmToolFunctionParameters{Properties: map[string]any{}}},
 		Server: &Agora.LlmToolServer{
 			Method: Agora.LlmToolServerMethodPost,
 			URL:    "https://tools.example.com/lookup",
@@ -525,19 +520,19 @@ func TestGPTLiveV3SessionLifecycleUsesProductionRouting(t *testing.T) {
 	if _, err := session.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := session.Say(ctx, "hello", nil, nil); err != nil {
-		t.Fatal(err)
+	if err := session.Say(ctx, "hello", nil, nil); !errors.Is(err, ErrUnsupportedSessionOperation) {
+		t.Fatalf("expected unsupported v3 operation, got %v", err)
 	}
-	if err := session.Interrupt(ctx); err != nil {
-		t.Fatal(err)
+	if err := session.Interrupt(ctx); !errors.Is(err, ErrUnsupportedSessionOperation) {
+		t.Fatalf("expected unsupported v3 operation, got %v", err)
 	}
-	if _, err := session.GetHistory(ctx); err != nil {
-		t.Fatal(err)
+	if _, err := session.GetHistory(ctx); !errors.Is(err, ErrUnsupportedSessionOperation) {
+		t.Fatalf("expected unsupported v3 operation, got %v", err)
 	}
 	if err := session.Stop(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if len(rec.requests) != 5 {
+	if len(rec.requests) != 2 {
 		t.Fatalf("got %d requests", len(rec.requests))
 	}
 	for i, req := range rec.requests {
@@ -552,16 +547,16 @@ func TestGPTLiveV3SessionLifecycleUsesProductionRouting(t *testing.T) {
 	if err := json.Unmarshal(rec.bodies[0], &body); err != nil {
 		t.Fatal(err)
 	}
-	mllm := body["properties"].(map[string]interface{})["mllm"].(map[string]interface{})
-	if mllm["enable"] != true || mllm["url"] != "wss://api.openai.com/v1/live/sessions" {
+	mllm := body["agent"].(map[string]any)["pipeline"].(map[string]interface{})["mllm"].(map[string]interface{})
+	if mllm["model"] != "gpt-live-1" || mllm["url"] != "wss://api.openai.com/v1/live/sessions" {
 		t.Fatalf("mllm = %#v", mllm)
 	}
 
-	assertJSONEqual(t, mllm["params"], `{"model":"gpt-live-1","output_idle_end_ms":0}`)
+	assertJSONEqual(t, mllm["params"], `{"output_idle_end_ms":0}`)
 	assertJSONEqual(
 		t,
 		mllm["tools"],
-		`[{"type":"function","function":{"name":"lookup","parameters":null},"server":{"method":"POST","url":"https://tools.example.com/lookup"}}]`,
+		`[{"type":"function","execution":{"mode":"sync"},"name":"lookup","description":"Lookup a product","parameters":{"type":"object","properties":{}},"server":{"method":"POST","url":"https://tools.example.com/lookup"}}]`,
 	)
 	assertJSONEqual(t, mllm["mcp_servers"], `[{"name":"catalog","endpoint":"https://mcp.example.com"}]`)
 }
@@ -588,14 +583,14 @@ func TestGeminiLiveStartRequestUsesProduction(t *testing.T) {
 	if err := json.Unmarshal(rec.bodies[0], &body); err != nil {
 		t.Fatal(err)
 	}
-	mllm := body["properties"].(map[string]interface{})["mllm"].(map[string]interface{})
-	if mllm["api_key"] != previewAPIKey {
+	mllm := body["agent"].(map[string]any)["pipeline"].(map[string]interface{})["mllm"].(map[string]interface{})
+	if mllm["credential"].(map[string]any)["fields"].(map[string]any)["api_key"] != previewAPIKey {
 		t.Fatalf("top-level mllm.api_key = %v", mllm["api_key"])
 	}
-	if _, exists := mllm["params"].(map[string]interface{})["api_key"]; exists {
+	if params, _ := mllm["params"].(map[string]any); params["api_key"] != nil {
 		t.Fatal("Gemini start request contains params.api_key")
 	}
-	if mllm["greeting_message"] != "Hello" || mllm["greeting"] != nil {
+	if body["agent"].(map[string]any)["greeting"].(map[string]any)["text"] != "Hello" || mllm["greeting"] != nil {
 		t.Fatalf("Gemini production greeting = %v", mllm)
 	}
 }
@@ -621,8 +616,8 @@ func TestLegacyGeminiModelUsesProductionRouting(t *testing.T) {
 	if err := json.Unmarshal(rec.bodies[0], &body); err != nil {
 		t.Fatal(err)
 	}
-	mllm := body["properties"].(map[string]interface{})["mllm"].(map[string]interface{})
-	if mllm["greeting_message"] != "Hello" || mllm["greeting"] != nil {
+	mllm := body["agent"].(map[string]any)["pipeline"].(map[string]interface{})["mllm"].(map[string]interface{})
+	if body["agent"].(map[string]any)["greeting"].(map[string]any)["text"] != "Hello" || mllm["greeting"] != nil {
 		t.Fatalf("legacy Gemini production greeting = %v", mllm)
 	}
 }
