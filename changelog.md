@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- AgentKit agent updates now send a managed credential as `{"mode":"managed"}`. They previously sent `"fields": null`, which `PATCH /agents/{id}` rejects with `400 InvalidFieldValue`.
 - `AssignNumber` now sends only enabled inbound end-call conditions and supports `OnVoicemail`. It omits the unsupported `on_fax` and `on_conversation_complete` fields.
 - AgentKit turn-detection conversion no longer rejects `end_of_speech.max_wait_ms: -1` (wait with no timeout), which the API accepts.
 - The v3 preview guide now uses `AGORA_AGENTS_V3_BASE_URL`, the variable the SDK reads, instead of `AGORA_V3_BASE_URL`.
