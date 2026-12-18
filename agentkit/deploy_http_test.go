@@ -40,7 +40,7 @@ func TestSaveUpdateUsesFreshETagAndClearsStale(t *testing.T) {
 			if r.Method != "GET" {
 				t.Fatalf("first request: %s", r.Method)
 			}
-			return v3Reply(200, `{"agent_id":"id","agent_name":"Old","create_ts":1,"update_ts":2,"pipeline":{"mode":"cascaded","llm":{"vendor":"openai"}}}`, "e1"), nil
+			return v3Reply(200, `{"agent_id":"id","agent_name":"Old","instructions":"old","create_ts":1,"update_ts":2,"pipeline":{"mode":"cascaded","llm":{"vendor":"openai"}}}`, "e1"), nil
 		case 2:
 			if r.Method != "PATCH" || r.Header.Get("If-Match") != "e1" {
 				t.Fatalf("patch headers: %s %v", r.Method, r.Header)
@@ -50,8 +50,11 @@ func TestSaveUpdateUsesFreshETagAndClearsStale(t *testing.T) {
 			if err := json.Unmarshal(b, &patch); err != nil {
 				t.Fatal(err)
 			}
-			if value, ok := patch["pipeline"]; !ok || value != nil {
-				t.Fatalf("stale LLM not cleared: %s", b)
+			if _, ok := patch["pipeline"]; ok {
+				t.Fatalf("omitted pipeline must not be sent as null: %s", b)
+			}
+			if v, ok := patch["instructions"]; !ok || v != nil {
+				t.Fatalf("stale instructions not cleared: %s", b)
 			}
 			return v3Reply(200, `{"agent_id":"id","agent_name":"New","create_ts":1,"update_ts":3}`, "e2"), nil
 		default:
@@ -102,11 +105,11 @@ func TestAssignUnassignNumberRetriesOneConflict(t *testing.T) {
 			var body map[string]any
 			json.Unmarshal(b, &body)
 			in := body["inbound"].(map[string]any)
-			if calls == 5 && in["agent"] != "a1" {
+			if calls == 5 && in["agent_id"] != "a1" {
 				t.Fatalf("assign: %s", b)
 			}
 			if calls == 7 {
-				if v, ok := in["agent"]; !ok || v != nil {
+				if v, ok := in["agent_id"]; !ok || v != nil {
 					t.Fatalf("unassign: %s", b)
 				}
 			}
@@ -143,13 +146,13 @@ func TestListNumbersScansPagesWithoutDetailGets(t *testing.T) {
 			if r.URL.Query().Get("cursor") != "" {
 				t.Fatal("first cursor")
 			}
-			return v3Reply(200, `{"data":{"count":3,"list":[{"number_id":"n1","number":"+111","create_ts":1,"inbound":{"agent":"a1"}},{"number_id":"n2","number":"+222","create_ts":1,"inbound":{"agent":"other"}},{"number_id":"n3","number":"+333","create_ts":1,"inbound":null}]},"has_more":true,"next_cursor":"page2"}`, ""), nil
+			return v3Reply(200, `{"data":{"count":3,"list":[{"number_id":"n1","number":"+111","create_ts":1,"inbound":{"agent_id":"a1"}},{"number_id":"n2","number":"+222","create_ts":1,"inbound":{"agent_id":"other"}},{"number_id":"n3","number":"+333","create_ts":1,"inbound":null}]},"has_more":true,"next_cursor":"page2"}`, ""), nil
 		}
 		if calls == 2 {
 			if r.URL.Query().Get("cursor") != "page2" {
 				t.Fatal("second cursor")
 			}
-			return v3Reply(200, `{"data":{"count":1,"list":[{"number_id":"n4","number":"+444","create_ts":1,"inbound":{"agent":"a1"}}]},"has_more":false,"next_cursor":null}`, ""), nil
+			return v3Reply(200, `{"data":{"count":1,"list":[{"number_id":"n4","number":"+444","create_ts":1,"inbound":{"agent_id":"a1"}}]},"has_more":false,"next_cursor":null}`, ""), nil
 		}
 		t.Fatal("unexpected third page")
 		return nil, nil
@@ -684,12 +687,12 @@ func TestSavedAgentCreateSessionUsesV3SessionLifecycle(t *testing.T) {
 			if body["data_policy"].(map[string]any)["retention"] != "none" {
 				t.Fatalf("data policy: %#v", body["data_policy"])
 			}
-			return v3Reply(200, `{"agent_session_id":"sess1","status":"starting","create_ts":1781827200}`, ""), nil
+			return v3Reply(201, `{"agent_session_id":"sess1","status":"starting","create_ts":1781827200,"agent_id":"saved1","start_ts":null,"stop_ts":null,"failure":null}`, ""), nil
 		case 2:
 			if r.Method != http.MethodGet || !strings.HasSuffix(r.URL.Path, "/sessions/sess1") {
 				t.Fatalf("get session request: %s %s", r.Method, r.URL.Path)
 			}
-			return v3Reply(200, `{"agent_session_id":"sess1","status":"RUNNING","start_ts":1781827200}`, ""), nil
+			return v3Reply(200, `{"agent_session_id":"sess1","status":"running","create_ts":1781827200,"start_ts":1781827200,"stop_ts":null,"failure":null}`, ""), nil
 		case 3:
 			if r.Method != http.MethodPost || !strings.HasSuffix(r.URL.Path, "/sessions/sess1:stop") {
 				t.Fatalf("stop request: %s %s", r.Method, r.URL.Path)
@@ -721,7 +724,7 @@ func TestSavedAgentCreateSessionUsesV3SessionLifecycle(t *testing.T) {
 		t.Fatalf("session start: id=%q status=%q err=%v", id, session.Status(), err)
 	}
 	info, err := session.GetInfo(context.Background())
-	if err != nil || info.GetAgentSessionID() == nil || *info.GetAgentSessionID() != "sess1" || info.GetAgentID() != nil || info.GetStatus() == nil || string(*info.GetStatus()) != "RUNNING" || session.Status() != StatusRunning {
+	if err != nil || info.GetAgentSessionID() == nil || *info.GetAgentSessionID() != "sess1" || info.GetAgentID() != nil || info.GetStatus() == nil || string(*info.GetStatus()) != "running" || session.Status() != StatusRunning {
 		t.Fatalf("session info: %#v err=%v", info, err)
 	}
 	if err := session.Stop(context.Background()); err != nil || session.Status() != StatusStopped || calls != 3 {
@@ -796,7 +799,31 @@ func TestAgentConfigWithSecretRefStartsEphemeralV3Session(t *testing.T) {
 	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", V3: &V3Options{BaseURL: "https://stage.example"}, HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
 		calls++
 		if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/sessions/ephemeral1") {
-			return v3Reply(200, `{"agent_session_id":"ephemeral1","status":"RUNNING"}`, ""), nil
+			return v3Reply(200, `{"agent_session_id":"ephemeral1","status":"running","create_ts":1,"stop_ts":null,"failure":null}`, ""), nil
+		}
+		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/sessions/ephemeral1:speak") {
+			var body map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Fatal(err)
+			}
+			if body["text"] != "hello" || body["if_busy"] != "queue" || body["interruption"] != "off" {
+				t.Fatalf("speak body: %#v", body)
+			}
+			return v3Reply(200, `{"agent_session_id":"ephemeral1","channel":"support","start_ts":1781827200}`, ""), nil
+		}
+		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/sessions/ephemeral1:inject") {
+			var body map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Fatal(err)
+			}
+			msgs := body["messages"].([]any)
+			if len(msgs) != 1 || msgs[0].(map[string]any)["content"] != "status?" {
+				t.Fatalf("inject body: %#v", body)
+			}
+			return v3Reply(200, `{"agent_session_id":"ephemeral1","channel":"support","start_ts":1781827200}`, ""), nil
+		}
+		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/sessions/ephemeral1:interrupt") {
+			return v3Reply(200, `{"agent_session_id":"ephemeral1","channel":"support","start_ts":1781827200}`, ""), nil
 		}
 		if r.Method != http.MethodPost || !strings.HasSuffix(r.URL.Path, "/sessions/ephemeral") {
 			t.Fatalf("ephemeral request: %s %s", r.Method, r.URL.Path)
@@ -846,15 +873,24 @@ func TestAgentConfigWithSecretRefStartsEphemeralV3Session(t *testing.T) {
 	if err != nil || id != "ephemeral1" || calls != 1 {
 		t.Fatalf("ephemeral start: id=%q err=%v calls=%d", id, err, calls)
 	}
-	if err := session.Say(context.Background(), "hello", nil, nil); !errors.Is(err, ErrUnsupportedSessionOperation) {
-		t.Fatalf("Say should be rejected locally for v3 session: %v", err)
+	if err := session.Say(context.Background(), "hello", SpeakPriorityAppend.Ptr(), Bool(false)); err != nil {
+		t.Fatalf("Say should dispatch v3 :speak: %v", err)
+	}
+	if receipt, err := session.Inject(context.Background(), InjectActionRequest{Messages: []InjectMessage{{Role: "user", Content: "status?"}}}); err != nil || receipt.AgentSessionID != "ephemeral1" {
+		t.Fatalf("Inject failed: %#v %v", receipt, err)
+	}
+	if err := session.Interrupt(context.Background()); err != nil {
+		t.Fatalf("Interrupt failed: %v", err)
+	}
+	if _, err := session.GetHistory(context.Background()); !errors.Is(err, ErrUnsupportedSessionOperation) {
+		t.Fatalf("GetHistory should be rejected locally for v3 session: %v", err)
 	}
 	info, err := session.GetInfo(context.Background())
 	if err != nil || info.GetAgentSessionID() == nil || *info.GetAgentSessionID() != "ephemeral1" {
 		t.Fatalf("GetInfo should retain the unified session interface: %#v %v", info, err)
 	}
-	if calls != 2 {
-		t.Fatalf("expected only start and info requests: %d", calls)
+	if calls != 5 {
+		t.Fatalf("expected start, speak, inject, interrupt, and info requests: %d", calls)
 	}
 }
 
@@ -1348,5 +1384,92 @@ func TestBlankV3BaseURLUsesV3OriginNotAreaGateway(t *testing.T) {
 				t.Fatalf("v3 request host = %q, want %q", host, tc.wantHost)
 			}
 		})
+	}
+}
+
+func TestAssignNumberMaxCallDurationMSConversionAndTransfer(t *testing.T) {
+	calls := 0
+	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", CustomerID: "id", CustomerSecret: "secret", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
+		calls++
+		if r.Method == http.MethodGet {
+			return v3Reply(200, `{"number_id":"n1","number":"+12025550123","create_ts":1}`, "e1"), nil
+		}
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		in := body["inbound"].(map[string]any)
+		policy := in["call_policy"].(map[string]any)
+		if in["agent_id"] != "a1" {
+			t.Fatalf("inbound.agent_id missing: %#v", in)
+		}
+		if calls == 2 {
+			if policy["max_call_duration_ms"] != float64(600000) || policy["transfer_enabled"] != true || len(policy["transfer"].([]any)) != 1 {
+				t.Fatalf("inbound call policy: %#v", policy)
+			}
+		} else {
+			if policy["max_call_duration_ms"] != float64(120000) {
+				t.Fatalf("seconds-to-ms conversion failed: %#v", policy)
+			}
+		}
+		return v3Reply(200, `{"number_id":"n1","number":"+12025550123","create_ts":1}`, "e2"), nil
+	})})
+	saved := &SavedAgent{ID: "a1", Raw: c.Agents, client: c}
+	if _, err := saved.AssignNumber(context.Background(), "n1", AssignNumberOptions{
+		MaxCallDurationMS: Int(600000),
+		TransferEnabled:   Bool(true),
+		Transfer:          []TransferRule{{To: "+12025550199", Condition: "Caller requests a human", Mode: "refer"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := saved.AssignNumber(context.Background(), "n1", AssignNumberOptions{
+		MaxCallDurationSeconds: Int(120),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := saved.AssignNumber(context.Background(), "n1", AssignNumberOptions{
+		MaxCallDurationMS:      Int(10000),
+		MaxCallDurationSeconds: Int(10),
+	}); !errors.Is(err, v3.ErrValidation) {
+		t.Fatalf("conflicting duration units should fail locally: %v", err)
+	}
+	if _, err := saved.AssignNumber(context.Background(), "n1", AssignNumberOptions{
+		TransferEnabled: Bool(true),
+	}); !errors.Is(err, v3.ErrValidation) {
+		t.Fatalf("transfer_enabled without rules should fail locally: %v", err)
+	}
+}
+
+func TestCustomLLMGenericTTSAresSarvamAndMiniMaxV3Mapping(t *testing.T) {
+	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token"})
+	ref := SecretRef("prod", "key")
+	// Custom LLM without model + Generic HTTP TTS + ARES keywords
+	agent := NewAgent(c).
+		WithStt(vendors.NewAresSTT(vendors.AresSTTOptions{Keywords: []string{"Agora", "Clause"}})).
+		WithLlm(vendors.NewCustomLLM(vendors.CustomLLMOptions{APIKey: ref, BaseURL: "https://custom.example.com/v1/chat/completions"})).
+		WithTts(vendors.NewGenericTTS(vendors.GenericTTSOptions{URL: "https://tts.example.com/synthesize", APIKey: ref, Headers: map[string]string{"X-Client": "go"}}))
+	created, err := agent.toV3("Custom")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.Pipeline.LLM["vendor"] != "custom" || created.Pipeline.LLM["style"] != "openai" || created.Pipeline.LLM["model"] != nil {
+		t.Fatalf("custom llm: %#v", created.Pipeline.LLM)
+	}
+	if created.Pipeline.TTS["vendor"] != "generic_http" || created.Pipeline.TTS["url"] != "https://tts.example.com/synthesize" {
+		t.Fatalf("generic_http tts: %#v", created.Pipeline.TTS)
+	}
+	if kws := created.Pipeline.ASR["params"].(map[string]any)["keywords"].([]string); len(kws) != 2 || kws[0] != "Agora" {
+		t.Fatalf("ares keywords: %#v", created.Pipeline.ASR)
+	}
+	// Sarvam bulbul:v3 default + MiniMax voice_setting.speed
+	sarvamAgent := NewAgent(c).WithTts(vendors.NewSarvamTTS(vendors.SarvamTTSOptions{Key: ref, Speaker: "anushka", TargetLanguageCode: vendors.SarvamTTSLanguageEnIN}))
+	sarvamCreated, err := sarvamAgent.toV3("Sarvam")
+	if err != nil || sarvamCreated.Pipeline.TTS["params"].(map[string]any)["model"] != "bulbul:v3" {
+		t.Fatalf("sarvam tts: %#v err=%v", sarvamCreated.Pipeline, err)
+	}
+	minimaxAgent := NewAgent(c).WithTts(vendors.NewMiniMaxTTS(vendors.MiniMaxTTSOptions{Model: "speech-2.8-turbo", Speed: Float64(1.15)}))
+	minimaxCreated, err := minimaxAgent.toV3("MiniMax")
+	if err != nil || minimaxCreated.Pipeline.TTS["params"].(map[string]any)["voice_setting"].(map[string]any)["speed"] != 1.15 {
+		t.Fatalf("minimax tts: %#v err=%v", minimaxCreated.Pipeline, err)
 	}
 }

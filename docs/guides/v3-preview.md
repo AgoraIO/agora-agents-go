@@ -362,9 +362,9 @@ number, err := c.Numbers.Create(ctx, agentkit.NumberCreate{
 }, "")
 if err != nil { return err }
 
-maxCall := 900
+maxCallMS := 900000
 _, err = saved.AssignNumber(ctx, number.Body, agentkit.AssignNumberOptions{
-    MaxCallDurationSeconds: &maxCall,
+    MaxCallDurationMS: &maxCallMS,
 })
 if err != nil { return err }
 _, err = saved.UnassignNumber(ctx, number.Body.NumberID)
@@ -373,9 +373,9 @@ if err != nil { return err }
 
 Assignment accepts `number_id`, `agentkit.Number`, `*agentkit.Number`, or a formatted E.164 value. E.164 lookup scans this project's pages because the API has no number filter, then GETs the matched number for an ETag. Assignment PATCHes only the inbound agent and explicitly supplied call policy fields; one 412 causes one fresh GET and retry. A missing project number returns `ErrNumberNotFound`. Number POST rejects a nonempty idempotency argument because the API does not accept that header. `SecretRef("prod", "openai")` yields `$secrets.prod.openai`; passing it to the v2 session path returns `ErrSecretRefNotSupported`.
 
-`saved.ListNumbers(ctx)` returns the numbers whose `inbound.agent` equals the saved agent ID. It scans **every number page in the project**, with no per-number GETs, because staging has no agent filter. Its request cost grows with the project's total number count; use it deliberately for large projects. The v3 session list is also project-wide, but the published list and get responses provide no `agent_id` association. There is no `SavedAgent.ListSessions` helper because matching the nonunique `agent_name` would be unreliable.
+`saved.ListNumbers(ctx)` returns the numbers whose `inbound.agent_id` equals the saved agent ID. It scans **every number page in the project**, with no per-number GETs, because the API has no agent filter. Its request cost grows with the project's total number count; use it deliberately for large projects. The v3 session list is also project-wide; there is no `SavedAgent.ListSessions` helper because matching the nonunique `agent_name` would be unreliable.
 
-## Low-level reference: all 32 operations
+## Low-level reference: all 35 operations
 
 Import `github.com/AgoraIO/agora-agents-go/v2/v3`. `agentkit.AgoraClient` already has the App ID. The root `client.NewClient(...)` has no App ID option: use `api.ForAppID(appID)` before calling its resources, or construct `v3.NewClient(appID, opts...)` directly. An empty App ID or resource ID fails locally before HTTP.
 
@@ -388,7 +388,7 @@ Every method takes `ctx context.Context` first and returns `(*v3.Response[T], er
 | `Agents.Get` | `id string` | `v3.Agent` | `agent_id` |
 | `Agents.Update` | `id, ifMatch string, patch v3.AgentPatch` | `v3.Agent` | Required `If-Match` |
 | `Agents.Delete` | `id string` | `v3.Deleted` | `agent_id` |
-| `Secrets.Create` | `body v3.SecretCreate, idempotencyKey string` | `v3.SecretSet` | Pass `""`; a nonempty key is rejected |
+| `Secrets.Create` | `body v3.SecretCreate, idempotencyKey string` | `v3.SecretSet` | Optional `Idempotency-Key` (`""` omits it) |
 | `Secrets.List` | `opts v3.ListOptions` | `v3.Page[v3.SecretSet]` | limit, cursor, order |
 | `Secrets.Get` | `name string` | `v3.SecretSet` | Secret set name |
 | `Secrets.Update` | `name, ifMatch string, body v3.SecretUpdate` | `v3.SecretSet` | Optional `If-Match`; nil values delete keys |
@@ -404,7 +404,10 @@ Every method takes `ctx context.Context` first and returns `(*v3.Response[T], er
 | `Sessions.Start` | `body v3.SessionStartRequest, opts ...v3.SessionWriteOptions` | `v3.Session` | Saved `agent_id`, values, labels, RTC transport, lifecycle, data policy, optional idempotency key |
 | `Sessions.StartEphemeral` | `body v3.SessionStartEphemeralRequest, opts ...v3.SessionWriteOptions` | `v3.Session` | Inline agent config, values, labels, transport, lifecycle, data policy, optional idempotency key |
 | `Sessions.Stop` | `id string` | `v3.Session` | Bodyless `POST /sessions/{agent_session_id}:stop`. Preserve 404 and 409 errors. |
-| `Sessions.List` | `opts v3.SessionListOptions` | `v3.Page[v3.Session]` | channel, comma-separated status, started_after/before, limit, cursor |
+| `Sessions.Speak` | `id string, body v3.SpeakActionRequest` | `v3.SessionActionReceipt` | Speak literal text (`if_busy`, `interruption`); not supported for realtime pipelines |
+| `Sessions.Inject` | `id string, body v3.InjectActionRequest` | `v3.SessionActionReceipt` | Inject one user message (`if_busy` string or per-state policy, `interruption`) |
+| `Sessions.Interrupt` | `id string` | `v3.SessionActionReceipt` | Bodyless `POST /sessions/{agent_session_id}:interrupt` |
+| `Sessions.List` | `opts v3.SessionListOptions` | `v3.Page[v3.Session]` | channel, comma-separated status (`Status` or `Statuses`), started_after/before, limit, cursor (no `order`) |
 | `Sessions.Get` | `id string` | `v3.Session` | `agent_session_id` |
 | `Sessions.Update` | `id string, patch v3.SessionPatch` | `v3.Session` | Optional RTC token and message/LLM params overrides only |
 | `Campaigns.Create` | `body v3.CampaignCreate, opts ...v3.CampaignWriteOptions` | `v3.Campaign` | Optional `Idempotency-Key` |
@@ -418,9 +421,9 @@ Every method takes `ctx context.Context` first and returns `(*v3.Response[T], er
 
 Stop is asynchronous. Use the runtime `agent_session_id` directly, including after a restart. The returned session can still be `stopping`. Retrieve it again to confirm it has stopped.
 
-`v3.ListOptions` has `Limit int`, `Cursor string`, and `Order string`. `v3.SessionListOptions` embeds it and adds `Channel`, `Status`, `StartedAfter *int64`, and `StartedBefore *int64`; session list does not send `Order`. Each page has `Data.Count`, `Data.List`, `HasMore`, and `NextCursor`. `Count` is the page count, not a promised project total. A cursor loop:
+`v3.ListOptions` has `Limit int`, `Cursor string`, and `Order string`. `v3.SessionListOptions` embeds it and adds `Channel`, `Status`, `Statuses`, `StartedAfter *int64`, and `StartedBefore *int64`; session list rejects a non-empty `Order` locally and never sends `order`. Each page has `Data.Count`, `Data.List`, `HasMore`, and `NextCursor`. `Count` is the page count, not a promised project total. A cursor loop:
 
-The staging defaults and limits differ by resource: agents and secrets default to 50 items and allow 1–200; numbers default to 50 and allow 1–100; sessions default to 20 and require at least 1. Agents, secrets, and numbers default to `create_ts.desc` order. Leaving `SessionListOptions.Status` empty sends no filter, so the server defaults to **`RUNNING`**, not all sessions. Use comma-separated status values such as `RUNNING,STOPPED,FAILED` to filter by multiple states; pagination cursors apply to the combined result.
+Resource list defaults and limits: agents, secrets, numbers, campaigns, and sessions default to 50 items and allow 1–200. Agents, secrets, numbers, and campaigns default to `create_ts.desc` order. Leaving `SessionListOptions.Status` / `Statuses` empty sends no filter, so the server defaults to **`running`**, not all sessions. Use comma-separated lowercase status values such as `running,stopped,failed` (or `Statuses: []string{"running", "stopped", "failed"}`) to filter by multiple states; pagination cursors apply to the combined result.
 
 ```go
 cursor := ""

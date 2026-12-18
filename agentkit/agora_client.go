@@ -174,7 +174,7 @@ func (c *appCredentialsHTTPClient) Do(req *http.Request) (*http.Response, error)
 		return nil, err
 	}
 	clone := req.Clone(req.Context())
-	if strings.HasPrefix(req.URL.Path, "/conversational-ai/v1/projects/") {
+	if strings.HasPrefix(req.URL.Path, "/conversational-ai/v1/projects/") || strings.HasPrefix(req.URL.Path, "/v1/projects/") {
 		token = `"` + token + `"`
 	}
 	clone.Header.Set("Authorization", "agora token="+token)

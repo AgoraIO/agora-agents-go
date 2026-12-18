@@ -272,6 +272,16 @@ func (e *APIError) Is(target error) bool { return target == ErrAPI }
 // Category returns ErrAPI.
 func (e *APIError) Category() error { return ErrAPI }
 
+// IsConflict reports whether this error is an HTTP 409 Conflict response.
+func (e *APIError) IsConflict() bool {
+	return e != nil && e.StatusCode == http.StatusConflict
+}
+
+// IsIdempotencyConflict reports whether this error is a 409 IdempotencyKeyConflict response.
+func (e *APIError) IsIdempotencyConflict() bool {
+	return e.IsConflict() && e.Reason == "IdempotencyKeyConflict"
+}
+
 // PreconditionFailedError reports a 412 response. Cause is the *APIError, so
 // errors.As matches *v3.APIError and *core.APIError through it. Conditional
 // writes can reload the current resource with Latest. It matches

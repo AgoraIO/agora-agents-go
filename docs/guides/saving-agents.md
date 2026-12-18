@@ -85,9 +85,9 @@ number, err := client.Numbers.Create(ctx, agentkit.NumberCreate{
 }, "")
 if err != nil { return err }
 
-maxCall := 900
+maxCallMS := 900000
 _, err = saved.AssignNumber(ctx, number.Body, agentkit.AssignNumberOptions{
-    MaxCallDurationSeconds: &maxCall,
+    MaxCallDurationMS: &maxCallMS,
 })
 if err != nil { return err }
 ```

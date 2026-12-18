@@ -86,6 +86,9 @@ func buildGemini38Config(o GeminiLiveOptions) map[string]interface{} {
 	if o.FailureMessage != "" {
 		config["failure_message"] = o.FailureMessage
 	}
+	if o.MaxHistory != nil {
+		config["max_history"] = *o.MaxHistory
+	}
 	if o.InputModalities != nil {
 		config["input_modalities"] = o.InputModalities
 	}

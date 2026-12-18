@@ -4,9 +4,12 @@ Read when changing start, stop or recovery.
 
 | Operation | Identity and body |
 | --- | --- |
-| POST `/sessions/ephemeral` | Inline `agent` and `transport` |
-| POST `/sessions` | Saved `agent_id` and `transport` |
+| POST `/sessions/ephemeral` | Inline `agent` and `transport` (returns `201`) |
+| POST `/sessions` | Saved `agent_id` and `transport` (returns `201`) |
 | GET `/sessions/{agent_session_id}` | Read the individual run |
+| POST `/sessions/{agent_session_id}:speak` | Speak literal text (`if_busy`, `interruption`), returns `SessionActionReceipt` |
+| POST `/sessions/{agent_session_id}:inject` | Inject one user message (`if_busy`, `interruption`), returns `SessionActionReceipt` |
+| POST `/sessions/{agent_session_id}:interrupt` | No body; interrupts current speech/generation, returns `SessionActionReceipt` |
 | POST `/sessions/{agent_session_id}:stop` | No body. The low-level result contains the session. |
 
 Use `agentkit.GetAgentSession(ctx, client, sessionID)` to resume control after restart. If the ID is known, `client.Sessions.Stop(ctx, sessionID)` needs no preceding list or get. A local stop transition or a successful response can precede remote completion. The returned status may be `stopping`. Poll by ID if completion matters. Check status casing at the adapter boundary. Preserve 404 and 409 reasons. A timeout does not establish completion.

@@ -215,11 +215,62 @@ func TestUpdateClearsNestedStaleFieldsAndKeepsMetadataOut(t *testing.T) {
 
 func TestActualRealtimeVendorTurnDetection(t *testing.T) {
 	mode := Agora.MllmTurnDetectionMode("server_vad")
+	startHigh := Agora.MllmTurnDetectionServerVadConfigStartOfSpeechSensitivityStartSensitivityHigh
+	endLow := Agora.MllmTurnDetectionServerVadConfigEndOfSpeechSensitivityEndSensitivityLow
 	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token"})
-	a := NewAgent(c).WithInstructions("vendor instruction").WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{APIKey: "key", TurnDetection: &Agora.MllmTurnDetection{Mode: &mode}}))
+	a := NewAgent(c).
+		WithInstructions("vendor instruction").
+		WithSilence(SilenceConfig{TimeoutMs: 5000, Action: SilenceActionSpeak, Content: "Still there?"}).
+		WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{
+			APIKey:     "key",
+			Headers:    map[string]string{"X-App": "demo"},
+			MaxHistory: Int(16),
+			TurnDetection: &Agora.MllmTurnDetection{
+				Mode: &mode,
+				ServerVadConfig: &Agora.MllmTurnDetectionServerVadConfig{
+					StartOfSpeechSensitivity: &startHigh,
+					EndOfSpeechSensitivity:   &endLow,
+				},
+			},
+		}))
 	created, err := a.toV3("Realtime")
-	if err != nil || created.Pipeline.MLLM["turn_detection"].(map[string]any)["type"] != "server_vad" {
-		t.Fatalf("realtime VAD: %#v %v", created, err)
+	if err != nil {
+		t.Fatalf("realtime VAD: %v", err)
+	}
+	if _, nested := created.Pipeline.MLLM["turn_detection"]; nested {
+		t.Fatalf("turn_detection must not be nested under mllm: %#v", created.Pipeline.MLLM)
+	}
+	if created.Pipeline.MLLM["max_history"] != 16 || created.Pipeline.MLLM["headers"].(map[string]string)["X-App"] != "demo" {
+		t.Fatalf("mllm headers/max_history: %#v", created.Pipeline.MLLM)
+	}
+	if created.Pipeline.TurnDetection["type"] != "server_vad" ||
+		created.Pipeline.TurnDetection["start_of_speech_sensitivity"] != "high" ||
+		created.Pipeline.TurnDetection["end_of_speech_sensitivity"] != "low" {
+		t.Fatalf("realtime pipeline turn_detection: %#v", created.Pipeline.TurnDetection)
+	}
+	if created.Pipeline.SilenceConfig["enabled"] != true || created.Pipeline.SilenceConfig["timeout_ms"] != float64(5000) {
+		t.Fatalf("realtime pipeline silence_config: %#v", created.Pipeline.SilenceConfig)
+	}
+	// Typed WithRealtimeTurnDetection with AgoraVad.SpeakingInterruptDurationMs + Gemini HttpOptions
+	rt := NewAgent(c).
+		WithMllm(vendors.NewGeminiLive(vendors.GeminiLiveOptions{
+			APIKey:      "key",
+			MaxHistory:  Int(10),
+			HttpOptions: map[string]interface{}{"api_version": "v1beta"},
+		})).
+		WithRealtimeTurnDetection(&RealtimeTurnDetection{
+			Type:                        "agora_vad",
+			SpeakingInterruptDurationMs: Int(240),
+		})
+	rtCreated, err := rt.toV3("GeminiRT")
+	if err != nil {
+		t.Fatalf("typed realtime turn detection: %v", err)
+	}
+	if rtCreated.Pipeline.TurnDetection["type"] != "agora_vad" || rtCreated.Pipeline.TurnDetection["speaking_interrupt_duration_ms"] != float64(240) {
+		t.Fatalf("agora_vad speaking_interrupt_duration_ms: %#v", rtCreated.Pipeline.TurnDetection)
+	}
+	if rtCreated.Pipeline.MLLM["params"].(map[string]any)["http_options"].(map[string]any)["api_version"] != "v1beta" {
+		t.Fatalf("gemini http_options: %#v", rtCreated.Pipeline.MLLM)
 	}
 	b := NewAgent(c).WithTurnDetection(&TurnDetectionConfig{StartOfSpeech: &StartOfSpeechConfig{Type: StartOfSpeechModeSemantic}})
 	if _, err = b.toV3("Default turn"); err != nil {

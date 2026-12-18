@@ -65,7 +65,23 @@ func TestValidationErrorsAreReturnedBeforeHTTP(t *testing.T) {
 		},
 		"bad pipeline type": func() error { _, err := c.Agents.Update(ctx, "a1", "e1", AgentPatch{"pipeline": "x"}); return err },
 		"secret name":       func() error { _, err := c.Secrets.Get(ctx, "bad-name"); return err },
-		"secret create key": func() error { _, err := c.Secrets.Create(ctx, SecretCreate{Name: "s"}, "k"); return err },
+		"secret empty value": func() error {
+			_, err := c.Secrets.Create(ctx, SecretCreate{Name: "s", Secrets: map[string]string{"k": ""}}, "")
+			return err
+		},
+		"secret bad key": func() error {
+			_, err := c.Secrets.Create(ctx, SecretCreate{Name: "s", Secrets: map[string]string{"k": "v"}}, "has space")
+			return err
+		},
+		"null pipeline": func() error { _, err := c.Agents.Update(ctx, "a1", "e1", AgentPatch{"pipeline": nil}); return err },
+		"empty pipeline": func() error {
+			_, err := c.Agents.Create(ctx, AgentCreate{AgentName: "a", Pipeline: &Pipeline{}})
+			return err
+		},
+		"session list order": func() error {
+			_, err := c.Sessions.List(ctx, SessionListOptions{ListOptions: ListOptions{Order: "create_ts.desc"}})
+			return err
+		},
 		"idempotency key": func() error {
 			_, err := c.Sessions.Start(ctx, SessionStartRequest{}, SessionWriteOptions{IdempotencyKey: "has space"})
 			return err
@@ -386,6 +402,22 @@ func TestAPIErrorWithNonJSONBody(t *testing.T) {
 	}
 	if err.Error() != "v3: API error: status 502: <html>bad gateway</html>" {
 		t.Fatalf("message = %q", err.Error())
+	}
+}
+
+func TestConflictAndIdempotencyConflictHelpers(t *testing.T) {
+	c := NewClient("app", option.WithBaseURL("https://staging.example"), option.WithHTTPClient(httpFunc(func(*http.Request) (*http.Response, error) {
+		h := http.Header{"Agora-Request-Id": []string{"req-409"}}
+		return reply(409, `{"detail":"A session was already started with this Idempotency-Key.","reason":"IdempotencyKeyConflict"}`, h), nil
+	})))
+	_, err := c.Sessions.Start(context.Background(), SessionStartRequest{
+		AgentID:   "a1",
+		Transport: SessionTransport{Type: "rtc", Channel: "room", SubscribeUIDs: []string{"2"}},
+	}, SessionWriteOptions{IdempotencyKey: "dup-key"})
+	assertCategory(t, err, ErrAPI)
+	var api *APIError
+	if !errors.As(err, &api) || !api.IsConflict() || !api.IsIdempotencyConflict() || api.RequestID != "req-409" || api.Detail == "" {
+		t.Fatalf("409 conflict metadata lost: %#v", api)
 	}
 }
 

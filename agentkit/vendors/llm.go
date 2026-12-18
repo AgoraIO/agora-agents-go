@@ -75,7 +75,10 @@ func (o *OpenAI) ToConfig() map[string]interface{} {
 
 	// model is the base; explicit Params entries override it.
 	// Always build a fresh map so we never mutate the caller's Params.
-	params := map[string]interface{}{"model": o.options.Model}
+	params := map[string]interface{}{}
+	if o.options.Model != "" {
+		params["model"] = o.options.Model
+	}
 	for k, v := range o.options.Params {
 		params[k] = v
 	}
@@ -494,9 +497,6 @@ func NewCustomLLM(opts CustomLLMOptions) *CustomLLM {
 	}
 	if opts.BaseURL == "" {
 		panic("CustomLLM requires BaseURL")
-	}
-	if opts.Model == "" {
-		panic("CustomLLM requires Model")
 	}
 	return &CustomLLM{options: opts}
 }

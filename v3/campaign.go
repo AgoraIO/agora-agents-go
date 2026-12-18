@@ -3,6 +3,9 @@ package v3
 import (
 	"context"
 	"net/http"
+	"regexp"
+	"sort"
+	"strings"
 )
 
 // CampaignCreate contains the supported inline campaign creation contract.
@@ -29,11 +32,16 @@ type CampaignTransport struct {
 	CallPolicy *CampaignCallPolicy `json:"call_policy,omitempty"`
 }
 type CampaignCallPolicy struct {
-	MaxRingDurationMS      *int                   `json:"max_ring_duration_ms,omitempty"`
-	MaxCallDurationSeconds *int                   `json:"max_call_duration_seconds,omitempty"`
-	MaxSilenceDurationMS   *int                   `json:"max_silence_duration_ms,omitempty"`
-	EndCall                *CampaignEndCallPolicy `json:"end_call,omitempty"`
+	MaxRingDurationMS    *int                   `json:"max_ring_duration_ms,omitempty"`
+	MaxCallDurationMS    *int                   `json:"max_call_duration_ms,omitempty"`
+	MaxSilenceDurationMS *int                   `json:"max_silence_duration_ms,omitempty"`
+	EndCall              *CampaignEndCallPolicy `json:"end_call,omitempty"`
+	TransferEnabled      *bool                  `json:"transfer_enabled,omitempty"`
+	Transfer             []TransferRule         `json:"transfer,omitempty"`
 }
+
+// CallPolicy aliases CampaignCallPolicy for outbound telephony sessions.
+type CallPolicy = CampaignCallPolicy
 type CampaignEndCallPolicy struct {
 	OnUserRequest bool `json:"on_user_request,omitempty"`
 	OnAIAssistant bool `json:"on_ai_assistant,omitempty"`
@@ -91,12 +99,7 @@ type CampaignCounts struct {
 	Failed    int `json:"failed"`
 	Canceled  int `json:"canceled"`
 }
-type CampaignFailure struct {
-	Code     string  `json:"code"`
-	Provider *string `json:"provider,omitempty"`
-	Message  string  `json:"message"`
-	TS       int64   `json:"ts"`
-}
+type CampaignFailure = Failure
 type CampaignDeleteResponse struct {
 	Deleted bool `json:"deleted"`
 }
@@ -122,9 +125,100 @@ func campaignWriteHeaders(opts []CampaignWriteOptions) (http.Header, error) {
 	return headers, nil
 }
 
+var (
+	campaignDestinationRE = regexp.MustCompile(`^(?:\+[0-9]+|[A-Za-z0-9][A-Za-z0-9_.-]*)$`)
+	wallClockStartRE      = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
+	wallClockEndRE        = regexp.MustCompile(`^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$`)
+	localDateTimeRE       = regexp.MustCompile(`^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]$`)
+)
+
+func validateCampaignDestination(phone string) error {
+	if len(phone) < 1 || len(phone) > 30 || !campaignDestinationRE.MatchString(phone) {
+		return invalidf("v3: invalid campaign contact destination %q", phone)
+	}
+	return nil
+}
+
+func validateCampaignSchedule(schedule CampaignSchedule) error {
+	if schedule.Mode == "" {
+		return nil
+	}
+	switch schedule.Mode {
+	case "immediate":
+		if len(schedule.Days) > 0 && strings.TrimSpace(schedule.Timezone) == "" {
+			return invalid("v3: campaign schedule timezone is required when days are specified")
+		}
+		if schedule.Start != "" || schedule.End != "" {
+			return invalid("v3: immediate campaign schedule cannot specify start or end")
+		}
+	case "scheduled":
+		if strings.TrimSpace(schedule.Timezone) == "" {
+			return invalid("v3: scheduled campaign requires timezone")
+		}
+		if !localDateTimeRE.MatchString(schedule.Start) || !localDateTimeRE.MatchString(schedule.End) {
+			return invalid("v3: scheduled campaign start and end must use YYYY-MM-DDTHH:MM format")
+		}
+		if schedule.End <= schedule.Start {
+			return invalid("v3: scheduled campaign end must be later than start")
+		}
+	default:
+		return invalidf("v3: invalid campaign schedule mode %q", schedule.Mode)
+	}
+	if len(schedule.Days) > 7 {
+		return invalid("v3: campaign schedule days cannot exceed 7 entries")
+	}
+	weekdays := map[string]bool{"mon": true, "tue": true, "wed": true, "thu": true, "fri": true, "sat": true, "sun": true}
+	seenDays := map[string]bool{}
+	for _, day := range schedule.Days {
+		if !weekdays[day.Weekday] {
+			return invalidf("v3: invalid campaign schedule weekday %q", day.Weekday)
+		}
+		if seenDays[day.Weekday] {
+			return invalidf("v3: duplicate campaign schedule weekday %q", day.Weekday)
+		}
+		seenDays[day.Weekday] = true
+		if len(day.Ranges) < 1 || len(day.Ranges) > 10 {
+			return invalidf("v3: campaign schedule day %q must have 1-10 time ranges", day.Weekday)
+		}
+		ranges := append([]CampaignTimeRange(nil), day.Ranges...)
+		for _, r := range ranges {
+			if !wallClockStartRE.MatchString(r.Start) || !wallClockEndRE.MatchString(r.End) {
+				return invalidf("v3: invalid campaign schedule window %q-%q", r.Start, r.End)
+			}
+			if r.End <= r.Start {
+				return invalidf("v3: campaign schedule window end %q must be later than start %q", r.End, r.Start)
+			}
+		}
+		sort.Slice(ranges, func(i, j int) bool { return ranges[i].Start < ranges[j].Start })
+		for i := 1; i < len(ranges); i++ {
+			if ranges[i].Start < ranges[i-1].End {
+				return invalidf("v3: overlapping campaign schedule windows on %q", day.Weekday)
+			}
+		}
+	}
+	return nil
+}
+
 func (c *CampaignsClient) Create(ctx context.Context, body CampaignCreate, opts ...CampaignWriteOptions) (*Response[Campaign], error) {
 	if err := validateSessionLifecycle(body.Lifecycle); err != nil {
 		return nil, err
+	}
+	if err := validateCallPolicy(body.Transport.CallPolicy); err != nil {
+		return nil, err
+	}
+	if err := validateDataPolicy(body.DataPolicy); err != nil {
+		return nil, err
+	}
+	if err := validateCampaignSchedule(body.Schedule); err != nil {
+		return nil, err
+	}
+	for _, contact := range body.Contacts {
+		if err := validateCampaignDestination(contact.Phone); err != nil {
+			return nil, err
+		}
+		if err := validateSessionValues(contact.Values); err != nil {
+			return nil, err
+		}
 	}
 	headers, err := campaignWriteHeaders(opts)
 	if err != nil {
