@@ -1073,7 +1073,10 @@ func credentialMergePatch(value any, module, oldVendor string) any {
 		return value
 	}
 	if credential["mode"] == "managed" {
-		credential["fields"] = nil
+		// Managed credentials have no fields. Clause GA rejects
+		// "fields": null on PATCH; a {"mode":"managed"} credential replaces any
+		// previous BYOK credential as a whole.
+		delete(credential, "fields")
 		return credential
 	}
 	fields, ok := credential["fields"].(map[string]any)
