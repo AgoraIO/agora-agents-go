@@ -70,7 +70,6 @@ type (
 	SessionParamsInput = SessionParams
 	SpeakConfig        = Agora.StartAgentsRequestPropertiesParametersSpeak
 	ParametersSpeak    = SpeakConfig
-	GeofenceConfig     = Agora.StartAgentsRequestPropertiesGeofence
 )
 
 type (
@@ -80,11 +79,6 @@ type (
 type (
 	FarewellConfig        = Agora.StartAgentsRequestPropertiesParametersFarewellConfig
 	ParametersDataChannel = Agora.StartAgentsRequestPropertiesParametersDataChannel
-)
-
-type (
-	GeofenceArea        = Agora.StartAgentsRequestPropertiesGeofenceArea
-	GeofenceExcludeArea = Agora.StartAgentsRequestPropertiesGeofenceExcludeArea
 )
 
 type (

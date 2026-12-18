@@ -1,14 +1,14 @@
 ---
 sidebar_position: 5
 title: Agent Builder Features
-description: Configure SAL, advanced features, parameters, geofence, filler words, and more.
+description: Configure SAL, advanced features, parameters, filler words, and more.
 ---
 
 # Agent Builder Features
 
 The Agent builder supports many configuration options beyond the core LLM, TTS, and STT vendors. This guide shows how to use each feature.
 
-For string values with a finite set of options (e.g. `data_channel`, `sal_mode`, `area`), use the short constant aliases exported from the `agentkit` package (e.g. `agentkit.DataChannelRtm`, `agentkit.SalModeLocking`) instead of the verbose Fern-generated names or raw strings.
+For string values with a finite set of options (e.g. `data_channel`, `sal_mode`), use the short constant aliases exported from the `agentkit` package (e.g. `agentkit.DataChannelRtm`, `agentkit.SalModeLocking`) instead of the verbose Fern-generated names or raw strings.
 
 ## Overview
 
@@ -21,7 +21,6 @@ For string values with a finite set of options (e.g. `data_channel`, `sal_mode`,
 | `parameters` | `WithParameters` | Farewell config, data channel |
 | `failureMessage` | LLM/MLLM vendor option | Message spoken when LLM fails |
 | `MaxHistory` | LLM vendor option | Maximum recent messages in context, excluding agent instructions |
-| `geofence` | `WithGeofence` | Restrict backend server regions |
 | `fillerWords` | `WithFillerWords` | Filler words while waiting for LLM |
 
 Use `NewAgent(client, opts...)` for constructor options, or chain methods on an existing agent. All methods return a **new** `*Agent` (immutable).
@@ -115,30 +114,6 @@ agent := agentkit.NewAgent(client).
     })).WithTts(/* ... */).WithStt(/* ... */)
 ```
 
-## Geofence
-
-Restrict which geographic regions the backend can use:
-
-```go
-import Agora "github.com/AgoraIO/agora-agents-go/v2"
-
-agent := agentkit.NewAgent(client,
-    agentkit.WithGeofence(&agentkit.GeofenceConfig{
-        Area: agentkit.GeofenceAreaNorthAmerica,
-    }),
-).WithLlm(/* ... */).WithTts(/* ... */).WithStt(/* ... */)
-
-// Global with exclusion
-agent := agentkit.NewAgent(client,
-    agentkit.WithGeofence(&agentkit.GeofenceConfig{
-        Area:        agentkit.GeofenceAreaGlobal,
-        ExcludeArea: agentkit.GeofenceExcludeAreaEurope.Ptr(),
-    }),
-).WithLlm(/* ... */).WithTts(/* ... */).WithStt(/* ... */)
-```
-
-Available `GeofenceArea` constants: `agentkit.GeofenceAreaGlobal`, `GeofenceAreaNorthAmerica`, `GeofenceAreaEurope`, `GeofenceAreaAsia`, `GeofenceAreaIndia`, `GeofenceAreaJapan`.
-
 ## Filler words
 
 While the agent waits for the LLM, it can play a short phrase. This example waits 1.5 seconds and shuffles the phrases.
@@ -161,13 +136,8 @@ Use `static` with 1–100 phrases and a selection rule of `shuffle` (default) or
 Read back configuration via getter methods:
 
 ```go
-agent := agentkit.NewAgent(client,
-    agentkit.WithGeofence(&agentkit.GeofenceConfig{
-        Area: agentkit.GeofenceAreaEurope,
-    }),
-)
+agent := agentkit.NewAgent(client)
 
-agent.Geofence()       // *GeofenceConfig
 agent.Sal()            // *SalConfig
 agent.AdvancedFeatures()
 agent.Parameters()
@@ -212,9 +182,6 @@ func main() {
                 GracefulEnabled:        Agora.Bool(true),
                 GracefulTimeoutSeconds: Agora.Int(5),
             },
-        }),
-        agentkit.WithGeofence(&agentkit.GeofenceConfig{
-            Area: agentkit.GeofenceAreaNorthAmerica,
         }),
         agentkit.WithFillerWords(&agentkit.FillerWordsConfig{
             Trigger: &agentkit.FillerWordsTrigger{ResponseWaitMs: 1500},

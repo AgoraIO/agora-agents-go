@@ -75,7 +75,6 @@ func (a *Agent) toV3Session() (v3.AgentCreate, error) {
 	}
 	copyAgent := *a
 	copyBase := *a.base
-	copyBase.Geofence = nil
 	if copyBase.Parameters != nil {
 		parameters := *copyBase.Parameters
 		parameters.FarewellConfig = nil
@@ -357,9 +356,6 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 	}
 	if b.AdvancedFeatures != nil {
 		unsupported = append(unsupported, "advancedFeatures")
-	}
-	if b.Geofence != nil {
-		unsupported = append(unsupported, "geofence")
 	}
 	if b.Parameters != nil {
 		m, _ := agentcore.StructToMap(b.Parameters)

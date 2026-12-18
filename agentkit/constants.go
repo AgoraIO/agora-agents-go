@@ -62,19 +62,19 @@ const (
 // Geofence area constants
 // =============================================================================
 
-var (
-	GeofenceAreaGlobal       = Agora.StartAgentsRequestPropertiesGeofenceAreaGlobal
-	GeofenceAreaNorthAmerica = Agora.StartAgentsRequestPropertiesGeofenceAreaNorthAmerica
-	GeofenceAreaEurope       = Agora.StartAgentsRequestPropertiesGeofenceAreaEurope
-	GeofenceAreaAsia         = Agora.StartAgentsRequestPropertiesGeofenceAreaAsia
-	GeofenceAreaIndia        = Agora.StartAgentsRequestPropertiesGeofenceAreaIndia
-	GeofenceAreaJapan        = Agora.StartAgentsRequestPropertiesGeofenceAreaJapan
+const (
+	GeofenceAreaGlobal       = "global"
+	GeofenceAreaNorthAmerica = "north_america"
+	GeofenceAreaEurope       = "europe"
+	GeofenceAreaAsia         = "asia"
+	GeofenceAreaIndia        = "india"
+	GeofenceAreaJapan        = "japan"
 
-	GeofenceExcludeAreaNorthAmerica = Agora.StartAgentsRequestPropertiesGeofenceExcludeAreaNorthAmerica
-	GeofenceExcludeAreaEurope       = Agora.StartAgentsRequestPropertiesGeofenceExcludeAreaEurope
-	GeofenceExcludeAreaAsia         = Agora.StartAgentsRequestPropertiesGeofenceExcludeAreaAsia
-	GeofenceExcludeAreaIndia        = Agora.StartAgentsRequestPropertiesGeofenceExcludeAreaIndia
-	GeofenceExcludeAreaJapan        = Agora.StartAgentsRequestPropertiesGeofenceExcludeAreaJapan
+	GeofenceExcludeAreaNorthAmerica = GeofenceAreaNorthAmerica
+	GeofenceExcludeAreaEurope       = GeofenceAreaEurope
+	GeofenceExcludeAreaAsia         = GeofenceAreaAsia
+	GeofenceExcludeAreaIndia        = GeofenceAreaIndia
+	GeofenceExcludeAreaJapan        = GeofenceAreaJapan
 )
 
 // =============================================================================

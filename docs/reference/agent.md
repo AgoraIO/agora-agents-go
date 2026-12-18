@@ -118,15 +118,6 @@ func WithSessionOptOut(optOut bool) AgentOption
 
 Sets `parameters.opt_out` for the session start request.
 
-### WithGeofence
-
-<!-- snippet: fragment -->
-```go
-func WithGeofence(gf *GeofenceConfig) AgentOption
-```
-
-Sets geofence configuration (restricts backend server regions).
-
 ### WithFillerWords
 
 <!-- snippet: fragment -->
@@ -262,13 +253,6 @@ Enables or disables MCP and inline REST tool invocation by setting `AdvancedFeat
 func (a *Agent) WithParameters(params *SessionParams) *Agent
 ```
 
-### WithGeofence (method)
-
-<!-- snippet: fragment -->
-```go
-func (a *Agent) WithGeofence(gf *GeofenceConfig) *Agent
-```
-
 ### WithFillerWords (method)
 
 <!-- snippet: fragment -->
@@ -293,7 +277,6 @@ func (a *Agent) TurnDetection() *TurnDetectionConfig
 func (a *Agent) Sal() *SalConfig
 func (a *Agent) AdvancedFeatures() *AdvancedFeatures
 func (a *Agent) Parameters() *SessionParams
-func (a *Agent) Geofence() *GeofenceConfig
 func (a *Agent) FillerWords() *FillerWordsConfig
 ```
 
@@ -402,7 +385,6 @@ type AdvancedFeatures = Agora.StartAgentsRequestPropertiesAdvancedFeatures
 type SessionParams = Agora.StartAgentsRequestPropertiesParameters
 type SpeakConfig = Agora.StartAgentsRequestPropertiesParametersSpeak
 type ParametersSpeak = SpeakConfig
-type GeofenceConfig = Agora.StartAgentsRequestPropertiesGeofence
 type LlmConfig = Agora.Llm
 type MllmConfig = Agora.Mllm
 type AsrConfig = Agora.Asr

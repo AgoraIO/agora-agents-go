@@ -64,9 +64,8 @@ func TestSaveMappingAndStrictFields(t *testing.T) {
 	if body.Variables["result"].Description != "Resolved?" {
 		t.Fatal("variable missing")
 	}
-	a = a.WithGeofence(&GeofenceConfig{})
-	_, err = a.toV3("Support")
-	if !errors.Is(err, ErrUnsupportedField) || !strings.Contains(err.Error(), "geofence") {
+	_, err = a.WithSal(&SalConfig{}).toV3("Support")
+	if !errors.Is(err, ErrUnsupportedField) || !strings.Contains(err.Error(), "sal") {
 		t.Fatalf("strict mapping: %v", err)
 	}
 }

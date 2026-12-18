@@ -129,6 +129,7 @@ func TestInlineAndSavedSessionsAfterSave(t *testing.T) {
 	encryption := &RTCEncryption{Mode: "aes_128_gcm", Key: "key"}
 	if _, err := config.CreateSession(CreateSessionOptions{
 		Channel: "room", RemoteUIDs: []string{"2"}, AudioScenario: AudioScenarioChorus, Encryption: encryption,
+		Geofence: &SessionGeofence{Area: GeofenceAreaEurope},
 	}).Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -159,6 +160,20 @@ func TestInlineAndSavedSessionsAfterSave(t *testing.T) {
 	mixed := CallOptions{From: "number", To: "+12025550123", CreateSessionOptions: CreateSessionOptions{Encryption: encryption}}
 	if _, err := saved.Call(mixed).Start(context.Background()); err == nil {
 		t.Fatal("phone call accepted RTC encryption")
+	}
+	if bodies[0]["transport"].(map[string]any)["geofence"].(map[string]any)["area"] != "europe" {
+		t.Fatal("missing RTC geofence")
+	}
+	if _, ok := bodies[0]["agent"].(map[string]any)["geofence"]; ok {
+		t.Fatal("geofence in agent")
+	}
+	if _, ok := bodies[2]["transport"].(map[string]any)["geofence"]; ok {
+		t.Fatal("unexpected geofence")
+	}
+	mixed.Encryption = nil
+	mixed.Geofence = &SessionGeofence{Area: GeofenceAreaEurope}
+	if _, err := saved.Call(mixed).Start(context.Background()); err == nil {
+		t.Fatal("phone call accepted RTC geofence")
 	}
 	if bodies[0]["transport"].(map[string]any)["audio_scenario"] != AudioScenarioChorus {
 		t.Fatal(bodies[0])

@@ -22,7 +22,7 @@ var (
 	SilenceActionThink = base.SilenceActionThink
 )
 
-var (
+const (
 	GeofenceAreaGlobal       = base.GeofenceAreaGlobal
 	GeofenceAreaNorthAmerica = base.GeofenceAreaNorthAmerica
 	GeofenceAreaEurope       = base.GeofenceAreaEurope

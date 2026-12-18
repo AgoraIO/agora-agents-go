@@ -24,7 +24,6 @@ type SessionParams = agentcore.SessionParams
 type SessionParamsInput = agentcore.SessionParamsInput
 type SpeakConfig = agentcore.SpeakConfig
 type ParametersSpeak = agentcore.ParametersSpeak
-type GeofenceConfig = agentcore.GeofenceConfig
 type FillerWordsConfig = agentcore.FillerWordsConfig
 type StartOfSpeechConfig = agentcore.StartOfSpeechConfig
 type StartOfSpeechMode = agentcore.StartOfSpeechMode
@@ -38,8 +37,6 @@ type SilenceConfig = agentcore.SilenceConfig
 type SilenceAction = agentcore.SilenceAction
 type FarewellConfig = agentcore.FarewellConfig
 type ParametersDataChannel = agentcore.ParametersDataChannel
-type GeofenceArea = agentcore.GeofenceArea
-type GeofenceExcludeArea = agentcore.GeofenceExcludeArea
 type LlmConfig = agentcore.LlmConfig
 type MllmConfig = agentcore.MllmConfig
 type MllmTurnDetectionConfig = agentcore.MllmTurnDetectionConfig
@@ -143,7 +140,6 @@ func WithAdvancedFeatures(af *AdvancedFeatures) AgentOption {
 }
 func WithTools(enabled bool) AgentOption                { return agentcore.WithTools(enabled) }
 func WithParameters(params *SessionParams) AgentOption  { return agentcore.WithParameters(params) }
-func WithGeofence(gf *GeofenceConfig) AgentOption       { return agentcore.WithGeofence(gf) }
 func WithFillerWords(fw *FillerWordsConfig) AgentOption { return agentcore.WithFillerWords(fw) }
 
 func (a *Agent) BaseAgent() *agentcore.BaseAgent { return a.base }
@@ -263,12 +259,6 @@ func (a *Agent) WithSessionOptOut(optOut bool) *Agent {
 	return &Agent{base: clone}
 }
 
-func (a *Agent) WithGeofence(gf *GeofenceConfig) *Agent {
-	clone := a.base.Clone()
-	clone.Geofence = gf
-	return &Agent{base: clone}
-}
-
 func (a *Agent) WithFillerWords(fw *FillerWordsConfig) *Agent {
 	clone := a.base.Clone()
 	clone.FillerWords = fw
@@ -303,7 +293,6 @@ func (a *Agent) TurnDetection() *TurnDetectionConfig { return a.base.TurnDetecti
 func (a *Agent) Sal() *SalConfig                     { return a.base.Sal }
 func (a *Agent) AdvancedFeatures() *AdvancedFeatures { return a.base.AdvancedFeatures }
 func (a *Agent) Parameters() *SessionParams          { return a.base.Parameters }
-func (a *Agent) Geofence() *GeofenceConfig           { return a.base.Geofence }
 func (a *Agent) FillerWords() *FillerWordsConfig     { return a.base.FillerWords }
 
 // CreateSessionOptions configures a new AgentSession before Start.
@@ -477,9 +466,6 @@ func configureCall(session *AgentSession, opts CallOptions) *AgentSession {
 	if err = json.Unmarshal(encoded, &copied); err != nil {
 		session.initErr = err
 		return session
-	}
-	if session.geofence != nil {
-		session.initErr = invalidV3("agentkit: telephone calls do not accept RTC configuration")
 	}
 	session.telephony = &copied
 	return session

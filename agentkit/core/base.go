@@ -74,7 +74,6 @@ type BaseAgent struct {
 	Sal                      *SalConfig
 	AdvancedFeatures         *AdvancedFeatures
 	Parameters               *SessionParams
-	Geofence                 *GeofenceConfig
 	FillerWords              *FillerWordsConfig
 	Variables                map[string]VariableDefinition
 }
@@ -195,12 +194,6 @@ func WithTools(enabled bool) AgentOption {
 func WithParameters(params *SessionParams) AgentOption {
 	return func(a *BaseAgent) {
 		a.Parameters = params
-	}
-}
-
-func WithGeofence(gf *GeofenceConfig) AgentOption {
-	return func(a *BaseAgent) {
-		a.Geofence = gf
 	}
 }
 

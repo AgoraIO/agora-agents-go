@@ -32,9 +32,6 @@ type (
 	SessionParamsInput              = agentcore.SessionParamsInput
 	SpeakConfig                     = agentcore.SpeakConfig
 	ParametersSpeak                 = agentcore.ParametersSpeak
-	GeofenceConfig                  = agentcore.GeofenceConfig
-	GeofenceArea                    = agentcore.GeofenceArea
-	GeofenceExcludeArea             = agentcore.GeofenceExcludeArea
 	FillerWordsConfig               = agentcore.FillerWordsConfig
 	FillerWordsTrigger              = agentcore.FillerWordsTrigger
 	FillerWordsContent              = agentcore.FillerWordsContent
@@ -139,7 +136,6 @@ func WithAdvancedFeatures(cfg *AdvancedFeatures) AgentOption {
 }
 func WithTools(enabled bool) AgentOption                 { return agentcore.WithTools(enabled) }
 func WithParameters(cfg *SessionParams) AgentOption      { return agentcore.WithParameters(cfg) }
-func WithGeofence(cfg *GeofenceConfig) AgentOption       { return agentcore.WithGeofence(cfg) }
 func WithFillerWords(cfg *FillerWordsConfig) AgentOption { return agentcore.WithFillerWords(cfg) }
 
 func (a *Agent) BaseAgent() *agentcore.BaseAgent { return a.base }
@@ -238,7 +234,6 @@ func (a *Agent) TurnDetection() *TurnDetectionConfig { return a.base.TurnDetecti
 func (a *Agent) Sal() *SalConfig                     { return a.base.Sal }
 func (a *Agent) AdvancedFeatures() *AdvancedFeatures { return a.base.AdvancedFeatures }
 func (a *Agent) Parameters() *SessionParams          { return a.base.Parameters }
-func (a *Agent) Geofence() *GeofenceConfig           { return a.base.Geofence }
 func (a *Agent) FillerWords() *FillerWordsConfig     { return a.base.FillerWords }
 
 func (a *Agent) ToProperties(opts ToPropertiesOptions) (*Agora.StartAgentsRequestProperties, error) {
