@@ -102,6 +102,31 @@ func TestMiniMaxOptionsMergeWithoutMutation(t *testing.T) {
 	}
 }
 
+func TestGracefulStopOptions(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		input *GracefulStopOptions
+		want  string
+	}{
+		{"omitted", nil, "null"},
+		{"empty", &GracefulStopOptions{}, `{"enabled":true}`},
+		{"timeout", &GracefulStopOptions{TimeoutMS: Int(0)}, `{"enabled":true,"timeout_ms":0}`},
+		{"enabled", &GracefulStopOptions{Enabled: Bool(true)}, `{"enabled":true}`},
+		{"disabled", &GracefulStopOptions{Enabled: Bool(false), TimeoutMS: Int(5000)}, `{"enabled":false,"timeout_ms":5000}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stop := resolveGracefulStop(tc.input)
+			if tc.input != nil && tc.input.TimeoutMS != nil {
+				*tc.input.TimeoutMS = 123
+			}
+			got, err := json.Marshal(stop)
+			if err != nil || string(got) != tc.want {
+				t.Fatalf("got %s, %v want %s", got, err, tc.want)
+			}
+		})
+	}
+}
+
 func TestInlineAndSavedSessionsAfterSave(t *testing.T) {
 	var paths []string
 	var bodies []map[string]any
@@ -134,7 +159,7 @@ func TestInlineAndSavedSessionsAfterSave(t *testing.T) {
 		t.Fatal(err)
 	}
 	policy := &CallPolicy{EndCall: &EndCallPolicy{OnUserRequest: true}}
-	call := config.Call(CallOptions{CreateSessionOptions: CreateSessionOptions{DataPolicy: &SessionDataPolicy{Retention: "none"}, Labels: Labels{"team": "support"}}, From: "number", To: "+12025550123", CallPolicy: policy})
+	call := config.Call(CallOptions{CreateSessionOptions: CreateSessionOptions{GracefulStop: &GracefulStopOptions{Enabled: Bool(false)}, DataPolicy: &SessionDataPolicy{Retention: "none"}, Labels: Labels{"team": "support"}}, From: "number", To: "+12025550123", CallPolicy: policy})
 	policy.EndCall.OnUserRequest = false
 	if _, err := call.Start(context.Background()); err != nil {
 		t.Fatal(err)
@@ -180,6 +205,9 @@ func TestInlineAndSavedSessionsAfterSave(t *testing.T) {
 	}
 	if _, ok := bodies[2]["transport"].(map[string]any)["audio_scenario"]; ok {
 		t.Fatal("unexpected RTC default")
+	}
+	if bodies[1]["lifecycle"].(map[string]any)["graceful_stop"].(map[string]any)["enabled"] != false {
+		t.Fatal("explicit false lost")
 	}
 	for _, i := range []int{0, 2, 3} {
 		if _, ok := bodies[i]["data_policy"]; ok {

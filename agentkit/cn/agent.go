@@ -48,7 +48,6 @@ type (
 	McpServersItem                  = agentcore.McpServersItem
 	SilenceConfig                   = agentcore.SilenceConfig
 	SilenceAction                   = agentcore.SilenceAction
-	FarewellConfig                  = agentcore.FarewellConfig
 	ParametersDataChannel           = agentcore.ParametersDataChannel
 	LlmConfig                       = agentcore.LlmConfig
 	MllmConfig                      = agentcore.MllmConfig

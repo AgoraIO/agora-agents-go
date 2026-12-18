@@ -678,7 +678,7 @@ func TestSavedAgentCreateSessionUsesV3SessionLifecycle(t *testing.T) {
 				t.Fatalf("transport: %#v", transport)
 			}
 			lifecycle := body["lifecycle"].(map[string]any)
-			if lifecycle["idle_timeout_ms"] != float64(60000) || lifecycle["max_duration_ms"] != float64(120000) || lifecycle["graceful_stop"].(map[string]any)["timeout_ms"] != float64(5000) {
+			if lifecycle["idle_timeout_ms"] != float64(60000) || lifecycle["max_duration_ms"] != float64(120000) || lifecycle["graceful_stop"].(map[string]any)["timeout_ms"] != float64(5000) || lifecycle["graceful_stop"].(map[string]any)["enabled"] != true {
 				t.Fatalf("lifecycle unit conversion: %#v", lifecycle)
 			}
 			if body["data_policy"].(map[string]any)["retention"] != "none" {
@@ -713,7 +713,7 @@ func TestSavedAgentCreateSessionUsesV3SessionLifecycle(t *testing.T) {
 		IdleTimeout: &idle, MaxDuration: &max, Labels: map[string]string{"team": "support"},
 		IdempotencyKey: "session-key", Values: map[string]any{"customer": "Ada"},
 		Encryption: &RTCEncryption{Mode: "aes_128_gcm", Key: "encryption-key"}, AudioScenario: "chorus",
-		Geofence: &SessionGeofence{Area: "global", ExcludeArea: "india"}, GracefulStop: &GracefulStopOptions{Enabled: true, TimeoutMS: ptrInt(5000)},
+		Geofence: &SessionGeofence{Area: "global", ExcludeArea: "india"}, GracefulStop: &GracefulStopOptions{TimeoutMS: ptrInt(5000)},
 		DataPolicy: &SessionDataPolicy{Retention: "none"},
 	})
 	id, err := session.Start(context.Background())

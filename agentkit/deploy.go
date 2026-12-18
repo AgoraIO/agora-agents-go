@@ -67,22 +67,6 @@ type Inbound = v3.Inbound
 type InboundCallPolicy = v3.InboundCallPolicy
 type InboundEndCallPolicy = v3.InboundEndCallPolicy
 
-// toV3Session moves farewell configuration out of the inline agent payload.
-func (a *Agent) toV3Session() (v3.AgentCreate, error) {
-	if a == nil || a.base == nil {
-		return v3.AgentCreate{}, invalidV3("agentkit: agent config is required")
-	}
-	copyAgent := *a
-	copyBase := *a.base
-	if copyBase.Parameters != nil {
-		parameters := *copyBase.Parameters
-		parameters.FarewellConfig = nil
-		copyBase.Parameters = &parameters
-	}
-	copyAgent.base = &copyBase
-	return copyAgent.toV3("")
-}
-
 func WithVariable(name string, def VariableDefinition) AgentOption {
 	if err := validateVariable(name, def); err != nil {
 		panic(err)

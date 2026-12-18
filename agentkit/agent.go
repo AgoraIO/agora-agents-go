@@ -35,7 +35,6 @@ type SessionDataPolicy = v3.DataPolicy
 type McpServersItem = agentcore.McpServersItem
 type SilenceConfig = agentcore.SilenceConfig
 type SilenceAction = agentcore.SilenceAction
-type FarewellConfig = agentcore.FarewellConfig
 type ParametersDataChannel = agentcore.ParametersDataChannel
 type LlmConfig = agentcore.LlmConfig
 type MllmConfig = agentcore.MllmConfig
@@ -321,7 +320,11 @@ type CreateSessionOptions struct {
 }
 
 // GracefulStopOptions configures how long a stopped agent may finish speaking.
-type GracefulStopOptions = v3.GracefulStop
+// Omit the options to disable graceful stop. An empty options struct enables it.
+type GracefulStopOptions struct {
+	Enabled   *bool // Defaults to true. Set Bool(false) to disable explicitly.
+	TimeoutMS *int  // Defaults to 30000 on the server.
+}
 
 // CreateSession builds an ephemeral session from the configuration, even after Save.
 func (a *Agent) CreateSession(opts CreateSessionOptions) *AgentSession {

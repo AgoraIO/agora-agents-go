@@ -86,7 +86,7 @@ type AgentSession struct {
 	encryption        *v3.RTCEncryption
 	geofence          *v3.Geofence
 	audioScenario     string
-	gracefulStop      *GracefulStopOptions
+	gracefulStop      *v3.GracefulStop
 	dataPolicy        *v3.DataPolicy
 	enableStringUID   *bool
 	expiresIn         int  // Token lifetime in seconds (0 = use DefaultExpirySeconds)
@@ -180,7 +180,7 @@ func NewAgentSession(opts AgentSessionOptions) *AgentSession {
 		encryption:      cloneRTCEncryption(opts.Encryption),
 		geofence:        cloneGeofence(opts.Geofence),
 		audioScenario:   opts.AudioScenario,
-		gracefulStop:    cloneGracefulStop(opts.GracefulStop),
+		gracefulStop:    resolveGracefulStop(opts.GracefulStop),
 		dataPolicy:      cloneDataPolicy(opts.DataPolicy),
 		enableStringUID: cloneBoolPointer(opts.EnableStringUID),
 		expiresIn:       opts.ExpiresIn,
@@ -220,23 +220,6 @@ func newV3AgentSession(agent agentcore.AgentRuntime, client *AgoraClient, opts C
 		session.backend = sessionBackendV3Saved
 	}
 	session.savedAgentID = savedAgentID
-	if config, ok := agent.(*Agent); ok && config != nil && config.base != nil {
-		base := config.base
-		if base.Parameters != nil {
-			if session.gracefulStop == nil && base.Parameters.FarewellConfig != nil {
-				legacy := base.Parameters.FarewellConfig
-				graceful := &GracefulStopOptions{}
-				if legacy.GracefulEnabled != nil {
-					graceful.Enabled = *legacy.GracefulEnabled
-				}
-				if legacy.GracefulTimeoutSeconds != nil {
-					milliseconds := *legacy.GracefulTimeoutSeconds * 1000
-					graceful.TimeoutMS = &milliseconds
-				}
-				session.gracefulStop = graceful
-			}
-		}
-	}
 	if client == nil || client.Sessions == nil {
 		session.initErr = misconfiguredV3("agentkit: v3 sessions client is required")
 		return session
@@ -294,13 +277,14 @@ func cloneRTCEncryption(source *v3.RTCEncryption) *v3.RTCEncryption {
 	return &cloned
 }
 
-func cloneGracefulStop(source *GracefulStopOptions) *GracefulStopOptions {
+func resolveGracefulStop(source *GracefulStopOptions) *v3.GracefulStop {
 	if source == nil {
 		return nil
 	}
-	cloned := *source
-	cloned.TimeoutMS = cloneIntPointer(source.TimeoutMS)
-	return &cloned
+	return &v3.GracefulStop{
+		Enabled:   source.Enabled == nil || *source.Enabled,
+		TimeoutMS: cloneIntPointer(source.TimeoutMS),
+	}
 }
 
 func cloneDataPolicy(source *v3.DataPolicy) *v3.DataPolicy {
@@ -385,9 +369,7 @@ func (s *AgentSession) v3StartRequestParts() (v3.SessionTransport, *v3.SessionLi
 			milliseconds := *s.maxDuration * 1000
 			lifecycle.MaxDurationMS = &milliseconds
 		}
-		if s.gracefulStop != nil {
-			lifecycle.GracefulStop = cloneGracefulStop(s.gracefulStop)
-		}
+		lifecycle.GracefulStop = s.gracefulStop
 	}
 	if s.audioScenario != "" && s.audioScenario != "aiserver" && s.audioScenario != "chorus" {
 		return v3.SessionTransport{}, nil, nil, invalidV3("agentkit: AudioScenario must be aiserver or chorus")
@@ -437,10 +419,10 @@ func (s *AgentSession) startV3(ctx context.Context) (string, error) {
 		}, writeOptions)
 	} else {
 		config, ok := s.agent.(*Agent)
-		if !ok || config == nil {
+		if !ok || config == nil || config.base == nil {
 			err = invalidV3("agentkit: ephemeral v3 sessions require an Agent config")
 		} else {
-			storedShape, mapErr := config.toV3Session()
+			storedShape, mapErr := config.toV3("")
 			if mapErr != nil {
 				err = mapErr
 			} else {

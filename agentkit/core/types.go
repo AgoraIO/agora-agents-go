@@ -29,7 +29,6 @@ type SilenceAction string
 
 type SessionParams struct {
 	Speak              *SpeakConfig           `json:"speak,omitempty"`
-	FarewellConfig     *FarewellConfig        `json:"farewell_config,omitempty"`
 	DataChannel        *ParametersDataChannel `json:"data_channel,omitempty"`
 	EnableMetrics      *bool                  `json:"enable_metrics,omitempty"`
 	EnableErrorMessage *bool                  `json:"enable_error_message,omitempty"`
@@ -76,7 +75,6 @@ type (
 )
 
 type (
-	FarewellConfig        = Agora.StartAgentsRequestPropertiesParametersFarewellConfig
 	ParametersDataChannel = Agora.StartAgentsRequestPropertiesParametersDataChannel
 )
 

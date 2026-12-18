@@ -18,7 +18,7 @@ For string values with a finite set of options (e.g. `data_channel`, `sal_mode`)
 | `advancedFeatures` | `WithAdvancedFeatures` | Enable MLLM, RTM, SAL, tools |
 | `tools` | `WithTools` | Enable tool invocation for MCP servers and inline LLM tools |
 | `pipeline.silence_config` | `WithSilence` | Prompt the participant after silence |
-| `parameters` | `WithParameters` | Farewell config, data channel |
+| `parameters` | `WithParameters` | Data channel |
 | `failureMessage` | LLM/MLLM vendor option | Message spoken when LLM fails |
 | `MaxHistory` | LLM vendor option | Maximum recent messages in context, excluding agent instructions |
 | `fillerWords` | `WithFillerWords` | Filler words while waiting for LLM |
@@ -82,7 +82,7 @@ Note: Use `Agora.Bool(true)` for optional boolean fields — the API expects `*b
 
 ## Session Parameters
 
-Configure silence handling, farewell behavior, and data channel:
+Configure silence handling and the data channel.
 
 ```go
 agent := agentkit.NewAgent(client,
@@ -92,10 +92,6 @@ agent := agentkit.NewAgent(client,
         Content:   "I'm still here. Take your time.",
     }),
     agentkit.WithParameters(&agentkit.SessionParams{
-        FarewellConfig: &agentkit.FarewellConfig{
-            GracefulEnabled:        Agora.Bool(true),
-            GracefulTimeoutSeconds: Agora.Int(10),
-        },
         DataChannel: agentkit.DataChannelRtm.Ptr(),
     }),
 ).WithLlm(/* ... */).WithTts(/* ... */).WithStt(/* ... */)
@@ -176,12 +172,6 @@ func main() {
             TimeoutMs: 8000,
             Action:    agentkit.SilenceActionSpeak,
             Content:   "I'm listening.",
-        }),
-        agentkit.WithParameters(&agentkit.SessionParams{
-            FarewellConfig: &agentkit.FarewellConfig{
-                GracefulEnabled:        Agora.Bool(true),
-                GracefulTimeoutSeconds: Agora.Int(5),
-            },
         }),
         agentkit.WithFillerWords(&agentkit.FillerWordsConfig{
             Trigger: &agentkit.FillerWordsTrigger{ResponseWaitMs: 1500},
