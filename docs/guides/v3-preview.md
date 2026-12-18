@@ -27,7 +27,17 @@ Persist the returned `agent_session_id` separately from the saved agent ID. Read
 
 RTC sessions support token authentication. For phone calls, numbers and campaigns configure Basic authentication with `AppID, CustomerID, CustomerSecret` from the project and Agora Console RESTful API keys. The SDK enforces this policy before HTTP. Use a registered number ID for `from` and an E.164 destination for `to`. Omit RTC settings. Campaigns require a saved agent.
 
-The provisional contract supports cascaded pipelines. Realtime and MLLM builders and conversation controls remain pending confirmation. They cannot currently run on Platform sessions. Audit preset and pipeline IDs, speech controls, history and turn retrieval before switching.
+## Realtime sessions and preview access
+
+Use `WithMllm` with a single realtime vendor. AgentKit sets `pipeline.mode` to `realtime` and puts the provider under `pipeline.mllm`. Leave out the separate speech recognition, LLM, TTS, silence and cascaded turn settings. Set instructions and initial messages on the agent. Configure realtime voice detection on the vendor.
+
+The contract lists `openai`, `azure`, `gemini`, `vertexai`, `openai_gpt_live` and `xai`. Supply a secret reference for a saved agent. An ephemeral session also accepts a direct provider credential. Vertex AI takes either an API key or an ADC credential string. Azure requires a `wss://` resource URL. Gemini and Vertex AI use provider-managed endpoints.
+
+Gemini 4 Live and Gemini Live Translate require preview access and RTC. Check model access with your project administrator. For an assigned gateway, set `V3Options.BaseURL` on a separate client or set `AGORA_AGENTS_V3_BASE_URL` for the process. The client option takes precedence. Use an origin without a path. The global and Japan origins `https://agents.api.agora.io` and `https://jp.agents.api.agora.io` use `/v1/projects/{appid}`. Other origins use the preview path `/conversational-ai/v1/projects/{appid}`. Selecting a model never changes the gateway or adds a feature header.
+
+Define function tools and MCP servers directly on the model. Remove the old advanced-feature and tool switches. A session update can replace `agent.overrides.pipeline.mllm.messages` or `params`. Send the complete replacement for each field. To change model, credentials, endpoint, Vertex project or location, or translation settings, start a new session.
+
+Audit preset and pipeline IDs, speech controls, history and turn retrieval before switching.
 
 ## Move behavioral instructions to the agent
 
@@ -324,7 +334,7 @@ if err != nil { return err }
 
 `Save` without an ID POSTs a new agent. Save its returned ID: names are not unique upsert keys and agent POST has no supported idempotency key. `SavedAgent.Update` GETs the current ETag, then PATCHes. It sends recursive `null`s to clear readable stale fields, omitting server-owned IDs, timestamps, and resolved credential metadata. A 412 becomes `ErrPreconditionFailed` joined with the underlying `*v3.PreconditionFailedError`, so `errors.Is(err, v3.ErrPreconditionFailed)` and `errors.As(err, &apiErr)` also match; save does not retry the conflict automatically. See [Errors](#errors).
 
-For cascaded saves, an explicit `TurnDetection.Language` is preserved as `pipeline.asr.language`, taking precedence over the ASR vendor language as on v2. Otherwise the ASR vendor language is promoted to the block-level field, and Ares defaults to `en-US`. Without an explicit STT vendor, it uses the existing global `ares` default with managed credentials; endpoint availability remains a backend concern. The preview API supports cascading pipelines only; MLLM configurations cannot be saved or used with preview session features. Existing MLLM sessions remain supported through the original session API.
+For cascaded saves, an explicit `TurnDetection.Language` is preserved as `pipeline.asr.language`, taking precedence over the ASR vendor language as on v2. Otherwise the ASR vendor language is promoted to the block-level field, and Ares defaults to `en-US`. Without an explicit STT vendor, it uses the existing global `ares` default with managed credentials; endpoint availability remains a backend concern.
 
 Empty message content is valid. Variable descriptions allow up to 2000 Unicode characters.
 

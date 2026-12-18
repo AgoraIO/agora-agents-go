@@ -104,8 +104,7 @@ Panics if `Model` is empty. Panics if `APIKey` is empty unless `Model` is one of
 | `McpServers`      | `[]map[string]interface{}` | No       | —                                              | MCP servers exposed to the model |
 | `Tools`           | `[]*Agora.LlmTool`         | No       | —                                              | Inline REST tool definitions exposed to the model |
 
-`McpServers` and `Tools` define tools exposed to the model. Enable tool execution
-separately with `agentkit.WithTools(true)` or `agent.WithTools(true)`.
+`McpServers` and `Tools` define tools exposed to the model.
 
 ### NewAzureOpenAI
 
@@ -988,7 +987,7 @@ The SDK omits `params.alpha_selector` by default. Set `AlphaSelector` only when 
 | `ResponsesModel` | `string` | `params.responses_model`. Tool delegate model; provider default gpt-5.6-sol. |
 | `InterruptOnUserTurn` | `*bool` | `params.interrupt_on_user_turn`. Interrupt playback on caller speech; provider default false. |
 | `SessionParams` | `map[string]interface{}` | `params.session_params`. Unmodelled v3 session fields. Cannot override model, delegation, audio, instructions, prompt or input. |
-| `Tools` | `[]*Agora.LlmTool` | `mllm.tools`; inline REST tools exposed to GPT Live. Requires `WithTools(true)`. |
+| `Tools` | `[]*Agora.LlmTool` | `mllm.tools`; inline REST tools exposed to GPT Live. |
 | `McpServerConfigs` | `[]*Agora.McpServer` | `mllm.mcp_servers`; typed MCP servers exposed to GPT Live. Takes precedence over `McpServers`. |
 | `McpServers` | `[]map[string]interface{}` | Deprecated compatibility representation for `mllm.mcp_servers`; use `McpServerConfigs`. Missing transport defaults to `streamable_http`. |
 | `FailureMessage` | string | `mllm.failure_message` |

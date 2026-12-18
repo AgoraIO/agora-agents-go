@@ -217,9 +217,9 @@ func TestActualRealtimeVendorTurnDetection(t *testing.T) {
 	mode := Agora.MllmTurnDetectionMode("server_vad")
 	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token"})
 	a := NewAgent(c).WithInstructions("vendor instruction").WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{APIKey: "key", TurnDetection: &Agora.MllmTurnDetection{Mode: &mode}}))
-	_, err := a.toV3("Realtime")
-	if !errors.Is(err, ErrUnsupportedField) {
-		t.Fatalf("expected unsupported realtime preview pipeline: %v", err)
+	created, err := a.toV3("Realtime")
+	if err != nil || created.Pipeline.MLLM["turn_detection"].(map[string]any)["type"] != "server_vad" {
+		t.Fatalf("realtime VAD: %#v %v", created, err)
 	}
 	b := NewAgent(c).WithTurnDetection(&TurnDetectionConfig{StartOfSpeech: &StartOfSpeechConfig{Type: StartOfSpeechModeSemantic}})
 	if _, err = b.toV3("Default turn"); err != nil {
@@ -352,4 +352,38 @@ func TestV3SwitchFillerMode(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertJSONEqual(t, patch["filler_words"], `{"enabled":false,"content":{"mode":"generated","instructions":"Be brief.","phrases":null,"selection_rule":null}}`)
+}
+
+func TestRealtimeVendorProfiles(t *testing.T) {
+	key := SecretRef("prod", "key")
+	for _, vendor := range []interface{ ToConfig() map[string]interface{} }{
+		vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{APIKey: key}),
+		vendors.NewAzureOpenAIRealtime(vendors.AzureOpenAIRealtimeOptions{APIKey: key, URL: "wss://example.com/realtime"}),
+		vendors.NewGeminiLive(vendors.GeminiLiveOptions{APIKey: key}),
+		vendors.NewVertexAI(vendors.VertexAIOptions{ProjectID: "p", APIKey: key}),
+		vendors.NewVertexAI(vendors.VertexAIOptions{ProjectID: "p", ADCredentialsString: key}),
+		vendors.NewOpenAIGPTLive(vendors.OpenAIGPTLiveOptions{APIKey: key}),
+		vendors.NewXaiGrok(vendors.XaiGrokOptions{APIKey: key}),
+	} {
+		cfg := vendor.ToConfig()
+		stage, bad := convertModule("mllm", cfg)
+		if len(bad) > 0 || stage["vendor"] != cfg["vendor"] {
+			t.Fatalf("%s: %v", cfg["vendor"], bad)
+		}
+		fields := stage["credential"].(map[string]any)["fields"].(map[string]string)
+		if fields["api_key"] != key && fields["adc_credentials_string"] != key {
+			t.Fatal(stage)
+		}
+		params, _ := stage["params"].(map[string]any)
+		if params["model"] != nil || params["api_key"] != nil || params["adc_credentials_string"] != nil {
+			t.Fatal(params)
+		}
+		if (stage["vendor"] == "gemini" || stage["vendor"] == "vertexai") && stage["url"] != nil {
+			t.Fatal(stage)
+		}
+	}
+	patch := clearMissing(map[string]any{"llm": map[string]any{}, "tts": map[string]any{}}, map[string]any{"mode": "realtime"}, "pipeline")
+	if len(patch) != 1 {
+		t.Fatal(patch)
+	}
 }

@@ -1104,17 +1104,7 @@ func (s *AgentSession) Update(ctx context.Context, properties *Agora.UpdateAgent
 		if err != nil {
 			return err
 		}
-		s.mu.RLock()
-		id, status := s.agentID, s.status
-		s.mu.RUnlock()
-		if status != StatusRunning || id == "" {
-			return invalidV3f("cannot update v3 session in %s state", status)
-		}
-		if s.v3Sessions == nil {
-			return misconfiguredV3("agentkit: v3 sessions client is required")
-		}
-		_, err = s.v3Sessions.Update(ctx, id, patch)
-		return err
+		return s.updatePlatform(ctx, patch)
 	}
 	s.mu.RLock()
 	if s.status != StatusRunning {
@@ -1136,6 +1126,25 @@ func (s *AgentSession) Update(ctx context.Context, properties *Agora.UpdateAgent
 		AgentID:    s.agentID,
 		Properties: properties,
 	}, reqOpts...)
+	return err
+}
+
+// UpdateRealtime replaces the supplied realtime messages or provider parameters.
+func (s *AgentSession) UpdateRealtime(ctx context.Context, changes v3.SessionRealtimePatch) error {
+	return s.updatePlatform(ctx, v3.SessionPatch{Agent: &v3.SessionAgentPatch{Overrides: &v3.SessionAgentOverridesPatch{Pipeline: &v3.SessionPipelinePatch{MLLM: &changes}}}})
+}
+
+func (s *AgentSession) updatePlatform(ctx context.Context, patch v3.SessionPatch) error {
+	s.mu.RLock()
+	id, status := s.agentID, s.status
+	s.mu.RUnlock()
+	if status != StatusRunning || id == "" {
+		return invalidV3f("cannot update v3 session in %s state", status)
+	}
+	if s.v3Sessions == nil {
+		return misconfiguredV3("agentkit: v3 sessions client is required")
+	}
+	_, err := s.v3Sessions.Update(ctx, id, patch)
 	return err
 }
 
@@ -1176,8 +1185,13 @@ func sessionPatchFromLegacyProperties(properties *Agora.UpdateAgentsRequestPrope
 			patch.Agent = &v3.SessionAgentPatch{Overrides: overrides}
 		}
 	}
-	if properties.GetMllm() != nil {
-		return patch, invalidV3("agentkit: MLLM updates are not supported by the preview API")
+	if m := properties.GetMllm(); m != nil {
+		if properties.GetLlm() != nil {
+			return patch, invalidV3("choose either llm or mllm")
+		}
+		if params := m.GetParams(); params != nil {
+			patch.Agent = &v3.SessionAgentPatch{Overrides: &v3.SessionAgentOverridesPatch{Pipeline: &v3.SessionPipelinePatch{MLLM: &v3.SessionRealtimePatch{Params: &params}}}}
+		}
 	}
 	return patch, nil
 }

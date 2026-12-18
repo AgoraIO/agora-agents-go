@@ -1,7 +1,7 @@
 ---
 sidebar_position: 5
 title: Agent Builder Features
-description: Configure SAL, advanced features, filler words, and more.
+description: Configure tools, filler words, and more.
 ---
 
 # Agent Builder Features
@@ -14,8 +14,6 @@ The Agent builder supports many configuration options beyond the core LLM, TTS, 
 | Feature | Option / Method | Description |
 |---|---|---|
 | `sal` | `WithSalConfig` / `WithSal` | Selective Attention Locking — speaker recognition and noise suppression |
-| `advancedFeatures` | `WithAdvancedFeatures` | Enable MLLM, RTM, SAL, tools |
-| `tools` | `WithTools` | Enable tool invocation for MCP servers and inline LLM tools |
 | `pipeline.silence_config` | `WithSilence` | Prompt the participant after silence |
 | `failureMessage` | LLM/MLLM vendor option | Message spoken when LLM fails |
 | `MaxHistory` | LLM vendor option | Maximum recent messages in context, excluding agent instructions |
@@ -23,60 +21,9 @@ The Agent builder supports many configuration options beyond the core LLM, TTS, 
 
 Use `NewAgent(client, opts...)` for constructor options, or chain methods on an existing agent. All methods return a **new** `*Agent` (immutable).
 
-## SAL (Selective Attention Locking)
+## Tool configuration
 
-SAL helps the agent focus on the primary speaker and suppress background noise. Enable it via `WithAdvancedFeatures` and configure with `WithSal`:
-
-```go
-import (
-    Agora "github.com/AgoraIO/agora-agents-go/v2"
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit"
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-)
-
-agent := agentkit.NewAgent(client,
-    agentkit.WithAdvancedFeatures(&agentkit.AdvancedFeatures{
-        EnableSal: Agora.Bool(true),
-    }),
-    agentkit.WithSalConfig(&agentkit.SalConfig{
-        SalMode: agentkit.SalModeLocking.Ptr(),
-        SampleUrls: map[string]string{
-            "primary-speaker": "https://example.com/voiceprint.pcm",
-        },
-    }),
-).WithInstructions("You are a helpful assistant.").WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
-    APIKey:  "<key>",
-    BaseURL: "https://api.openai.com/v1/chat/completions",
-    Model:   "gpt-4o-mini",
-})).
-  WithTts(vendors.NewElevenLabsTTS(/* ... */)).
-  WithStt(vendors.NewDeepgramSTT(/* ... */))
-```
-
-`SalMode` can be `agentkit.SalModeLocking` or `agentkit.SalModeRecognition`.
-
-## Advanced Features
-
-Enable MLLM, RTM, SAL, or tools:
-
-```go
-// MLLM mode (see mllm-flow guide)
-agent := agentkit.NewAgent(client).WithMllm(/* ... */)
-
-// RTM signaling for custom data delivery
-agent := agentkit.NewAgent(client,
-    agentkit.WithAdvancedFeatures(&agentkit.AdvancedFeatures{
-        EnableRtm: Agora.Bool(true),
-    }),
-)
-
-// Enable tool invocation via MCP servers or inline LLM tools
-agent := agentkit.NewAgent(client,
-    agentkit.WithTools(true),
-)
-```
-
-Note: Use `Agora.Bool(true)` for optional boolean fields — the API expects `*bool`.
+Pass inline function tools and MCP servers to the LLM or realtime vendor. AgentKit sends them with the model. The platform enables client signaling automatically. SAL has a dedicated configuration helper, but the current v3 contract has no SAL field.
 
 ## Silence handling
 
@@ -130,7 +77,6 @@ Read back configuration via getter methods:
 agent := agentkit.NewAgent(client)
 
 agent.Sal()            // *SalConfig
-agent.AdvancedFeatures()
 agent.FillerWords()
 ```
 
@@ -159,9 +105,6 @@ func main() {
     })
 
     agent := agentkit.NewAgent(client,
-        agentkit.WithAdvancedFeatures(&agentkit.AdvancedFeatures{
-            EnableRtm: Agora.Bool(true),
-        }),
         agentkit.WithSilence(agentkit.SilenceConfig{
             TimeoutMs: 8000,
             Action:    agentkit.SilenceActionSpeak,

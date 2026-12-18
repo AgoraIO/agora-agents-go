@@ -72,7 +72,6 @@ type BaseAgent struct {
 	TurnDetection            *TurnDetectionConfig
 	GreetingOptions          GreetingOptions
 	Sal                      *SalConfig
-	AdvancedFeatures         *AdvancedFeatures
 	FillerWords              *FillerWordsConfig
 	Variables                map[string]VariableDefinition
 }
@@ -175,21 +174,6 @@ func WithSalConfig(sal *SalConfig) AgentOption {
 	}
 }
 
-func WithAdvancedFeatures(af *AdvancedFeatures) AgentOption {
-	return func(a *BaseAgent) {
-		a.AdvancedFeatures = af
-	}
-}
-
-func WithTools(enabled bool) AgentOption {
-	return func(a *BaseAgent) {
-		if a.AdvancedFeatures == nil {
-			a.AdvancedFeatures = &AdvancedFeatures{}
-		}
-		a.AdvancedFeatures.EnableTools = &enabled
-	}
-}
-
 func WithFillerWords(fw *FillerWordsConfig) AgentOption {
 	return func(a *BaseAgent) {
 		a.FillerWords = fw
@@ -232,12 +216,6 @@ func (a *BaseAgent) ApplyMLLMConfig(cfg map[string]interface{}) *BaseAgent {
 	clone.MLLM = CloneConfig(cfg)
 	if clone.MLLM != nil {
 		clone.MLLM["enable"] = true
-	}
-	if clone.AdvancedFeatures != nil {
-		clone.AdvancedFeatures.EnableMllm = nil
-		if clone.AdvancedFeatures.EnableRtm == nil && clone.AdvancedFeatures.EnableSal == nil && clone.AdvancedFeatures.EnableTools == nil {
-			clone.AdvancedFeatures = nil
-		}
 	}
 	return clone
 }

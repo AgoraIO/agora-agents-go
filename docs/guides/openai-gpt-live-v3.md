@@ -9,66 +9,40 @@ live := vendors.NewOpenAIGPTLive(vendors.OpenAIGPTLiveOptions{
     APIKey: openaiKey,
     Voice: "cedar",
     ToolEnabled: &toolsEnabled,
-    Tools: []*Agora.LlmTool{{
-        Function: &Agora.LlmToolFunction{Name: "lookup"},
-        Server: &Agora.LlmToolServer{
-            Method: Agora.LlmToolServerMethodPost,
-            URL: "https://tools.example/lookup",
-        },
-    }},
     McpServerConfigs: []*Agora.McpServer{{
-        Name: "catalog",
+        Name: "lookup",
         Endpoint: "https://tools.example/mcp",
     }},
 })
 agent := agentkit.NewAgent(client).WithInstructions("You are a helpful assistant. Keep responses concise.").WithMllm(live)
-// Enable advanced_features.enable_tools with WithTools(true).
 ```
-
-Set REST tools and typed MCP servers on `OpenAIGPTLiveOptions`; they serialize as `mllm.tools` and `mllm.mcp_servers`. The deprecated map-based `McpServers` option remains supported for compatibility, while `McpServerConfigs` takes precedence when both are set. Enable `advanced_features.enable_tools` with the existing tools builder. To advertise graph tools to GPT Live, also set `ToolEnabled` to true.
 
 ## Request placement
 
-GPT Live places MCP at `properties.mllm.mcp_servers` and the tool gate at `properties.advanced_features.enable_tools`.
+The following fragment shows a saved agent using an MCP server. Supply the key through a secret reference. An ephemeral session can also use the key directly.
 
 ```json
 {
-  "properties": {
+  "pipeline": {
+    "mode": "realtime",
     "mllm": {
-      "enable": true,
       "vendor": "openai_gpt_live",
-      "api_key": "<openai-api-key>",
-      "url": "wss://api.openai.com/v1/live/sessions",
-      "params": {
-        "model": "gpt-live-1",
-        "voice": "cedar",
-        "tool_enabled": true
-      },
-      "tools": [{
-        "function": {"name": "lookup"},
-        "server": {
-          "method": "POST",
-          "url": "https://tools.example/lookup"
-        }
-      }],
+      "model": "gpt-live-1",
+      "credential": {"mode": "byok", "fields": {"api_key": "$secrets.prod.openai"}},
+      "params": {"voice": "cedar", "tool_enabled": true},
       "mcp_servers": [{
-        "name": "catalog",
+        "name": "lookup",
         "endpoint": "https://tools.example/mcp",
         "transport": "streamable_http"
       }]
-    },
-    "advanced_features": {"enable_tools": true}
+    }
   }
 }
 ```
 
-This fragment omits the normal name, channel, token and UID fields populated by the SDK session. GPT Live sessions use the same production regional routing as other GA vendors and do not send an `agora-feature` gate.
-
-The SDK omits `AlphaSelector` by default. Set it only when a future preview contract requires an `OpenAI-Alpha` selector.
-
 ## Silence and backend rollout
 
-Use `WithSilence` for cascaded agents. The SDK does not currently support starting GPT Live realtime pipelines through the v3 API.
+Use `WithSilence` for cascaded agents. GPT Live handles endpointing internally.
 
 ## Advanced options
 

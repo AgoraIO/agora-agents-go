@@ -250,7 +250,7 @@ func TestSessionTransportRTCUIDAndTelephonyVariants(t *testing.T) {
 func strPtr(s string) *string { return &s }
 func intPtrTest(n int) *int   { return &n }
 
-func TestPreviewRejectsRealtimePipelineBeforeHTTP(t *testing.T) {
+func TestPreviewRejectsIncompleteRealtimeBeforeHTTP(t *testing.T) {
 	calls := 0
 	c := NewClient("app", option.WithHTTPClient(httpFunc(func(*http.Request) (*http.Response, error) {
 		calls++
@@ -262,28 +262,12 @@ func TestPreviewRejectsRealtimePipelineBeforeHTTP(t *testing.T) {
 	if _, err := c.Sessions.StartEphemeral(context.Background(), SessionStartEphemeralRequest{Agent: EphemeralAgent{Pipeline: &Pipeline{Mode: "realtime"}}}); err == nil {
 		t.Fatal("realtime ephemeral accepted")
 	}
-	for _, pipeline := range []any{
-		map[string]any{"mode": "realtime"},
-		map[string]any{"mllm": map[string]any{"vendor": "openai"}},
-		map[string]any{"mllm": nil},
-		json.RawMessage(`{"mllm":{"vendor":"openai"}}`),
-	} {
-		if _, err := c.Agents.Update(context.Background(), "id", "etag", AgentPatch{"pipeline": pipeline}); err == nil {
-			t.Fatalf("removed pipeline accepted: %#v", pipeline)
-		}
-	}
 	if calls != 0 {
-		t.Fatalf("made %d HTTP calls", calls)
+		t.Fatalf("sent invalid requests: %d", calls)
 	}
-	for _, input := range []string{`{"mode":"realtime"}`, `{"mllm":{}}`, `{"mllm":null}`} {
-		var pipeline Pipeline
-		if err := json.Unmarshal([]byte(input), &pipeline); err == nil {
-			t.Fatalf("removed pipeline silently decoded: %s", input)
-		}
-		var patch SessionPipelinePatch
-		if err := json.Unmarshal([]byte(input), &patch); err == nil {
-			t.Fatalf("removed session patch silently decoded: %s", input)
-		}
+	var pipeline Pipeline
+	if err := json.Unmarshal([]byte(`{"mode":"realtime","mllm":{"vendor":"openai"},"llm":{"vendor":"openai"}}`), &pipeline); err != nil || pipeline.MLLM == nil || pipeline.LLM == nil {
+		t.Fatalf("lost saved profiles: %#v %v", pipeline, err)
 	}
 }
 

@@ -774,13 +774,13 @@ func TestAgentSessionUpdateUsesLimitedV3Patch(t *testing.T) {
 	}
 }
 
-func TestV3UpdateRejectsMLLMParams(t *testing.T) {
+func TestV3UpdateMLLMParams(t *testing.T) {
 	properties := &Agora.UpdateAgentsRequestProperties{}
 	mllm := &Agora.UpdateAgentsRequestPropertiesMllm{}
 	mllm.SetParams(map[string]interface{}{"temperature": 0.2})
 	properties.SetMllm(mllm)
-	if _, err := sessionPatchFromLegacyProperties(properties); err == nil {
-		t.Fatal("MLLM update should fail before HTTP")
+	if patch, err := sessionPatchFromLegacyProperties(properties); err != nil || (*patch.Agent.Overrides.Pipeline.MLLM.Params)["temperature"] != 0.2 {
+		t.Fatal("missing MLLM update")
 	}
 	bad := &Agora.UpdateAgentsRequestPropertiesLlm{}
 	bad.SetSystemMessages([]map[string]interface{}{{"role": "user", "content": "hi", "name": "unsupported"}})
@@ -1288,30 +1288,43 @@ func TestAppCredentialSignerPreservesCaseVariantExplicitToken(t *testing.T) {
 	}
 }
 
-func TestPreviewRejectsMLLMBeforeHTTPAndKeepsLegacyConfig(t *testing.T) {
+func TestRealtimeSavedAndInline(t *testing.T) {
 	calls := 0
-	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(*http.Request) (*http.Response, error) {
+	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", V3: &V3Options{BaseURL: "https://agents.api.agora.io"}, HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
 		calls++
-		return nil, errors.New("unexpected request")
-	})})
-	config := NewAgent(c).WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{APIKey: "key"}))
-	if _, err := config.Save(context.Background(), SaveOptions{Name: "Realtime"}); !errors.Is(err, ErrUnsupportedField) {
-		t.Fatalf("save: %v", err)
-	}
-	for _, opts := range []CreateSessionOptions{
-		{Channel: "test", RemoteUIDs: []string{"2"}, IdempotencyKey: "preview"},
-		{Channel: "test", RemoteUIDs: []string{"2"}, Values: map[string]any{"name": "test"}},
-	} {
-		if _, err := config.CreateSession(opts).Start(context.Background()); !errors.Is(err, ErrUnsupportedField) {
-			t.Fatalf("ephemeral start: %v", err)
+		var payload map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			t.Fatal(err)
 		}
+		if r.URL.Host != "agents.api.agora.io" {
+			t.Fatal(r.URL)
+		}
+		key := "$secrets.prod.key"
+		if r.URL.Path == "/v1/projects/app/sessions/ephemeral" {
+			payload = payload["agent"].(map[string]any)
+			key = "inline"
+		} else if r.URL.Path != "/v1/projects/app/agents" {
+			t.Fatal(r.URL)
+		}
+		pipeline := payload["pipeline"].(map[string]any)
+		stage := pipeline["mllm"].(map[string]any)
+		if pipeline["mode"] != "realtime" || stage["enable"] != nil || stage["api_key"] != nil || stage["credential"].(map[string]any)["fields"].(map[string]any)["api_key"] != key {
+			t.Fatalf("pipeline: %#v", pipeline)
+		}
+		if calls == 1 {
+			return v3Reply(201, `{"agent_id":"a","agent_name":"test","create_ts":1,"update_ts":1}`, "etag"), nil
+		}
+		return v3Reply(200, `{"agent_session_id":"s","status":"RUNNING","create_ts":1}`, ""), nil
+	})})
+	a := NewAgent(c).WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{APIKey: "inline"}))
+	if _, err := a.Save(context.Background(), SaveOptions{Name: "test"}); err == nil || calls != 0 {
+		t.Fatal("saved raw key")
 	}
-	if calls != 0 {
-		t.Fatalf("preview made %d requests", calls)
+	if _, err := a.WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{APIKey: SecretRef("prod", "key")})).Save(context.Background(), SaveOptions{Name: "test"}); err != nil {
+		t.Fatal(err)
 	}
-	properties, err := config.ToPropertiesMap(basePropertiesOpts())
-	if err != nil || properties["mllm"] == nil {
-		t.Fatalf("legacy config changed: %v %#v", err, properties)
+	if _, err := a.CreateSession(CreateSessionOptions{Channel: "room", AgentUID: "1", Token: "rtc", RemoteUIDs: []string{"2"}}).Start(context.Background()); err != nil || calls != 2 {
+		t.Fatalf("start: %v calls=%d", err, calls)
 	}
 }
 

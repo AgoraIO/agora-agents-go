@@ -1,6 +1,6 @@
 # Conversational AI v3 API preview
 
-The preview API supports cascaded ASR/LLM/TTS pipelines only. MLLM saves, ephemeral preview sessions, and preview session updates are rejected locally. Existing MLLM vendor builders and original session operations remain available.
+Saved agents and ephemeral sessions support cascaded and BYOK realtime pipelines. Gemini 4 Live and Gemini Live Translate require preview access and RTC.
 
 This checkout adds handwritten Go resources for saved agents, secrets, project numbers, sessions, and campaigns, with AgentKit save/session workflows. Session updates support the documented token, message, and LLM params patch fields. Saved-agent BYOK credentials use secret references; ephemeral sessions also accept direct credential values.
 

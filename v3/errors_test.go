@@ -55,8 +55,12 @@ func TestValidationErrorsAreReturnedBeforeHTTP(t *testing.T) {
 		"empty agent ID": func() error { _, err := c.Agents.Get(ctx, ""); return err },
 		"dot segment":    func() error { _, err := c.Numbers.Get(ctx, ".."); return err },
 		"missing ETag":   func() error { _, err := c.Agents.Update(ctx, "a1", "", AgentPatch{}); return err },
-		"mllm pipeline": func() error {
-			_, err := c.Agents.Update(ctx, "a1", "e1", AgentPatch{"pipeline": map[string]any{"mllm": map[string]any{}}})
+		"raw MLLM key": func() error {
+			_, err := c.Agents.Update(ctx, "a1", "e1", AgentPatch{"pipeline": map[string]any{"mllm": map[string]any{"credential": map[string]any{"fields": map[string]string{"api_key": "raw"}}}}})
+			return err
+		},
+		"unknown pipeline": func() error {
+			_, err := c.Agents.Update(ctx, "a1", "e1", AgentPatch{"pipeline": map[string]any{"mode": "unknown"}})
 			return err
 		},
 		"bad pipeline type": func() error { _, err := c.Agents.Update(ctx, "a1", "e1", AgentPatch{"pipeline": "x"}); return err },

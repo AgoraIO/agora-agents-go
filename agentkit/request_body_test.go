@@ -547,8 +547,7 @@ func TestRequestBodyScenario8dMLLMTools(t *testing.T) {
 			APIKey:     "realtime-key",
 			Tools:      []*Agora.LlmTool{tool},
 			McpServers: []*Agora.McpServer{server},
-		})).
-		WithTools(true)
+		}))
 
 	properties, err := agent.ToPropertiesMap(basePropertiesOpts())
 	require.NoError(t, err)
@@ -556,8 +555,6 @@ func TestRequestBodyScenario8dMLLMTools(t *testing.T) {
 	mllm := properties["mllm"].(map[string]interface{})
 	assert.Equal(t, []*Agora.LlmTool{tool}, mllm["tools"])
 	assert.Equal(t, []*Agora.McpServer{server}, mllm["mcp_servers"])
-	advancedFeatures := properties["advanced_features"].(map[string]interface{})
-	assert.Equal(t, true, advancedFeatures["enable_tools"])
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

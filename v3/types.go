@@ -80,10 +80,11 @@ type Credential struct {
 	Fields map[string]string `json:"fields,omitempty"`
 }
 
-// Pipeline holds the cascaded preview pipeline and its provider modules. Extra
+// Pipeline holds the cascaded or realtime pipeline and its provider modules. Extra
 // provider-specific fields can be supplied in the maps without losing typing
 // of the stable top-level shape.
 type Pipeline struct {
+	MLLM          map[string]any `json:"mllm,omitempty"`
 	Mode          string         `json:"mode"`
 	ASR           map[string]any `json:"asr,omitempty"`
 	LLM           map[string]any `json:"llm,omitempty"`
@@ -254,8 +255,15 @@ type SessionAgentOverridesPatch struct {
 	Messages *[]Message            `json:"messages,omitempty"`
 	Pipeline *SessionPipelinePatch `json:"pipeline,omitempty"`
 }
+
+// SessionRealtimePatch distinguishes omitted fields from empty replacements.
+type SessionRealtimePatch struct {
+	Params   *map[string]any `json:"params,omitempty"`
+	Messages *[]Message      `json:"messages,omitempty"`
+}
 type SessionPipelinePatch struct {
-	LLM *SessionModulePatch `json:"llm,omitempty"`
+	MLLM *SessionRealtimePatch `json:"mllm,omitempty"`
+	LLM  *SessionModulePatch   `json:"llm,omitempty"`
 }
 type SessionModulePatch struct {
 	Params map[string]any `json:"params"`

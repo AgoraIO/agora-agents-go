@@ -315,14 +315,6 @@ func TestAzureOpenAIRealtimeValidation(t *testing.T) {
 			},
 			wantPanic: "AzureOpenAIRealtime requires URL",
 		},
-		{
-			name: "turn detection required",
-			opts: AzureOpenAIRealtimeOptions{
-				APIKey: "azure-key",
-				URL:    "wss://azure.example/realtime",
-			},
-			wantPanic: "AzureOpenAIRealtime requires TurnDetection",
-		},
 	}
 
 	for _, tt := range tests {

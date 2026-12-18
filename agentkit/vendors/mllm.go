@@ -312,9 +312,6 @@ func NewAzureOpenAIRealtime(opts AzureOpenAIRealtimeOptions) *AzureOpenAIRealtim
 	if opts.URL == "" {
 		panic("AzureOpenAIRealtime requires URL")
 	}
-	if opts.TurnDetection == nil {
-		panic("AzureOpenAIRealtime requires TurnDetection")
-	}
 	return &AzureOpenAIRealtime{options: opts}
 }
 
@@ -332,10 +329,12 @@ func (a *AzureOpenAIRealtime) ToConfig() map[string]interface{} {
 	}
 
 	config := map[string]interface{}{
-		"vendor":         "azure",
-		"api_key":        a.options.APIKey,
-		"url":            a.options.URL,
-		"turn_detection": a.options.TurnDetection,
+		"vendor":  "azure",
+		"api_key": a.options.APIKey,
+		"url":     a.options.URL,
+	}
+	if a.options.TurnDetection != nil {
+		config["turn_detection"] = a.options.TurnDetection
 	}
 	if params != nil {
 		config["params"] = params
@@ -536,6 +535,7 @@ func (g *GeminiLive) ToConfig() map[string]interface{} {
 }
 
 type VertexAIOptions struct {
+	APIKey              string
 	ProjectID           string
 	Location            string
 	Model               string
@@ -566,8 +566,8 @@ func NewVertexAI(opts VertexAIOptions) *VertexAI {
 	if opts.ProjectID == "" {
 		panic("VertexAI requires ProjectID")
 	}
-	if opts.ADCredentialsString == "" {
-		panic("VertexAI requires ADCredentialsString")
+	if (opts.ADCredentialsString == "") == (opts.APIKey == "") {
+		panic("VertexAI requires exactly one of ADCredentialsString or APIKey")
 	}
 	if opts.Location == "" {
 		opts.Location = "us-central1"
@@ -584,9 +584,6 @@ func (v *VertexAI) ToConfig() map[string]interface{} {
 		params[k] = val
 	}
 	params["model"] = v.options.Model
-	params["project_id"] = v.options.ProjectID
-	params["location"] = v.options.Location
-	params["adc_credentials_string"] = v.options.ADCredentialsString
 	if v.options.Voice != "" {
 		params["voice"] = v.options.Voice
 	}
@@ -607,7 +604,11 @@ func (v *VertexAI) ToConfig() map[string]interface{} {
 	}
 	params["project_id"] = v.options.ProjectID
 	params["location"] = v.options.Location
-	params["adc_credentials_string"] = v.options.ADCredentialsString
+	if v.options.APIKey != "" {
+		params["api_key"] = v.options.APIKey
+	} else {
+		params["adc_credentials_string"] = v.options.ADCredentialsString
+	}
 
 	config := map[string]interface{}{
 		"vendor": "vertexai",

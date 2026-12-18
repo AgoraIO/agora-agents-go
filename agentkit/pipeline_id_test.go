@@ -125,13 +125,11 @@ func TestPipelineIDAllowsMultipleOverridesWithoutASR(t *testing.T) {
 }
 
 func TestAgentPipelineIDSurvivesBuilderClone(t *testing.T) {
-	agent := NewAgent(testAgoraClient(), WithPipelineID("studio-pipeline-id")).WithTools(true)
+	agent := NewAgent(testAgoraClient(), WithPipelineID("studio-pipeline-id")).WithInstructions("Hello")
 
 	assert.Equal(t, "studio-pipeline-id", agent.PipelineID())
 	payload := startPipelineIDSession(t, agent, basePipelineSessionOptions())
 
 	assert.Equal(t, "studio-pipeline-id", payload["pipeline_id"])
-	properties := payload["properties"].(map[string]interface{})
-	advancedFeatures := properties["advanced_features"].(map[string]interface{})
-	assert.Equal(t, true, advancedFeatures["enable_tools"])
+	assert.NotContains(t, payload["properties"], "advanced_features")
 }

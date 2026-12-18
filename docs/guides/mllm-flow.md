@@ -6,14 +6,16 @@ description: Use multimodal models (OpenAI Realtime, Gemini Live) for real-time 
 
 # MLLM Flow (Multimodal)
 
+For v3, use OpenAI Realtime, Azure OpenAI, Gemini Live, Vertex AI, OpenAI GPT Live or xAI. Qwen Omni is outside this platform contract. Gemini 4 Live and Gemini Live Translate require RTC and preview access.
+
 The MLLM flow uses a single multimodal model to process audio input and generate audio output directly, bypassing the ASR -> LLM -> TTS chain. This provides lower latency and more natural conversational behavior.
 
 ## Enabling MLLM Mode
 
-Call `WithMllm(vendor)` to enable MLLM mode. The builder sets `mllm.enable = true` automatically. Use `agentkit` plus `agentkit/vendors` for global providers, and `agentkit/cn` plus `agentkit/cn/vendors` for mainland China Qwen Omni.
+Call `WithMllm(vendor)` to enable MLLM mode. The builder selects the realtime pipeline. Use `agentkit` plus `agentkit/vendors` for global providers, and `agentkit/cn` plus `agentkit/cn/vendors` for mainland China Qwen Omni.
 
 Every MLLM vendor option accepts typed `Tools` and `McpServers`. They serialize at
-`mllm.tools` and `mllm.mcp_servers`; enable their execution with `WithTools(true)`.
+`mllm.tools` and `mllm.mcp_servers`
 
 ```go
 agent := agentkit.NewAgent(client).WithMllm(vendor)

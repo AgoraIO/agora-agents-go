@@ -55,9 +55,8 @@ type TurnInterruption struct {
 type StartOfSpeechMode string
 type EndOfSpeechMode string
 type (
-	SalConfig        = Agora.StartAgentsRequestPropertiesSal
-	SalMode          = Agora.StartAgentsRequestPropertiesSalSalMode
-	AdvancedFeatures = Agora.StartAgentsRequestPropertiesAdvancedFeatures
+	SalConfig = Agora.StartAgentsRequestPropertiesSal
+	SalMode   = Agora.StartAgentsRequestPropertiesSalSalMode
 )
 
 type (

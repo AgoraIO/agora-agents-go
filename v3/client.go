@@ -32,11 +32,12 @@ type Client struct {
 	shared    *transport
 }
 type transport struct {
-	appID     string
-	baseURL   string
-	originErr error
-	options   *core.RequestOptions
-	caller    *internal.Caller
+	appID       string
+	baseURL     string
+	versionPath string
+	originErr   error
+	options     *core.RequestOptions
+	caller      *internal.Caller
 }
 
 func (t *transport) forLatestRead() *transport {
@@ -79,7 +80,11 @@ func NewClient(appID string, opts ...option.RequestOption) *Client {
 	if parseErr != nil || parsedBase == nil || (parsedBase.Scheme != "http" && parsedBase.Scheme != "https") || parsedBase.Host == "" || (parsedBase.Path != "" && parsedBase.Path != "/") || parsedBase.RawQuery != "" || parsedBase.ForceQuery || parsedBase.Fragment != "" || strings.Contains(base, "#") || parsedBase.User != nil {
 		originErr = &ConfigurationError{Message: "v3: base URL must be an http(s) origin without credentials, path, query, or fragment"}
 	}
-	t := &transport{appID: appID, baseURL: base, originErr: originErr, options: o, caller: internal.NewCaller(&internal.CallerParams{Client: o.HTTPClient, MaxAttempts: o.MaxAttempts})}
+	versionPath := apiVersionPath
+	if parsedBase != nil && (parsedBase.Hostname() == "agents.api.agora.io" || parsedBase.Hostname() == "jp.agents.api.agora.io") {
+		versionPath = "/v1/projects/"
+	}
+	t := &transport{versionPath: versionPath, appID: appID, baseURL: base, originErr: originErr, options: o, caller: internal.NewCaller(&internal.CallerParams{Client: o.HTTPClient, MaxAttempts: o.MaxAttempts})}
 	return &Client{Agents: &AgentsClient{t}, Secrets: &SecretsClient{t}, Numbers: &NumbersClient{t}, Sessions: &SessionsClient{t}, Campaigns: &CampaignsClient{t}, shared: t}
 }
 
@@ -106,7 +111,7 @@ func (t *transport) path(resource string, ids ...string) (string, error) {
 		// client configuration problem rather than a bad request.
 		return "", &ConfigurationError{Message: err.(*ValidationError).Message}
 	}
-	u := t.baseURL + apiVersionPath + a + "/" + resource
+	u := t.baseURL + t.versionPath + a + "/" + resource
 	for _, id := range ids {
 		p, e := segment(id, "resource ID")
 		if e != nil {
@@ -126,7 +131,7 @@ func (t *transport) call(ctx context.Context, method, path string, query url.Val
 	base := t.options.ToHeader()
 	base = internal.MergeHeaders(base, headers)
 	if !strings.HasPrefix(strings.ToLower(base.Get("Authorization")), "basic ") {
-		resource := strings.TrimPrefix(path, t.baseURL+apiVersionPath+url.PathEscape(t.appID)+"/")
+		resource := strings.TrimPrefix(path, t.baseURL+t.versionPath+url.PathEscape(t.appID)+"/")
 		resource, _, _ = strings.Cut(resource, "/")
 		pstn := resource == "numbers" || resource == "campaigns"
 		switch request := body.(type) {
@@ -259,7 +264,7 @@ func response[T any](r Response[any], body T) *Response[T] {
 type AgentsClient struct{ t *transport }
 
 func (c *AgentsClient) Create(ctx context.Context, body AgentCreate) (*Response[Agent], error) {
-	if err := validatePreviewPipeline(body.Pipeline); err != nil {
+	if err := validateCreatePipeline(body.Pipeline, true); err != nil {
 		return nil, err
 	}
 	p, e := c.t.path("agents")
@@ -299,7 +304,7 @@ func (c *AgentsClient) Get(ctx context.Context, id string) (*Response[Agent], er
 	return response(r, out), nil
 }
 func (c *AgentsClient) Update(ctx context.Context, id, ifMatch string, patch AgentPatch) (*Response[Agent], error) {
-	if err := validatePreviewPipeline(patch["pipeline"]); err != nil {
+	if err := validateSavedPipelinePatch(patch["pipeline"]); err != nil {
 		return nil, err
 	}
 	if e := requiredETag(ifMatch); e != nil {
@@ -698,7 +703,21 @@ func (c *SessionsClient) Update(ctx context.Context, id string, patch SessionPat
 		return nil, invalid("v3: session update token must be non-empty")
 	}
 	if patch.Agent != nil && patch.Agent.Overrides != nil && patch.Agent.Overrides.Pipeline != nil {
-		if module := patch.Agent.Overrides.Pipeline.LLM; module != nil {
+		pipeline := patch.Agent.Overrides.Pipeline
+		if m := pipeline.MLLM; m != nil {
+			if pipeline.LLM != nil {
+				return nil, invalid("v3: choose either llm or mllm")
+			}
+			if m.Params != nil {
+				for k := range *m.Params {
+					switch strings.ToLower(k) {
+					case "model", "api_key", "credential", "adc_credentials_string", "location", "project_id", "translate_to", "echo_target_language", "url", "base_url", "api_base_url", "endpoint":
+						return nil, invalid("v3: immutable realtime parameter")
+					}
+				}
+			}
+		}
+		if module := pipeline.LLM; module != nil {
 			for key := range module.Params {
 				switch strings.ToLower(key) {
 				case "url", "base_url", "api_base_url", "endpoint":
@@ -759,7 +778,7 @@ func (c *SessionsClient) Start(ctx context.Context, body SessionStartRequest, op
 
 // StartEphemeral creates a running session from an inline, unsaved agent.
 func (c *SessionsClient) StartEphemeral(ctx context.Context, body SessionStartEphemeralRequest, opts ...SessionWriteOptions) (*Response[Session], error) {
-	if err := validatePreviewPipeline(body.Agent.Pipeline); err != nil {
+	if err := validateCreatePipeline(body.Agent.Pipeline, false); err != nil {
 		return nil, err
 	}
 	if len(opts) > 1 {
@@ -984,16 +1003,79 @@ func validatePreviewPipeline(value any) error {
 	if err := json.Unmarshal(encoded, &pipeline); err != nil {
 		return &ValidationError{Message: "v3: pipeline must be a JSON object", Err: err}
 	}
-	if _, ok := pipeline["mllm"]; ok {
-		return invalid("v3: MLLM is not supported by the preview API")
-	}
 	if raw, ok := pipeline["mode"]; ok && string(raw) != "null" {
 		var mode string
 		if err := json.Unmarshal(raw, &mode); err != nil {
 			return &ValidationError{Message: "v3: preview pipeline mode must be a string", Err: err}
 		}
-		if mode != "cascaded" {
-			return invalid("v3: preview pipeline mode must be cascaded")
+		if mode != "cascaded" && mode != "realtime" {
+			return invalid("v3: preview pipeline mode must be cascaded or realtime")
+		}
+	}
+	return nil
+}
+
+func validateCreatePipeline(p *Pipeline, saved bool) error {
+	if p == nil || (p.Mode != "realtime" && p.MLLM == nil) {
+		return validatePreviewPipeline(p)
+	}
+	if p.Mode != "realtime" || p.ASR != nil || p.LLM != nil || p.TTS != nil || p.TurnDetection != nil || p.SilenceConfig != nil {
+		return invalid("v3: invalid realtime pipeline")
+	}
+	switch p.MLLM["vendor"] {
+	case "openai", "azure", "gemini", "vertexai", "openai_gpt_live", "xai":
+	default:
+		return invalid("v3: invalid MLLM vendor")
+	}
+	var cred struct {
+		Mode   string
+		Fields map[string]string
+	}
+	b, err := json.Marshal(p.MLLM["credential"])
+	if err != nil || json.Unmarshal(b, &cred) != nil || cred.Mode != "byok" || len(cred.Fields) != 1 || (cred.Fields["api_key"] == "" && (p.MLLM["vendor"] != "vertexai" || cred.Fields["adc_credentials_string"] == "")) {
+		return invalid("v3: invalid MLLM credential")
+	}
+	if saved {
+		for _, v := range cred.Fields {
+			if !isRealtimeReference(v) {
+				return invalid("v3: saved MLLM credentials require secret references")
+			}
+		}
+	}
+	endpoint, _ := p.MLLM["url"].(string)
+	if endpoint == "" && p.MLLM["vendor"] == "azure" {
+		return invalid("v3: Azure requires a realtime endpoint")
+	}
+	if endpoint != "" {
+		u, err := url.Parse(endpoint)
+		if p.MLLM["vendor"] == "gemini" || p.MLLM["vendor"] == "vertexai" || err != nil || u.Scheme != "wss" || u.Hostname() == "" || u.User != nil || (u.Port() != "" && u.Port() != "443") {
+			return invalid("v3: invalid realtime endpoint")
+		}
+	}
+	return nil
+}
+
+func isRealtimeReference(value string) bool {
+	parts := strings.Split(value, ".")
+	return len(parts) == 3 && parts[0] == "$secrets" && validateSecretName(parts[1]) == nil && validateSecretName(parts[2]) == nil
+}
+
+func validateSavedPipelinePatch(value any) error {
+	if err := validatePreviewPipeline(value); err != nil {
+		return err
+	}
+	var patch struct {
+		MLLM struct {
+			Credential struct{ Fields map[string]*string }
+		}
+	}
+	data, err := json.Marshal(value)
+	if err != nil || json.Unmarshal(data, &patch) != nil {
+		return invalid("v3: invalid realtime patch")
+	}
+	for _, v := range patch.MLLM.Credential.Fields {
+		if v != nil && !isRealtimeReference(*v) {
+			return invalid("v3: saved MLLM credentials require secret references")
 		}
 	}
 	return nil

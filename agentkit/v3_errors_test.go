@@ -56,7 +56,7 @@ func TestAgentKitV3PathsReturnCategorizedErrors(t *testing.T) {
 		return nil, errors.New("unexpected request")
 	})})
 
-	_, err := NewAgent(c).WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{APIKey: "key"})).Save(ctx, SaveOptions{Name: "rt"})
+	_, err := NewAgent(c).WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{APIKey: "key"})).WithTurnDetection(&TurnDetectionConfig{}).Save(ctx, SaveOptions{Name: "rt"})
 	if !errors.Is(err, ErrUnsupportedField) || !errors.Is(err, v3.ErrValidation) || !strings.Contains(err.Error(), "MLLM") {
 		t.Fatalf("unsupported field: %v", err)
 	}

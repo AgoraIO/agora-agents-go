@@ -251,7 +251,7 @@ func validateSavedCredentials(pipeline *v3.Pipeline) error {
 	if pipeline == nil {
 		return nil
 	}
-	for _, module := range []map[string]any{pipeline.ASR, pipeline.LLM, pipeline.TTS, pipeline.Avatar} {
+	for _, module := range []map[string]any{pipeline.ASR, pipeline.MLLM, pipeline.LLM, pipeline.TTS, pipeline.Avatar} {
 		credential, _ := module["credential"].(map[string]any)
 		fields, _ := credential["fields"].(map[string]string)
 		for name, value := range fields {
@@ -326,9 +326,6 @@ func translatePrecondition(err error) error {
 
 func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 	b := a.base
-	if b.MLLM != nil {
-		return v3.AgentCreate{}, fmt.Errorf("%w: MLLM is not supported by the preview API", ErrUnsupportedField)
-	}
 	unsupported := []string{}
 	if b.PipelineID != "" {
 		unsupported = append(unsupported, "pipelineId")
@@ -336,15 +333,21 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 	if b.Sal != nil {
 		unsupported = append(unsupported, "sal")
 	}
-	if b.AdvancedFeatures != nil {
-		unsupported = append(unsupported, "advancedFeatures")
-	}
 	for name, def := range b.Variables {
 		if err := validateVariable(name, def); err != nil {
 			unsupported = append(unsupported, fmt.Sprintf("variables.%s (%v)", name, err))
 		}
 	}
 	pipe := &v3.Pipeline{Mode: "cascaded"}
+	if b.MLLM != nil {
+		if b.STT != nil || b.TTS != nil || b.LLM != nil || b.TurnDetection != nil || b.Silence != nil {
+			return v3.AgentCreate{}, fmt.Errorf("%w: realtime MLLM cannot include cascaded stages, turn detection or silence", ErrUnsupportedField)
+		}
+		pipe.Mode = "realtime"
+		var bad []string
+		pipe.MLLM, bad = convertModule("mllm", b.MLLM)
+		unsupported = append(unsupported, bad...)
+	}
 	var modules []struct {
 		name   string
 		config map[string]interface{}
@@ -422,7 +425,7 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 	}
 	var out v3.AgentCreate
 	out.AgentName = name
-	if len(modules) > 0 || pipe.ASR != nil || pipe.TurnDetection != nil || pipe.SilenceConfig != nil {
+	if pipe.MLLM != nil || len(modules) > 0 || pipe.ASR != nil || pipe.TurnDetection != nil || pipe.SilenceConfig != nil {
 		out.Pipeline = pipe
 	}
 	out.Variables = b.Variables
@@ -531,7 +534,7 @@ func convertFillerWords(f *FillerWordsConfig) (map[string]any, []string) {
 func convertModule(name string, input map[string]interface{}) (map[string]any, []string) {
 	bedrockStyle := name == "llm" && input["style"] == "bedrock"
 	allowed := map[string]bool{"vendor": true, "params": true, "url": true}
-	for _, key := range map[string][]string{"asr": {"language", "model"}, "llm": {"style", "model", "input_modalities", "output_modalities", "max_history", "failure_message", "mcp_servers", "tools", "headers"}, "tts": {"headers", "skip_patterns"}}[name] {
+	for _, key := range map[string][]string{"mllm": {"model", "turn_detection", "input_modalities", "output_modalities", "tools", "mcp_servers"}, "asr": {"language", "model"}, "llm": {"style", "model", "input_modalities", "output_modalities", "max_history", "failure_message", "mcp_servers", "tools", "headers"}, "tts": {"headers", "skip_patterns"}}[name] {
 		allowed[key] = true
 	}
 	consumed := map[string]bool{"api_key": true, "template_variables": true, "turn_detection": true, "enable": true, "_minimax_preset_model": true, "keywords": name == "asr"}
@@ -546,6 +549,31 @@ func convertModule(name string, input map[string]interface{}) (map[string]any, [
 		} else if !consumed[k] && v != nil {
 			bad = append(bad, name+"."+k)
 		}
+	}
+	if tools, ok := out["tools"]; ok {
+		data, err := json.Marshal(tools)
+		var normalized []map[string]any
+		if err != nil || json.Unmarshal(data, &normalized) != nil {
+			bad = append(bad, name+".tools")
+		}
+		for _, tool := range normalized {
+			if tool == nil {
+				bad = append(bad, name+".tools")
+				continue
+			}
+			fn, _ := tool["function"].(map[string]any)
+			for k, v := range fn {
+				tool[k] = v
+			}
+			delete(tool, "function")
+			if tool["execution"] == nil {
+				tool["execution"] = map[string]any{"mode": "sync"}
+			}
+			if tool["description"] == nil || tool["description"] == "" {
+				bad = append(bad, name+".tools.description")
+			}
+		}
+		out["tools"] = normalized
 	}
 	params, _ := out["params"].(map[string]interface{})
 	if params == nil {
@@ -654,7 +682,32 @@ func convertModule(name string, input map[string]interface{}) (map[string]any, [
 		}
 		delete(params, k)
 	}
-	if name == "llm" || name == "asr" {
+	if name == "mllm" {
+		if vendor == "gemini" || vendor == "vertexai" || out["url"] == "" {
+			delete(out, "url")
+		}
+		if vendor == "azure" && out["url"] == nil {
+			bad = append(bad, "mllm.url")
+		}
+		if len(fields) != 1 || (fields["api_key"] == "" && (vendor != "vertexai" || fields["adc_credentials_string"] == "")) {
+			bad = append(bad, "mllm.credential")
+		}
+		turn, err := agentcore.StructToMap(out["turn_detection"])
+		if err != nil {
+			bad = append(bad, "mllm.turn_detection")
+		}
+		if turn == nil {
+			delete(out, "turn_detection")
+		} else if mode, ok := turn["mode"].(string); ok {
+			settings, _ := turn[mode+"_config"].(map[string]any)
+			if settings == nil {
+				settings = map[string]any{}
+			}
+			settings["type"] = mode
+			out["turn_detection"] = settings
+		}
+	}
+	if name == "mllm" || name == "llm" || name == "asr" {
 		if _, ok := out["model"]; !ok {
 			if v, ok := params["model"]; ok {
 				out["model"] = v
@@ -852,9 +905,9 @@ func savePatch(old v3.Agent, new v3.AgentCreate) (v3.AgentPatch, error) {
 func clearMissing(old, new map[string]any, path string) map[string]any {
 	allowed := map[string]map[string]bool{
 		"":         {"agent_name": true, "instructions": true, "messages": true, "greeting": true, "variables": true, "pipeline": true, "filler_words": true},
-		"pipeline": {"mode": true, "asr": true, "llm": true, "tts": true, "avatar": true, "turn_detection": true, "silence_config": true},
+		"pipeline": {"mllm": true, "mode": true, "asr": true, "llm": true, "tts": true, "avatar": true, "turn_detection": true, "silence_config": true},
 	}
-	moduleAllowed := map[string]bool{"credential": true, "vendor": true, "model": true, "style": true, "language": true, "enabled": true, "params": true, "url": true, "headers": true, "input_modalities": true, "output_modalities": true, "max_history": true, "failure_message": true, "mcp_servers": true, "tools": true, "skip_patterns": true}
+	moduleAllowed := map[string]bool{"turn_detection": true, "credential": true, "vendor": true, "model": true, "style": true, "language": true, "enabled": true, "params": true, "url": true, "headers": true, "input_modalities": true, "output_modalities": true, "max_history": true, "failure_message": true, "mcp_servers": true, "tools": true, "skip_patterns": true}
 	for k, ov := range old {
 		if path == "" && !allowed[""][k] {
 			continue
@@ -862,7 +915,10 @@ func clearMissing(old, new map[string]any, path string) map[string]any {
 		if path == "pipeline" && !allowed["pipeline"][k] {
 			continue
 		}
-		isModule := path == "pipeline.asr" || path == "pipeline.llm" || path == "pipeline.tts" || path == "pipeline.avatar"
+		if path == "pipeline" && k != "avatar" && k != "mode" && (new["mode"] == "realtime") != (k == "mllm") {
+			continue
+		}
+		isModule := path == "pipeline.mllm" || path == "pipeline.asr" || path == "pipeline.llm" || path == "pipeline.tts" || path == "pipeline.avatar"
 		if isModule && !moduleAllowed[k] {
 			continue
 		}
@@ -914,6 +970,9 @@ func credentialMergePatch(value any, module, oldVendor string) any {
 }
 
 func knownCredentialFields(module, vendor string) []string {
+	if module == "mllm" && vendor == "vertexai" {
+		return []string{"api_key", "adc_credentials_string"}
+	}
 	switch module {
 	case "asr":
 		switch vendor {

@@ -511,7 +511,6 @@ func TestGPTLiveV3SessionLifecycleUsesProductionRouting(t *testing.T) {
 	}
 	session := NewAgent(
 		newTestPreviewClient(rec),
-		WithTools(true),
 	).WithMllm(vendors.NewOpenAIGPTLive(vendors.OpenAIGPTLiveOptions{
 		APIKey:           "test",
 		OutputIdleEndMs:  &zero,
@@ -554,13 +553,10 @@ func TestGPTLiveV3SessionLifecycleUsesProductionRouting(t *testing.T) {
 		t.Fatal(err)
 	}
 	mllm := body["properties"].(map[string]interface{})["mllm"].(map[string]interface{})
-	advancedFeatures := body["properties"].(map[string]interface{})["advanced_features"].(map[string]interface{})
 	if mllm["enable"] != true || mllm["url"] != "wss://api.openai.com/v1/live/sessions" {
 		t.Fatalf("mllm = %#v", mllm)
 	}
-	if advancedFeatures["enable_tools"] != true {
-		t.Fatalf("advanced_features.enable_tools = %#v, want true", advancedFeatures["enable_tools"])
-	}
+
 	assertJSONEqual(t, mllm["params"], `{"model":"gpt-live-1","output_idle_end_ms":0}`)
 	assertJSONEqual(
 		t,

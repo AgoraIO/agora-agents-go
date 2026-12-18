@@ -120,11 +120,6 @@ func BuildPropertiesMap(profile Profile, base *BaseAgent, opts ToPropertiesOptio
 		}
 		propsMap["avatar"] = avatar
 	}
-	if base.AdvancedFeatures != nil {
-		if err := SetStructMap(propsMap, "advanced_features", base.AdvancedFeatures); err != nil {
-			return nil, err
-		}
-	}
 	if base.MLLM != nil {
 		if base.MLLM["vendor"] == "openai_gpt_live" && base.TurnDetection != nil {
 			message := "GPT Live v3 ignores agent-level turn_detection; endpointing is internal"

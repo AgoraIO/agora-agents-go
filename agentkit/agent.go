@@ -19,7 +19,6 @@ type TurnInterruption = agentcore.TurnInterruption
 type TurnDetectionConfig = agentcore.TurnDetectionConfig
 type SalConfig = agentcore.SalConfig
 type SalMode = agentcore.SalMode
-type AdvancedFeatures = agentcore.AdvancedFeatures
 type FillerWordsConfig = agentcore.FillerWordsConfig
 type StartOfSpeechConfig = agentcore.StartOfSpeechConfig
 type StartOfSpeechMode = agentcore.StartOfSpeechMode
@@ -127,11 +126,7 @@ func (a *Agent) WithSilence(config SilenceConfig) *Agent {
 func WithTurnDetectionConfig(td *TurnDetectionConfig) AgentOption {
 	return agentcore.WithTurnDetectionConfig(td)
 }
-func WithSalConfig(sal *SalConfig) AgentOption { return agentcore.WithSalConfig(sal) }
-func WithAdvancedFeatures(af *AdvancedFeatures) AgentOption {
-	return agentcore.WithAdvancedFeatures(af)
-}
-func WithTools(enabled bool) AgentOption                { return agentcore.WithTools(enabled) }
+func WithSalConfig(sal *SalConfig) AgentOption          { return agentcore.WithSalConfig(sal) }
 func WithFillerWords(fw *FillerWordsConfig) AgentOption { return agentcore.WithFillerWords(fw) }
 
 func (a *Agent) BaseAgent() *agentcore.BaseAgent { return a.base }
@@ -218,24 +213,6 @@ func (a *Agent) WithSal(sal *SalConfig) *Agent {
 	return &Agent{base: clone}
 }
 
-func (a *Agent) WithAdvancedFeatures(af *AdvancedFeatures) *Agent {
-	clone := a.base.Clone()
-	clone.AdvancedFeatures = af
-	return &Agent{base: clone}
-}
-
-func (a *Agent) WithTools(enabled bool) *Agent {
-	clone := a.base.Clone()
-	if clone.AdvancedFeatures == nil {
-		clone.AdvancedFeatures = &AdvancedFeatures{}
-	} else {
-		advancedFeatures := *clone.AdvancedFeatures
-		clone.AdvancedFeatures = &advancedFeatures
-	}
-	clone.AdvancedFeatures.EnableTools = &enabled
-	return &Agent{base: clone}
-}
-
 func (a *Agent) WithFillerWords(fw *FillerWordsConfig) *Agent {
 	clone := a.base.Clone()
 	clone.FillerWords = fw
@@ -268,7 +245,6 @@ func (a *Agent) AvatarRequiredSampleRate() *vendors.SampleRate {
 func (a *Agent) Avatar() map[string]interface{}      { return a.base.Avatar }
 func (a *Agent) TurnDetection() *TurnDetectionConfig { return a.base.TurnDetection }
 func (a *Agent) Sal() *SalConfig                     { return a.base.Sal }
-func (a *Agent) AdvancedFeatures() *AdvancedFeatures { return a.base.AdvancedFeatures }
 func (a *Agent) FillerWords() *FillerWordsConfig     { return a.base.FillerWords }
 
 // CreateSessionOptions configures a new AgentSession before Start.

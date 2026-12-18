@@ -73,24 +73,6 @@ func WithSalConfig(sal *SalConfig) AgentOption
 
 Sets the speech analytics configuration.
 
-### WithAdvancedFeatures
-
-<!-- snippet: fragment -->
-```go
-func WithAdvancedFeatures(af *AdvancedFeatures) AgentOption
-```
-
-Sets advanced feature flags such as RTM or tool invocation.
-
-### WithTools
-
-<!-- snippet: fragment -->
-```go
-func WithTools(enabled bool) AgentOption
-```
-
-Enables or disables MCP and inline REST tool invocation by setting `AdvancedFeatures.EnableTools`.
-
 ### WithFillerWords
 
 <!-- snippet: fragment -->
@@ -203,22 +185,6 @@ Sets the agent greeting. Choose `each_join` (default) or `first_join` and an opt
 func (a *Agent) WithSal(sal *SalConfig) *Agent
 ```
 
-### WithAdvancedFeatures (method)
-
-<!-- snippet: fragment -->
-```go
-func (a *Agent) WithAdvancedFeatures(af *AdvancedFeatures) *Agent
-```
-
-### WithTools (method)
-
-<!-- snippet: fragment -->
-```go
-func (a *Agent) WithTools(enabled bool) *Agent
-```
-
-Enables or disables MCP and inline REST tool invocation by setting `AdvancedFeatures.EnableTools`.
-
 ### WithFillerWords (method)
 
 <!-- snippet: fragment -->
@@ -241,7 +207,6 @@ func (a *Agent) AvatarRequiredSampleRate() *vendors.SampleRate
 func (a *Agent) Avatar() map[string]interface{}
 func (a *Agent) TurnDetection() *TurnDetectionConfig
 func (a *Agent) Sal() *SalConfig
-func (a *Agent) AdvancedFeatures() *AdvancedFeatures
 func (a *Agent) FillerWords() *FillerWordsConfig
 ```
 
@@ -346,7 +311,6 @@ type ToPropertiesOptions struct {
 ```go
 type TurnDetectionConfig = Agora.StartAgentsRequestPropertiesTurnDetection
 type SalConfig = Agora.StartAgentsRequestPropertiesSal
-type AdvancedFeatures = Agora.StartAgentsRequestPropertiesAdvancedFeatures
 type LlmConfig = Agora.Llm
 type MllmConfig = Agora.Mllm
 type AsrConfig = Agora.Asr
