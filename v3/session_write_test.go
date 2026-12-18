@@ -49,7 +49,7 @@ func TestSessionStartEphemeralAndStopContracts(t *testing.T) {
 			}
 			return reply(201, `{"agent_session_id":"session2","status":"RUNNING","created_at":1781827200}`, nil), nil
 		case 3:
-			if r.Method != http.MethodPost || r.URL.Path != "/conversational-ai/v1/projects/app/sessions/session1/stop" {
+			if r.Method != http.MethodPost || r.URL.Path != "/conversational-ai/v1/projects/app/sessions/session1:stop" {
 				t.Fatalf("stop request: %s %s", r.Method, r.URL.Path)
 			}
 			if r.Body != nil {
@@ -58,7 +58,7 @@ func TestSessionStartEphemeralAndStopContracts(t *testing.T) {
 					t.Fatalf("stop request should have no body: %s", body)
 				}
 			}
-			return reply(200, `{}`, nil), nil
+			return reply(200, `{"agent_session_id":"session1","status":"stopping","create_ts":1,"agent_id":null,"start_ts":null,"stop_ts":null,"failure":null,"labels":{"team":"support"}}`, nil), nil
 		default:
 			t.Fatalf("unexpected request %d", calls)
 			return nil, nil
@@ -78,7 +78,7 @@ func TestSessionStartEphemeralAndStopContracts(t *testing.T) {
 		t.Fatalf("ephemeral response: %#v err=%v", ephemeral, err)
 	}
 	stopped, err := c.Sessions.Stop(ctx, "session1")
-	if err != nil || stopped.Body == nil || len(stopped.Body) != 0 || calls != 3 {
+	if err != nil || stopped.Body.Status != "stopping" || stopped.Body.AgentSessionID != "session1" || stopped.Body.Labels["team"] != "support" || stopped.Body.StartTS != nil || calls != 3 {
 		t.Fatalf("stop response: %#v err=%v calls=%d", stopped, err, calls)
 	}
 }

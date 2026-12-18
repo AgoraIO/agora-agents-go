@@ -50,7 +50,7 @@ func TestGetAgentSession(t *testing.T) {
 				if err := s.Stop(ctx); err != nil {
 					t.Fatal(err)
 				}
-				if !reflect.DeepEqual(calls, []string{"GET " + path, "PATCH " + path, "POST " + path + "/stop"}) {
+				if !reflect.DeepEqual(calls, []string{"GET " + path, "PATCH " + path, "POST " + path + ":stop"}) {
 					t.Fatal(calls)
 				}
 			} else {

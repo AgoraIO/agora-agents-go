@@ -691,7 +691,7 @@ func TestSavedAgentCreateSessionUsesV3SessionLifecycle(t *testing.T) {
 			}
 			return v3Reply(200, `{"agent_session_id":"sess1","status":"RUNNING","start_ts":1781827200}`, ""), nil
 		case 3:
-			if r.Method != http.MethodPost || !strings.HasSuffix(r.URL.Path, "/sessions/sess1/stop") {
+			if r.Method != http.MethodPost || !strings.HasSuffix(r.URL.Path, "/sessions/sess1:stop") {
 				t.Fatalf("stop request: %s %s", r.Method, r.URL.Path)
 			}
 			if r.Body != nil {
@@ -1030,7 +1030,7 @@ func TestSessionInfoCannotOverwriteCompletedStopOrRestart(t *testing.T) {
 					}
 					return v3Reply(200, fmt.Sprintf(`{"agent_session_id":"first","status":%q}`, status), ""), nil
 				}
-				if strings.HasSuffix(r.URL.Path, "/stop") {
+				if strings.HasSuffix(r.URL.Path, ":stop") {
 					return v3Reply(200, `{}`, ""), nil
 				}
 				starts++
@@ -1078,7 +1078,7 @@ func TestRestartDoesNotControlPreviousSessionWhileAwaitingIdentity(t *testing.T)
 			reads++
 			return v3Reply(200, `{}`, ""), nil
 		}
-		if strings.HasSuffix(r.URL.Path, "/stop") {
+		if strings.HasSuffix(r.URL.Path, ":stop") {
 			stops++
 			return v3Reply(200, `{}`, ""), nil
 		}
@@ -1129,7 +1129,7 @@ func TestInfoDuringStopCannotSupersedeWriteAndConflictCanBePolled(t *testing.T) 
 				if r.Method == http.MethodGet {
 					return v3Reply(200, fmt.Sprintf(`{"agent_session_id":"s","status":%q}`, readStatus), ""), nil
 				}
-				if strings.HasSuffix(r.URL.Path, "/stop") {
+				if strings.HasSuffix(r.URL.Path, ":stop") {
 					close(stopEntered)
 					<-releaseStop
 					if conflict {

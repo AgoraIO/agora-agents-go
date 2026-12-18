@@ -231,12 +231,15 @@ type Session struct {
 	AgentSessionID string           `json:"agent_session_id"`
 	CreateTS       int64            `json:"create_ts,omitempty"`
 	// CreatedAt accepts the rollout-era response field. New responses use CreateTS.
-	CreatedAt json.RawMessage `json:"created_at,omitempty"`
-	StartTS   int64           `json:"start_ts"`
-	StopTS    *int64          `json:"stop_ts"`
-	Status    string          `json:"status"`
-	AgentName string          `json:"agent_name"`
-	Message   *string         `json:"message"`
+	CreatedAt json.RawMessage   `json:"created_at,omitempty"`
+	StartTS   *int64            `json:"start_ts"`
+	AgentID   *string           `json:"agent_id"`
+	Labels    map[string]string `json:"labels,omitempty"`
+	Failure   *CampaignFailure  `json:"failure"`
+	StopTS    *int64            `json:"stop_ts"`
+	Status    string            `json:"status"`
+	AgentName string            `json:"agent_name"`
+	Message   *string           `json:"message"`
 }
 
 // SessionPatch updates only a running session's RTC token and supported agent

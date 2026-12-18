@@ -80,6 +80,7 @@ func TestHandwrittenResourcesMatchOpenAPISnapshot(t *testing.T) {
 	for _, route := range []struct{ path, method string }{
 		{"/conversational-ai/v1/projects/{appid}/sessions/{agent_session_id}", "patch"},
 		{"/conversational-ai/v1/projects/{appid}/sessions/ephemeral", "post"},
+		{"/conversational-ai/v1/projects/{appid}/sessions/{agent_session_id}:stop", "post"},
 		{"/conversational-ai/v1/projects/{appid}/campaigns", "post"},
 	} {
 		if _, ok := doc.Paths[route.path][route.method]; !ok {

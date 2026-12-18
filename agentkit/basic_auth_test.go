@@ -26,7 +26,7 @@ func TestBasicAuthSessionPathsAndIndependentRTCToken(t *testing.T) {
 				if r.Method == http.MethodGet {
 					return v3Reply(200, `{"data":{"list":[],"count":0},"has_more":false}`, ""), nil
 				}
-				if strings.Contains(r.URL.Path, "/sessions") && !strings.HasSuffix(r.URL.Path, "/stop") {
+				if strings.Contains(r.URL.Path, "/sessions") && !strings.HasSuffix(r.URL.Path, ":stop") {
 					var body map[string]any
 					if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 						t.Fatal(err)

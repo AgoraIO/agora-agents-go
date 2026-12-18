@@ -403,7 +403,7 @@ Every method takes `ctx context.Context` first and returns `(*v3.Response[T], er
 | `Numbers.Delete` | `id string` | `v3.Deleted` | `number_id` |
 | `Sessions.Start` | `body v3.SessionStartRequest, opts ...v3.SessionWriteOptions` | `v3.Session` | Saved `agent_id`, values, labels, RTC transport, lifecycle, data policy, optional idempotency key |
 | `Sessions.StartEphemeral` | `body v3.SessionStartEphemeralRequest, opts ...v3.SessionWriteOptions` | `v3.Session` | Inline agent config, values, labels, transport, lifecycle, data policy, optional idempotency key |
-| `Sessions.Stop` | `id string` | `map[string]any` | `agent_session_id`; no request body; 404 and 409 errors are preserved |
+| `Sessions.Stop` | `id string` | `v3.Session` | Bodyless `POST /sessions/{agent_session_id}:stop`. Preserve 404 and 409 errors. |
 | `Sessions.List` | `opts v3.SessionListOptions` | `v3.Page[v3.Session]` | channel, comma-separated status, started_after/before, limit, cursor |
 | `Sessions.Get` | `id string` | `v3.Session` | `agent_session_id` |
 | `Sessions.Update` | `id string, patch v3.SessionPatch` | `v3.Session` | Optional RTC token and message/LLM params overrides only |
@@ -415,6 +415,8 @@ Every method takes `ctx context.Context` first and returns `(*v3.Response[T], er
 | `Campaigns.Pause` | `id string, opts ...v3.CampaignWriteOptions` | `v3.Campaign` | Optional `Idempotency-Key` |
 | `Campaigns.Resume` | `id string, opts ...v3.CampaignWriteOptions` | `v3.Campaign` | Optional `Idempotency-Key` |
 | `Campaigns.Cancel` | `id string, opts ...v3.CampaignWriteOptions` | `v3.Campaign` | Optional `Idempotency-Key` |
+
+Stop is asynchronous. Use the runtime `agent_session_id` directly, including after a restart. The returned session can still be `stopping`. Retrieve it again to confirm it has stopped.
 
 `v3.ListOptions` has `Limit int`, `Cursor string`, and `Order string`. `v3.SessionListOptions` embeds it and adds `Channel`, `Status`, `StartedAfter *int64`, and `StartedBefore *int64`; session list does not send `Order`. Each page has `Data.Count`, `Data.List`, `HasMore`, and `NextCursor`. `Count` is the page count, not a promised project total. A cursor loop:
 

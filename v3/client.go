@@ -838,14 +838,14 @@ func normalizeSessionResponse(session *Session) {
 	}
 }
 
-// Stop stops a running session. The endpoint has no request body.
-func (c *SessionsClient) Stop(ctx context.Context, id string) (*Response[map[string]any], error) {
-	p, err := c.t.path("sessions", id, "stop")
+// Stop requests an asynchronous stop. Check Get for the terminal status.
+func (c *SessionsClient) Stop(ctx context.Context, id string) (*Response[Session], error) {
+	p, err := c.t.path("sessions", id)
 	if err != nil {
 		return nil, err
 	}
-	var out map[string]any
-	r, err := c.t.call(ctx, http.MethodPost, p, nil, nil, &out, nil, 0)
+	var out Session
+	r, err := c.t.call(ctx, http.MethodPost, p+":stop", nil, nil, &out, nil, 0)
 	if err != nil {
 		return nil, err
 	}

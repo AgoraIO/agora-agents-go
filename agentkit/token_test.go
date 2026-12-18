@@ -91,7 +91,7 @@ func TestPlatformSessionAuthorizationContainsConvoAIService(t *testing.T) {
 			t.Fatal("missing token authorization")
 		}
 		token := strings.TrimSuffix(strings.TrimPrefix(auth, `agora token="`), `"`)
-		if r.Method == http.MethodPost && !strings.HasSuffix(r.URL.Path, "/stop") {
+		if r.Method == http.MethodPost && !strings.HasSuffix(r.URL.Path, ":stop") {
 			var body v3.SessionStartRequest
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Transport.Token != token {
 				t.Fatal("expected the combined token")
