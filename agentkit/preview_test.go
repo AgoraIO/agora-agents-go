@@ -315,8 +315,8 @@ func TestGeminiASRSessionLifecycleUsesProductionRouting(t *testing.T) {
 	_, _ = session.GetTurns(ctx)
 	_ = session.Stop(ctx)
 
-	if len(rec.requests) != 4 {
-		t.Fatalf("captured %d requests, want 4 lifecycle requests", len(rec.requests))
+	if len(rec.requests) != 6 {
+		t.Fatalf("captured %d requests, want 6 lifecycle requests", len(rec.requests))
 	}
 	for i, req := range rec.requests {
 		if got := req.Header.Get(PreviewFeatureHeader); got != "" {
@@ -520,11 +520,11 @@ func TestGPTLiveV3SessionLifecycleUsesProductionRouting(t *testing.T) {
 	if _, err := session.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := session.Say(ctx, "hello", nil, nil); !errors.Is(err, ErrUnsupportedSessionOperation) {
-		t.Fatalf("expected unsupported v3 operation, got %v", err)
+	if err := session.Say(ctx, "hello", nil, nil); err != nil {
+		t.Fatalf("expected v3 :speak to dispatch, got %v", err)
 	}
-	if err := session.Interrupt(ctx); !errors.Is(err, ErrUnsupportedSessionOperation) {
-		t.Fatalf("expected unsupported v3 operation, got %v", err)
+	if err := session.Interrupt(ctx); err != nil {
+		t.Fatalf("expected v3 :interrupt to dispatch, got %v", err)
 	}
 	if _, err := session.GetHistory(ctx); !errors.Is(err, ErrUnsupportedSessionOperation) {
 		t.Fatalf("expected unsupported v3 operation, got %v", err)
@@ -532,7 +532,7 @@ func TestGPTLiveV3SessionLifecycleUsesProductionRouting(t *testing.T) {
 	if err := session.Stop(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if len(rec.requests) != 2 {
+	if len(rec.requests) != 4 {
 		t.Fatalf("got %d requests", len(rec.requests))
 	}
 	for i, req := range rec.requests {

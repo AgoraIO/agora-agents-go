@@ -27,6 +27,21 @@ type EndOfSpeechMode = agentcore.EndOfSpeechMode
 type RTCEncryption = v3.RTCEncryption
 type SessionGeofence = v3.Geofence
 type SessionDataPolicy = v3.DataPolicy
+type TransferRule = v3.TransferRule
+type SpeakActionRequest = v3.SpeakActionRequest
+type InjectActionRequest = v3.InjectActionRequest
+type InjectMessage = v3.InjectMessage
+type InjectBusyPolicy = v3.InjectBusyPolicy
+type SessionActionReceipt = v3.SessionActionReceipt
+type RealtimeTurnDetection = v3.RealtimeTurnDetection
+type RealtimeServerVad = v3.RealtimeServerVad
+type RealtimeSemanticVad = v3.RealtimeSemanticVad
+type RealtimeAgoraVad = v3.RealtimeAgoraVad
+type SessionMllmParams = v3.SessionMllmParams
+type MllmHTTPOptions = v3.MllmHTTPOptions
+type CascadedPipeline = v3.CascadedPipeline
+type RealtimePipeline = v3.RealtimePipeline
+type Failure = v3.Failure
 type McpServersItem = agentcore.McpServersItem
 type SilenceConfig = agentcore.SilenceConfig
 type SilenceAction = agentcore.SilenceAction
@@ -126,6 +141,9 @@ func (a *Agent) WithSilence(config SilenceConfig) *Agent {
 func WithTurnDetectionConfig(td *TurnDetectionConfig) AgentOption {
 	return agentcore.WithTurnDetectionConfig(td)
 }
+func WithRealtimeTurnDetection(td *RealtimeTurnDetection) AgentOption {
+	return agentcore.WithRealtimeTurnDetection(td)
+}
 func WithSalConfig(sal *SalConfig) AgentOption          { return agentcore.WithSalConfig(sal) }
 func WithFillerWords(fw *FillerWordsConfig) AgentOption { return agentcore.WithFillerWords(fw) }
 
@@ -182,6 +200,12 @@ func (a *Agent) WithAvatar(vendor agentcore.AvatarVendorConfig) *Agent {
 func (a *Agent) WithTurnDetection(td *TurnDetectionConfig) *Agent {
 	clone := a.base.Clone()
 	clone.TurnDetection = td
+	return &Agent{base: clone}
+}
+
+func (a *Agent) WithRealtimeTurnDetection(td *RealtimeTurnDetection) *Agent {
+	clone := a.base.Clone()
+	WithRealtimeTurnDetection(td)(clone)
 	return &Agent{base: clone}
 }
 
@@ -242,10 +266,11 @@ func (a *Agent) AvatarRequiredSampleRate() *vendors.SampleRate {
 	sr := vendors.SampleRate(*a.base.AvatarRequiredSampleRate)
 	return &sr
 }
-func (a *Agent) Avatar() map[string]interface{}      { return a.base.Avatar }
-func (a *Agent) TurnDetection() *TurnDetectionConfig { return a.base.TurnDetection }
-func (a *Agent) Sal() *SalConfig                     { return a.base.Sal }
-func (a *Agent) FillerWords() *FillerWordsConfig     { return a.base.FillerWords }
+func (a *Agent) Avatar() map[string]interface{}                { return a.base.Avatar }
+func (a *Agent) TurnDetection() *TurnDetectionConfig           { return a.base.TurnDetection }
+func (a *Agent) RealtimeTurnDetection() *RealtimeTurnDetection { return a.base.RealtimeTurnDetection }
+func (a *Agent) Sal() *SalConfig                               { return a.base.Sal }
+func (a *Agent) FillerWords() *FillerWordsConfig               { return a.base.FillerWords }
 
 // CreateSessionOptions configures a new AgentSession before Start.
 type CreateSessionOptions struct {

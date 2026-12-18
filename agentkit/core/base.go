@@ -70,6 +70,7 @@ type BaseAgent struct {
 	AvatarRequiredSampleRate *SampleRate
 	Silence                  *SilenceConfig
 	TurnDetection            *TurnDetectionConfig
+	RealtimeTurnDetection    *v3.RealtimeTurnDetection
 	GreetingOptions          GreetingOptions
 	Sal                      *SalConfig
 	FillerWords              *FillerWordsConfig
@@ -168,6 +169,45 @@ func WithTurnDetectionConfig(td *TurnDetectionConfig) AgentOption {
 	}
 }
 
+func WithRealtimeTurnDetection(td *v3.RealtimeTurnDetection) AgentOption {
+	copied := cloneRealtimeTurnDetection(td)
+	return func(a *BaseAgent) {
+		a.RealtimeTurnDetection = cloneRealtimeTurnDetection(copied)
+	}
+}
+
+func cloneRealtimeTurnDetection(td *v3.RealtimeTurnDetection) *v3.RealtimeTurnDetection {
+	if td == nil {
+		return nil
+	}
+	copied := *td
+	if td.Threshold != nil {
+		v := *td.Threshold
+		copied.Threshold = &v
+	}
+	if td.InterruptDurationMS != nil {
+		v := *td.InterruptDurationMS
+		copied.InterruptDurationMS = &v
+	}
+	if td.SpeakingInterruptDurationMs != nil {
+		v := *td.SpeakingInterruptDurationMs
+		copied.SpeakingInterruptDurationMs = &v
+	}
+	if td.PrefixPaddingMS != nil {
+		v := *td.PrefixPaddingMS
+		copied.PrefixPaddingMS = &v
+	}
+	if td.SilenceDurationMS != nil {
+		v := *td.SilenceDurationMS
+		copied.SilenceDurationMS = &v
+	}
+	if td.IdleTimeoutMS != nil {
+		v := *td.IdleTimeoutMS
+		copied.IdleTimeoutMS = &v
+	}
+	return &copied
+}
+
 func WithSalConfig(sal *SalConfig) AgentOption {
 	return func(a *BaseAgent) {
 		a.Sal = sal
@@ -182,6 +222,7 @@ func WithFillerWords(fw *FillerWordsConfig) AgentOption {
 
 func (a *BaseAgent) Clone() *BaseAgent {
 	clone := *a
+	clone.RealtimeTurnDetection = cloneRealtimeTurnDetection(a.RealtimeTurnDetection)
 	if a.Variables != nil {
 		clone.Variables = make(map[string]VariableDefinition, len(a.Variables))
 		for k, v := range a.Variables {

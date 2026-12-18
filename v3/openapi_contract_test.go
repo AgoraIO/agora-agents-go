@@ -78,13 +78,89 @@ func TestHandwrittenResourcesMatchOpenAPISnapshot(t *testing.T) {
 		}
 	}
 	for _, route := range []struct{ path, method string }{
+		{"/conversational-ai/v1/projects/{appid}/sessions", "post"},
+		{"/conversational-ai/v1/projects/{appid}/sessions", "get"},
 		{"/conversational-ai/v1/projects/{appid}/sessions/{agent_session_id}", "patch"},
 		{"/conversational-ai/v1/projects/{appid}/sessions/ephemeral", "post"},
 		{"/conversational-ai/v1/projects/{appid}/sessions/{agent_session_id}:stop", "post"},
+		{"/conversational-ai/v1/projects/{appid}/sessions/{agent_session_id}:speak", "post"},
+		{"/conversational-ai/v1/projects/{appid}/sessions/{agent_session_id}:inject", "post"},
+		{"/conversational-ai/v1/projects/{appid}/sessions/{agent_session_id}:interrupt", "post"},
 		{"/conversational-ai/v1/projects/{appid}/campaigns", "post"},
+		{"/conversational-ai/v1/projects/{appid}/secrets", "post"},
 	} {
 		if _, ok := doc.Paths[route.path][route.method]; !ok {
 			t.Errorf("snapshot missing %s %s", route.method, route.path)
+		}
+	}
+	// Verify Clause GA session lifecycle & action contracts.
+	var listSessionsOp struct {
+		Parameters []map[string]any `json:"parameters"`
+	}
+	if err := json.Unmarshal(doc.Paths["/conversational-ai/v1/projects/{appid}/sessions"]["get"], &listSessionsOp); err != nil {
+		t.Fatal(err)
+	}
+	for _, param := range listSessionsOp.Parameters {
+		if param["name"] == "order" {
+			t.Fatal("GET /sessions must not declare order parameter")
+		}
+	}
+	for _, startPath := range []string{"/conversational-ai/v1/projects/{appid}/sessions", "/conversational-ai/v1/projects/{appid}/sessions/ephemeral"} {
+		var op struct {
+			Responses map[string]any `json:"responses"`
+		}
+		if err := json.Unmarshal(doc.Paths[startPath]["post"], &op); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := op.Responses["201"]; !ok {
+			t.Fatalf("%s POST must declare 201 response", startPath)
+		}
+	}
+	var createSecretOp struct {
+		Parameters []map[string]any `json:"parameters"`
+	}
+	if err := json.Unmarshal(doc.Paths["/conversational-ai/v1/projects/{appid}/secrets"]["post"], &createSecretOp); err != nil {
+		t.Fatal(err)
+	}
+	hasSecretIdempotency := false
+	for _, param := range createSecretOp.Parameters {
+		if param["in"] == "header" && param["name"] == "Idempotency-Key" {
+			hasSecretIdempotency = true
+		}
+	}
+	if !hasSecretIdempotency {
+		t.Fatal("POST /secrets must declare optional Idempotency-Key header")
+	}
+	for _, schemaName := range []string{"SpeakActionRequest", "InjectActionRequest", "SessionActionReceipt", "SessionMllmParams", "RealtimePipeline", "RealtimeServerVad", "RealtimeAgoraVad", "TransferRule"} {
+		if _, ok := doc.Components.Schemas[schemaName]; !ok {
+			t.Fatalf("snapshot missing schema %s", schemaName)
+		}
+	}
+	rtProps := doc.Components.Schemas["RealtimePipeline"]["properties"].(map[string]any)
+	if _, ok := rtProps["turn_detection"]; !ok {
+		t.Fatal("RealtimePipeline must declare turn_detection")
+	}
+	if _, ok := rtProps["silence_config"]; !ok {
+		t.Fatal("RealtimePipeline must declare silence_config")
+	}
+	mllmProps := doc.Components.Schemas["Mllm"]["properties"].(map[string]any)
+	if _, nested := mllmProps["turn_detection"]; nested {
+		t.Fatal("Mllm must not nest turn_detection")
+	}
+	if _, ok := mllmProps["headers"]; !ok {
+		t.Fatal("Mllm must declare headers")
+	}
+	if _, ok := mllmProps["max_history"]; !ok {
+		t.Fatal("Mllm must declare max_history")
+	}
+	inboundProps := doc.Components.Schemas["InboundInput"]["properties"].(map[string]any)
+	if _, ok := inboundProps["agent_id"]; !ok {
+		t.Fatal("InboundInput must use agent_id")
+	}
+	callPolicyProps := doc.Components.Schemas["CampaignCallPolicy"]["properties"].(map[string]any)
+	for _, field := range []string{"max_call_duration_ms", "transfer_enabled", "transfer"} {
+		if _, ok := callPolicyProps[field]; !ok {
+			t.Fatalf("CampaignCallPolicy missing %s", field)
 		}
 	}
 	credential := doc.Components.Schemas["AgentRequest_PublicByokCredential"]["properties"].(map[string]any)

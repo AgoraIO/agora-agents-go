@@ -296,8 +296,7 @@ func (d *SavedAgent) Update(ctx context.Context, config *Agent) (*SavedAgent, er
 	return config.Save(ctx, SaveOptions{Name: d.Name, AgentID: d.ID})
 }
 
-// CreateSession builds a v3 session that starts this saved agent. V3 session
-// objects have their own lifecycle; legacy actions such as Say are unsupported.
+// CreateSession builds a v3 session that starts this saved agent.
 func (d *SavedAgent) CreateSession(opts CreateSessionOptions) *AgentSession {
 	if d == nil || d.client == nil || d.ID == "" {
 		return &AgentSession{
@@ -340,13 +339,26 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 	}
 	pipe := &v3.Pipeline{Mode: "cascaded"}
 	if b.MLLM != nil {
-		if b.STT != nil || b.TTS != nil || b.LLM != nil || b.TurnDetection != nil || b.Silence != nil {
-			return v3.AgentCreate{}, fmt.Errorf("%w: realtime MLLM cannot include cascaded stages, turn detection or silence", ErrUnsupportedField)
+		if b.STT != nil || b.TTS != nil || b.LLM != nil || b.TurnDetection != nil {
+			return v3.AgentCreate{}, fmt.Errorf("%w: realtime MLLM cannot include cascaded stages or cascaded turn detection", ErrUnsupportedField)
 		}
 		pipe.Mode = "realtime"
 		var bad []string
 		pipe.MLLM, bad = convertModule("mllm", b.MLLM)
 		unsupported = append(unsupported, bad...)
+		if b.RealtimeTurnDetection != nil && b.MLLM["turn_detection"] != nil {
+			unsupported = append(unsupported, "pipeline.turn_detection (set either WithRealtimeTurnDetection or vendor TurnDetection, not both)")
+		} else if b.RealtimeTurnDetection != nil {
+			td, tdBad := convertRealtimeTurnDetection(b.RealtimeTurnDetection)
+			pipe.TurnDetection = td
+			unsupported = append(unsupported, tdBad...)
+		} else if rawTD, ok := b.MLLM["turn_detection"]; ok && rawTD != nil {
+			td, tdBad := convertLegacyMllmTurnDetection(rawTD)
+			pipe.TurnDetection = td
+			unsupported = append(unsupported, tdBad...)
+		}
+	} else if b.RealtimeTurnDetection != nil {
+		return v3.AgentCreate{}, fmt.Errorf("%w: realtime turn detection requires an MLLM vendor", ErrUnsupportedField)
 	}
 	var modules []struct {
 		name   string
@@ -534,7 +546,7 @@ func convertFillerWords(f *FillerWordsConfig) (map[string]any, []string) {
 func convertModule(name string, input map[string]interface{}) (map[string]any, []string) {
 	bedrockStyle := name == "llm" && input["style"] == "bedrock"
 	allowed := map[string]bool{"vendor": true, "params": true, "url": true}
-	for _, key := range map[string][]string{"mllm": {"model", "turn_detection", "input_modalities", "output_modalities", "tools", "mcp_servers"}, "asr": {"language", "model"}, "llm": {"style", "model", "input_modalities", "output_modalities", "max_history", "failure_message", "mcp_servers", "tools", "headers"}, "tts": {"headers", "skip_patterns"}}[name] {
+	for _, key := range map[string][]string{"mllm": {"model", "headers", "max_history", "input_modalities", "output_modalities", "tools", "mcp_servers"}, "asr": {"language", "model"}, "llm": {"style", "model", "input_modalities", "output_modalities", "max_history", "failure_message", "mcp_servers", "tools", "headers"}, "tts": {"headers", "skip_patterns"}}[name] {
 		allowed[key] = true
 	}
 	consumed := map[string]bool{"credential_mode": true, "api_key": true, "template_variables": true, "turn_detection": true, "enable": true, "_minimax_preset_model": true, "keywords": name == "asr"}
@@ -702,19 +714,28 @@ func convertModule(name string, input map[string]interface{}) (map[string]any, [
 		if len(fields) != 1 || (fields["api_key"] == "" && (vendor != "vertexai" || fields["adc_credentials_string"] == "")) {
 			bad = append(bad, "mllm.credential")
 		}
-		turn, err := agentcore.StructToMap(out["turn_detection"])
-		if err != nil {
-			bad = append(bad, "mllm.turn_detection")
-		}
-		if turn == nil {
-			delete(out, "turn_detection")
-		} else if mode, ok := turn["mode"].(string); ok {
-			settings, _ := turn[mode+"_config"].(map[string]any)
-			if settings == nil {
-				settings = map[string]any{}
+		if rawMaxHistory, ok := out["max_history"]; ok && rawMaxHistory != nil {
+			switch n := rawMaxHistory.(type) {
+			case int:
+				if n < 1 || n > 1024 {
+					bad = append(bad, "mllm.max_history")
+				}
+			case float64:
+				if float64(int(n)) != n || n < 1 || n > 1024 {
+					bad = append(bad, "mllm.max_history")
+				}
+			default:
+				bad = append(bad, "mllm.max_history")
 			}
-			settings["type"] = mode
-			out["turn_detection"] = settings
+		}
+		if rawHeaders, ok := out["headers"]; ok && rawHeaders != nil {
+			if headers, ok := rawHeaders.(map[string]string); ok {
+				for hk, hv := range headers {
+					if strings.Contains(hv, "$secrets.") {
+						bad = append(bad, "mllm.headers."+hk)
+					}
+				}
+			}
 		}
 	}
 	if name == "mllm" || name == "llm" || name == "asr" {
@@ -821,6 +842,94 @@ func credentialFieldName(module, vendor, field string) string {
 	return field
 }
 
+func convertRealtimeTurnDetection(td *RealtimeTurnDetection) (map[string]any, []string) {
+	if td == nil {
+		return nil, nil
+	}
+	out, err := agentcore.StructToMap(td)
+	if err != nil {
+		return nil, []string{"pipeline.turn_detection"}
+	}
+	return normalizeAndValidateRealtimeTurnDetection(out)
+}
+
+func convertLegacyMllmTurnDetection(raw any) (map[string]any, []string) {
+	turn, err := agentcore.StructToMap(raw)
+	if err != nil || turn == nil {
+		return nil, []string{"pipeline.turn_detection"}
+	}
+	if mode, ok := turn["mode"].(string); ok && mode != "" {
+		settings, _ := turn[mode+"_config"].(map[string]any)
+		if settings == nil {
+			settings = map[string]any{}
+		}
+		settings["type"] = mode
+		turn = settings
+	}
+	return normalizeAndValidateRealtimeTurnDetection(turn)
+}
+
+func normalizeRealtimeSensitivity(value string) (string, bool) {
+	switch value {
+	case "high", "START_SENSITIVITY_HIGH", "END_SENSITIVITY_HIGH":
+		return "high", true
+	case "low", "START_SENSITIVITY_LOW", "END_SENSITIVITY_LOW":
+		return "low", true
+	default:
+		return "", false
+	}
+}
+
+func normalizeAndValidateRealtimeTurnDetection(m map[string]any) (map[string]any, []string) {
+	var bad []string
+	tdType, _ := m["type"].(string)
+	switch tdType {
+	case "server_vad":
+		if raw, ok := m["start_of_speech_sensitivity"].(string); ok && raw != "" {
+			if normalized, valid := normalizeRealtimeSensitivity(raw); valid {
+				m["start_of_speech_sensitivity"] = normalized
+			} else {
+				bad = append(bad, "pipeline.turn_detection.start_of_speech_sensitivity")
+			}
+		}
+		if raw, ok := m["end_of_speech_sensitivity"].(string); ok && raw != "" {
+			if normalized, valid := normalizeRealtimeSensitivity(raw); valid {
+				m["end_of_speech_sensitivity"] = normalized
+			} else {
+				bad = append(bad, "pipeline.turn_detection.end_of_speech_sensitivity")
+			}
+		}
+		if v, ok := m["threshold"].(float64); ok && (v < 0 || v > 1) {
+			bad = append(bad, "pipeline.turn_detection.threshold")
+		}
+		for _, k := range []string{"prefix_padding_ms", "silence_duration_ms", "idle_timeout_ms"} {
+			if v, ok := m[k].(float64); ok && v < 0 {
+				bad = append(bad, "pipeline.turn_detection."+k)
+			}
+		}
+	case "semantic_vad":
+		if raw, ok := m["eagerness"].(string); ok && raw != "" {
+			switch raw {
+			case "auto", "low", "medium", "high":
+			default:
+				bad = append(bad, "pipeline.turn_detection.eagerness")
+			}
+		}
+	case "agora_vad":
+		if v, ok := m["threshold"].(float64); ok && (v <= 0 || v >= 1) {
+			bad = append(bad, "pipeline.turn_detection.threshold")
+		}
+		for _, k := range []string{"interrupt_duration_ms", "speaking_interrupt_duration_ms", "prefix_padding_ms", "silence_duration_ms"} {
+			if v, ok := m[k].(float64); ok && v < 0 {
+				bad = append(bad, "pipeline.turn_detection."+k)
+			}
+		}
+	default:
+		bad = append(bad, "pipeline.turn_detection.type")
+	}
+	return m, bad
+}
+
 func convertTurnDetection(td *TurnDetectionConfig) (map[string]any, []string) {
 	out, err := agentcore.StructToMap(td)
 	if err != nil {
@@ -921,15 +1030,21 @@ func clearMissing(old, new map[string]any, path string) map[string]any {
 		"":         {"agent_name": true, "instructions": true, "messages": true, "greeting": true, "variables": true, "pipeline": true, "filler_words": true},
 		"pipeline": {"mllm": true, "mode": true, "asr": true, "llm": true, "tts": true, "avatar": true, "turn_detection": true, "silence_config": true},
 	}
-	moduleAllowed := map[string]bool{"turn_detection": true, "credential": true, "vendor": true, "model": true, "style": true, "language": true, "enabled": true, "params": true, "url": true, "headers": true, "input_modalities": true, "output_modalities": true, "max_history": true, "failure_message": true, "mcp_servers": true, "tools": true, "skip_patterns": true}
+	moduleAllowed := map[string]bool{"credential": true, "vendor": true, "model": true, "style": true, "language": true, "enabled": true, "params": true, "url": true, "headers": true, "input_modalities": true, "output_modalities": true, "max_history": true, "failure_message": true, "mcp_servers": true, "tools": true, "skip_patterns": true}
 	for k, ov := range old {
 		if path == "" && !allowed[""][k] {
 			continue
 		}
+		if path == "" && k == "pipeline" {
+			if _, ok := new[k]; !ok {
+				// Clause GA forbids pipeline: null on PATCH /agents/{id}; omit to keep unchanged.
+				continue
+			}
+		}
 		if path == "pipeline" && !allowed["pipeline"][k] {
 			continue
 		}
-		if path == "pipeline" && k != "avatar" && k != "mode" && (new["mode"] == "realtime") != (k == "mllm") {
+		if path == "pipeline" && k != "avatar" && k != "mode" && k != "turn_detection" && k != "silence_config" && (new["mode"] == "realtime") != (k == "mllm") {
 			continue
 		}
 		isModule := path == "pipeline.mllm" || path == "pipeline.asr" || path == "pipeline.llm" || path == "pipeline.tts" || path == "pipeline.avatar"
@@ -958,7 +1073,10 @@ func credentialMergePatch(value any, module, oldVendor string) any {
 		return value
 	}
 	if credential["mode"] == "managed" {
-		credential["fields"] = nil
+		// Managed credentials have no fields. Clause GA rejects
+		// "fields": null on PATCH; a {"mode":"managed"} credential replaces any
+		// previous BYOK credential as a whole.
+		delete(credential, "fields")
 		return credential
 	}
 	fields, ok := credential["fields"].(map[string]any)

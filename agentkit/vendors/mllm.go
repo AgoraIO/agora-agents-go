@@ -15,6 +15,8 @@ type OpenAIRealtimeOptions struct {
 	Voice                   string
 	InputAudioTranscription map[string]interface{}
 	URL                     string
+	Headers                 map[string]string
+	MaxHistory              *int
 	FailureMessage          string
 	InputModalities         []string
 	OutputModalities        []string
@@ -77,6 +79,12 @@ func (o *OpenAIRealtime) ToConfig() map[string]interface{} {
 	if o.options.FailureMessage != "" {
 		config["failure_message"] = o.options.FailureMessage
 	}
+	if o.options.Headers != nil {
+		config["headers"] = o.options.Headers
+	}
+	if o.options.MaxHistory != nil {
+		config["max_history"] = *o.options.MaxHistory
+	}
 	if o.options.InputModalities != nil {
 		config["input_modalities"] = o.options.InputModalities
 	}
@@ -122,6 +130,9 @@ type OpenAIGPTLiveOptions struct {
 	AlphaSelector string
 	// Extra provider request headers as a JSON string; protocol headers win.
 	Headers string
+	// WebSocketHeaders sends non-sensitive top-level WebSocket metadata headers on v3 MLLM.
+	WebSocketHeaders map[string]string
+	MaxHistory       *int
 	// Assistant silence boundary in ms; provider default 600. Zero disables inference.
 	OutputIdleEndMs *int
 	// Caller silence boundary in ms; provider default 1500.
@@ -271,6 +282,12 @@ func (o *OpenAIGPTLive) ToConfig() map[string]interface{} {
 	if opts.FailureMessage != "" {
 		config["failure_message"] = opts.FailureMessage
 	}
+	if opts.WebSocketHeaders != nil {
+		config["headers"] = opts.WebSocketHeaders
+	}
+	if opts.MaxHistory != nil {
+		config["max_history"] = *opts.MaxHistory
+	}
 	if opts.InputModalities != nil {
 		config["input_modalities"] = opts.InputModalities
 	}
@@ -290,6 +307,7 @@ type AzureOpenAIRealtimeOptions struct {
 	URL              string
 	Model            string
 	Voice            string
+	Headers          map[string]string
 	OutputModalities []string
 	MaxHistory       *int
 	// Tools configures inline REST tools exposed to Azure OpenAI Realtime.
@@ -339,6 +357,9 @@ func (a *AzureOpenAIRealtime) ToConfig() map[string]interface{} {
 	if params != nil {
 		config["params"] = params
 	}
+	if a.options.Headers != nil {
+		config["headers"] = a.options.Headers
+	}
 	if a.options.MaxHistory != nil {
 		config["max_history"] = *a.options.MaxHistory
 	}
@@ -354,6 +375,8 @@ func (a *AzureOpenAIRealtime) ToConfig() map[string]interface{} {
 type XaiGrokOptions struct {
 	APIKey           string
 	URL              string
+	Headers          map[string]string
+	MaxHistory       *int
 	Voice            string
 	Language         string
 	SampleRate       *int
@@ -425,6 +448,12 @@ func (x *XaiGrok) ToConfig() map[string]interface{} {
 	if x.options.FailureMessage != "" {
 		config["failure_message"] = x.options.FailureMessage
 	}
+	if x.options.Headers != nil {
+		config["headers"] = x.options.Headers
+	}
+	if x.options.MaxHistory != nil {
+		config["max_history"] = *x.options.MaxHistory
+	}
 	if x.options.InputModalities != nil {
 		config["input_modalities"] = x.options.InputModalities
 	}
@@ -452,6 +481,7 @@ type GeminiLiveOptions struct {
 	TranscribeAgent  *bool
 	TranscribeUser   *bool
 	HttpOptions      map[string]interface{}
+	MaxHistory       *int
 	FailureMessage   string
 	InputModalities  []string
 	OutputModalities []string
@@ -521,6 +551,9 @@ func (g *GeminiLive) ToConfig() map[string]interface{} {
 	if g.options.FailureMessage != "" {
 		config["failure_message"] = g.options.FailureMessage
 	}
+	if g.options.MaxHistory != nil {
+		config["max_history"] = *g.options.MaxHistory
+	}
 	if g.options.InputModalities != nil {
 		config["input_modalities"] = g.options.InputModalities
 	}
@@ -546,6 +579,7 @@ type VertexAIOptions struct {
 	TranscribeAgent     *bool
 	TranscribeUser      *bool
 	HttpOptions         map[string]interface{}
+	MaxHistory          *int
 	ADCredentialsString string
 	AdditionalParams    map[string]interface{}
 	FailureMessage      string
@@ -617,6 +651,9 @@ func (v *VertexAI) ToConfig() map[string]interface{} {
 	}
 	if v.options.FailureMessage != "" {
 		config["failure_message"] = v.options.FailureMessage
+	}
+	if v.options.MaxHistory != nil {
+		config["max_history"] = *v.options.MaxHistory
 	}
 	if v.options.InputModalities != nil {
 		config["input_modalities"] = v.options.InputModalities

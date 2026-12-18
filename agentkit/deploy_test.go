@@ -2,6 +2,7 @@ package agentkit
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"math"
 	"net/http"
@@ -188,6 +189,59 @@ func TestUpdateClearsOnlyOldVendorCredentialFields(t *testing.T) {
 	}
 }
 
+func TestCredentialMergePatchManagedOmitsFields(t *testing.T) {
+	for _, module := range []string{"asr", "llm", "tts", "mllm", "avatar"} {
+		for _, input := range []map[string]any{
+			{"mode": "managed"},
+			{"mode": "managed", "fields": nil},
+			{"mode": "managed", "fields": map[string]any{"api_key": "$secrets.prod.stale"}},
+		} {
+			got, ok := credentialMergePatch(input, module, "openai").(map[string]any)
+			if !ok {
+				t.Fatalf("%s: unexpected type %T", module, got)
+			}
+			encoded, err := json.Marshal(got)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(encoded) != `{"mode":"managed"}` {
+				t.Fatalf("%s: managed credential = %s, want {\"mode\":\"managed\"}", module, encoded)
+			}
+		}
+	}
+}
+
+func TestCredentialMergePatchBYOKClearsStaleVendorFields(t *testing.T) {
+	got := credentialMergePatch(map[string]any{"mode": "byok", "fields": map[string]string{"key": "$secrets.prod.azure"}}, "asr", "deepgram").(map[string]any)
+	fields := got["fields"].(map[string]any)
+	if got["mode"] != "byok" || fields["key"] != "$secrets.prod.azure" || len(fields) != 2 {
+		t.Fatalf("byok fields: %#v", got)
+	}
+	if value, ok := fields["api_key"]; !ok || value != nil {
+		t.Fatalf("stale deepgram api_key not cleared: %#v", fields)
+	}
+}
+
+func TestSavePatchManagedASRLLMTTSWire(t *testing.T) {
+	old := v3.Agent{AgentID: "id", AgentName: "Old", Pipeline: []byte(`{"mode":"cascaded","asr":{"vendor":"deepgram","credential":{"mode":"byok"}},"llm":{"vendor":"openai","credential":{"mode":"managed"}},"tts":{"vendor":"minimax","credential":{"mode":"managed"}}}`)}
+	managed := map[string]any{"mode": "managed"}
+	next := v3.AgentCreate{AgentName: "Old", Pipeline: &v3.Pipeline{Mode: "cascaded",
+		ASR: map[string]any{"vendor": "deepgram", "credential": managed},
+		LLM: map[string]any{"vendor": "openai", "credential": map[string]any{"mode": "managed"}},
+		TTS: map[string]any{"vendor": "minimax", "credential": map[string]any{"mode": "managed"}}}}
+	patch, err := savePatch(old, next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pipeline := patch["pipeline"].(map[string]any)
+	for _, module := range []string{"asr", "llm", "tts"} {
+		encoded, _ := json.Marshal(pipeline[module].(map[string]any)["credential"])
+		if string(encoded) != `{"mode":"managed"}` {
+			t.Fatalf("%s credential wire = %s", module, encoded)
+		}
+	}
+}
+
 func TestUpdateClearsNestedStaleFieldsAndKeepsMetadataOut(t *testing.T) {
 	old := v3.Agent{AgentID: "id", AgentName: "Old", Pipeline: []byte(`{"mode":"cascaded","llm":{"vendor":"openai","params":{"old":1,"keep":2},"credential":{"mode":"byok","resolved_key_id":"server"}}}`)}
 	next := v3.AgentCreate{AgentName: "New", Pipeline: &v3.Pipeline{Mode: "cascaded", LLM: map[string]any{"vendor": "openai", "params": map[string]any{"keep": 2}, "credential": map[string]any{"mode": "managed"}}}}
@@ -202,8 +256,8 @@ func TestUpdateClearsNestedStaleFieldsAndKeepsMetadataOut(t *testing.T) {
 		t.Fatalf("stale param not cleared: %#v", params)
 	}
 	cred := llm["credential"].(map[string]any)
-	if value, ok := cred["fields"]; !ok || value != nil {
-		t.Fatalf("managed reset absent: %#v", cred)
+	if _, ok := cred["fields"]; ok || cred["mode"] != "managed" || len(cred) != 1 {
+		t.Fatalf("managed credential must serialize as {\"mode\":\"managed\"}: %#v", cred)
 	}
 	if _, ok := cred["resolved_key_id"]; ok {
 		t.Fatal("server metadata leaked")
@@ -215,11 +269,62 @@ func TestUpdateClearsNestedStaleFieldsAndKeepsMetadataOut(t *testing.T) {
 
 func TestActualRealtimeVendorTurnDetection(t *testing.T) {
 	mode := Agora.MllmTurnDetectionMode("server_vad")
+	startHigh := Agora.MllmTurnDetectionServerVadConfigStartOfSpeechSensitivityStartSensitivityHigh
+	endLow := Agora.MllmTurnDetectionServerVadConfigEndOfSpeechSensitivityEndSensitivityLow
 	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token"})
-	a := NewAgent(c).WithInstructions("vendor instruction").WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{APIKey: "key", TurnDetection: &Agora.MllmTurnDetection{Mode: &mode}}))
+	a := NewAgent(c).
+		WithInstructions("vendor instruction").
+		WithSilence(SilenceConfig{TimeoutMs: 5000, Action: SilenceActionSpeak, Content: "Still there?"}).
+		WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{
+			APIKey:     "key",
+			Headers:    map[string]string{"X-App": "demo"},
+			MaxHistory: Int(16),
+			TurnDetection: &Agora.MllmTurnDetection{
+				Mode: &mode,
+				ServerVadConfig: &Agora.MllmTurnDetectionServerVadConfig{
+					StartOfSpeechSensitivity: &startHigh,
+					EndOfSpeechSensitivity:   &endLow,
+				},
+			},
+		}))
 	created, err := a.toV3("Realtime")
-	if err != nil || created.Pipeline.MLLM["turn_detection"].(map[string]any)["type"] != "server_vad" {
-		t.Fatalf("realtime VAD: %#v %v", created, err)
+	if err != nil {
+		t.Fatalf("realtime VAD: %v", err)
+	}
+	if _, nested := created.Pipeline.MLLM["turn_detection"]; nested {
+		t.Fatalf("turn_detection must not be nested under mllm: %#v", created.Pipeline.MLLM)
+	}
+	if created.Pipeline.MLLM["max_history"] != 16 || created.Pipeline.MLLM["headers"].(map[string]string)["X-App"] != "demo" {
+		t.Fatalf("mllm headers/max_history: %#v", created.Pipeline.MLLM)
+	}
+	if created.Pipeline.TurnDetection["type"] != "server_vad" ||
+		created.Pipeline.TurnDetection["start_of_speech_sensitivity"] != "high" ||
+		created.Pipeline.TurnDetection["end_of_speech_sensitivity"] != "low" {
+		t.Fatalf("realtime pipeline turn_detection: %#v", created.Pipeline.TurnDetection)
+	}
+	if created.Pipeline.SilenceConfig["enabled"] != true || created.Pipeline.SilenceConfig["timeout_ms"] != float64(5000) {
+		t.Fatalf("realtime pipeline silence_config: %#v", created.Pipeline.SilenceConfig)
+	}
+	// Typed WithRealtimeTurnDetection with AgoraVad.SpeakingInterruptDurationMs + Gemini HttpOptions
+	rt := NewAgent(c).
+		WithMllm(vendors.NewGeminiLive(vendors.GeminiLiveOptions{
+			APIKey:      "key",
+			MaxHistory:  Int(10),
+			HttpOptions: map[string]interface{}{"api_version": "v1beta"},
+		})).
+		WithRealtimeTurnDetection(&RealtimeTurnDetection{
+			Type:                        "agora_vad",
+			SpeakingInterruptDurationMs: Int(240),
+		})
+	rtCreated, err := rt.toV3("GeminiRT")
+	if err != nil {
+		t.Fatalf("typed realtime turn detection: %v", err)
+	}
+	if rtCreated.Pipeline.TurnDetection["type"] != "agora_vad" || rtCreated.Pipeline.TurnDetection["speaking_interrupt_duration_ms"] != float64(240) {
+		t.Fatalf("agora_vad speaking_interrupt_duration_ms: %#v", rtCreated.Pipeline.TurnDetection)
+	}
+	if rtCreated.Pipeline.MLLM["params"].(map[string]any)["http_options"].(map[string]any)["api_version"] != "v1beta" {
+		t.Fatalf("gemini http_options: %#v", rtCreated.Pipeline.MLLM)
 	}
 	b := NewAgent(c).WithTurnDetection(&TurnDetectionConfig{StartOfSpeech: &StartOfSpeechConfig{Type: StartOfSpeechModeSemantic}})
 	if _, err = b.toV3("Default turn"); err != nil {

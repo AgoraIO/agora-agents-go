@@ -159,8 +159,8 @@ func (t *transport) call(ctx context.Context, method, path string, query url.Val
 			}
 		}
 	}
-	if method == http.MethodPost && (strings.HasSuffix(path, "/agents") || strings.HasSuffix(path, "/secrets") || strings.HasSuffix(path, "/numbers")) && hasHeader(base, "Idempotency-Key") {
-		return Response[any]{}, invalid("v3: Idempotency-Key is not supported for agent, secret, or number creation")
+	if method == http.MethodPost && (strings.HasSuffix(path, "/agents") || strings.HasSuffix(path, "/numbers")) && hasHeader(base, "Idempotency-Key") {
+		return Response[any]{}, invalid("v3: Idempotency-Key is not supported for agent or number creation")
 	}
 	for name := range base {
 		lower := strings.ToLower(name)
@@ -304,7 +304,7 @@ func (c *AgentsClient) Get(ctx context.Context, id string) (*Response[Agent], er
 	return response(r, out), nil
 }
 func (c *AgentsClient) Update(ctx context.Context, id, ifMatch string, patch AgentPatch) (*Response[Agent], error) {
-	if err := validateSavedPipelinePatch(patch["pipeline"]); err != nil {
+	if err := validateSavedPipelinePatchMap(patch); err != nil {
 		return nil, err
 	}
 	if e := requiredETag(ifMatch); e != nil {
@@ -358,7 +358,15 @@ func validateSecretMap(values map[string]string) error {
 	if len(values) == 0 {
 		return invalid("v3: secret map must contain at least one key")
 	}
-	return validateSecretMapKeys(values)
+	if err := validateSecretMapKeys(values); err != nil {
+		return err
+	}
+	for key, value := range values {
+		if value == "" {
+			return invalidf("v3: secret value for key %q must not be empty", key)
+		}
+	}
+	return nil
 }
 
 func validateSecretMapKeys[T any](values map[string]T) error {
@@ -396,8 +404,12 @@ func validLegacySecretKey(value string) bool {
 }
 
 func (c *SecretsClient) Create(ctx context.Context, body SecretCreate, idempotencyKey string) (*Response[SecretSet], error) {
+	var headers http.Header
 	if idempotencyKey != "" {
-		return nil, invalid("v3: idempotency keys are not supported for secret creation")
+		if err := validateIdempotencyKey(idempotencyKey); err != nil {
+			return nil, err
+		}
+		headers = http.Header{"Idempotency-Key": []string{idempotencyKey}}
 	}
 	if err := validateSecretName(body.Name); err != nil {
 		return nil, err
@@ -410,7 +422,7 @@ func (c *SecretsClient) Create(ctx context.Context, body SecretCreate, idempoten
 		return nil, e
 	}
 	var out SecretSet
-	r, e := c.t.call(ctx, http.MethodPost, p, nil, body, &out, nil, 1)
+	r, e := c.t.call(ctx, http.MethodPost, p, nil, body, &out, headers, 1)
 	if e != nil {
 		return nil, e
 	}
@@ -655,17 +667,39 @@ func (c *NumbersClient) Delete(ctx context.Context, id string) (*Response[Delete
 type SessionsClient struct{ t *transport }
 
 func (c *SessionsClient) List(ctx context.Context, opts SessionListOptions) (*Response[Page[Session]], error) {
+	if opts.Order != "" {
+		return nil, invalid("v3: order query parameter is not supported for listing sessions")
+	}
+	if opts.Status != "" && len(opts.Statuses) > 0 {
+		return nil, invalid("v3: specify either Status or Statuses, not both")
+	}
+	if opts.StartedAfter != nil && *opts.StartedAfter < 0 {
+		return nil, invalid("v3: started_after must be non-negative")
+	}
+	if opts.StartedBefore != nil && *opts.StartedBefore < 0 {
+		return nil, invalid("v3: started_before must be non-negative")
+	}
+	statusFilter, err := formatSessionStatusFilter(opts.Status, opts.Statuses)
+	if err != nil {
+		return nil, err
+	}
 	p, e := c.t.path("sessions")
 	if e != nil {
 		return nil, e
 	}
 	var out Page[Session]
-	q := listQuery(opts.ListOptions)
+	q := url.Values{}
+	if opts.Limit > 0 {
+		q.Set("limit", strconv.Itoa(opts.Limit))
+	}
+	if opts.Cursor != "" {
+		q.Set("cursor", opts.Cursor)
+	}
 	if opts.Channel != "" {
 		q.Set("channel", opts.Channel)
 	}
-	if opts.Status != "" {
-		q.Set("status", opts.Status)
+	if statusFilter != "" {
+		q.Set("status", statusFilter)
 	}
 	if opts.StartedAfter != nil {
 		q.Set("started_after", strconv.FormatInt(*opts.StartedAfter, 10))
@@ -681,6 +715,28 @@ func (c *SessionsClient) List(ctx context.Context, opts SessionListOptions) (*Re
 		normalizeSessionResponse(&out.Data.List[i])
 	}
 	return response(r, out), nil
+}
+
+func formatSessionStatusFilter(single string, list []string) (string, error) {
+	var raw []string
+	if single != "" {
+		raw = strings.Split(single, ",")
+	} else if len(list) > 0 {
+		raw = list
+	} else {
+		return "", nil
+	}
+	normalized := make([]string, 0, len(raw))
+	for _, token := range raw {
+		value := strings.ToLower(strings.TrimSpace(token))
+		switch value {
+		case SessionStatusIdle, SessionStatusStarting, SessionStatusRunning, SessionStatusStopping, SessionStatusStopped, SessionStatusFailed:
+			normalized = append(normalized, value)
+		default:
+			return "", invalidf("v3: invalid session status filter %q", token)
+		}
+	}
+	return strings.Join(normalized, ","), nil
 }
 func (c *SessionsClient) Get(ctx context.Context, id string) (*Response[Session], error) {
 	p, e := c.t.path("sessions", id)
@@ -711,7 +767,7 @@ func (c *SessionsClient) Update(ctx context.Context, id string, patch SessionPat
 			if m.Params != nil {
 				for k := range *m.Params {
 					switch strings.ToLower(k) {
-					case "model", "api_key", "credential", "adc_credentials_string", "location", "project_id", "translate_to", "echo_target_language", "url", "base_url", "api_base_url", "endpoint":
+					case "model", "api_key", "credential", "adc_credentials_string", "location", "project_id", "translate_to", "echo_target_language", "http_options", "url", "base_url", "api_base_url", "endpoint", "uri", "ws_url":
 						return nil, invalid("v3: immutable realtime parameter")
 					}
 				}
@@ -720,7 +776,7 @@ func (c *SessionsClient) Update(ctx context.Context, id string, patch SessionPat
 		if module := pipeline.LLM; module != nil {
 			for key := range module.Params {
 				switch strings.ToLower(key) {
-				case "url", "base_url", "api_base_url", "endpoint":
+				case "url", "base_url", "api_base_url", "endpoint", "uri", "ws_url":
 					return nil, invalidf("v3: session update cannot change provider endpoint through params.%s", key)
 				}
 			}
@@ -832,7 +888,7 @@ func normalizeSessionResponse(session *Session) {
 	if session == nil {
 		return
 	}
-	session.Status = strings.ToUpper(session.Status)
+	session.Status = strings.ToLower(session.Status)
 	if session.CreateTS == 0 && len(session.CreatedAt) > 0 {
 		_ = json.Unmarshal(session.CreatedAt, &session.CreateTS)
 	}
@@ -845,7 +901,132 @@ func (c *SessionsClient) Stop(ctx context.Context, id string) (*Response[Session
 		return nil, err
 	}
 	var out Session
-	r, err := c.t.call(ctx, http.MethodPost, p+":stop", nil, nil, &out, nil, 0)
+	r, err := c.t.call(ctx, http.MethodPost, p+":stop", nil, nil, &out, nil, 1)
+	if err != nil {
+		return nil, err
+	}
+	normalizeSessionResponse(&out)
+	return response(r, out), nil
+}
+
+// Speak dispatches literal text for the agent to speak without invoking the LLM.
+// Not supported for realtime pipelines.
+func (c *SessionsClient) Speak(ctx context.Context, id string, body SpeakActionRequest) (*Response[SessionActionReceipt], error) {
+	if strings.TrimSpace(body.Text) == "" {
+		return nil, invalid("v3: speak text must not be blank")
+	}
+	if len(body.Text) > 512 {
+		return nil, invalid("v3: speak text must not exceed 512 UTF-8 bytes")
+	}
+	if body.IfBusy != "" && body.IfBusy != ActionIfBusyInterrupt && body.IfBusy != ActionIfBusyQueue && body.IfBusy != ActionIfBusyDrop {
+		return nil, invalidf("v3: invalid speak if_busy policy %q", body.IfBusy)
+	}
+	if body.Interruption != "" && body.Interruption != ActionInterruptionInherit && body.Interruption != ActionInterruptionOff {
+		return nil, invalidf("v3: invalid speak interruption policy %q", body.Interruption)
+	}
+	p, err := c.t.path("sessions", id)
+	if err != nil {
+		return nil, err
+	}
+	var out SessionActionReceipt
+	r, err := c.t.call(ctx, http.MethodPost, p+":speak", nil, body, &out, nil, 1)
+	if err != nil {
+		return nil, err
+	}
+	return response(r, out), nil
+}
+
+// Inject submits a single user message to the running conversation and generates a reply.
+func (c *SessionsClient) Inject(ctx context.Context, id string, body InjectActionRequest) (*Response[SessionActionReceipt], error) {
+	if len(body.Messages) != 1 {
+		return nil, invalid("v3: inject requires exactly one user message")
+	}
+	if body.Messages[0].Role != "user" {
+		return nil, invalidf("v3: inject message role must be user, got %q", body.Messages[0].Role)
+	}
+	if strings.TrimSpace(body.Messages[0].Content) == "" {
+		return nil, invalid("v3: inject message content must not be blank")
+	}
+	if err := validateInjectIfBusy(body.IfBusy); err != nil {
+		return nil, err
+	}
+	if body.Interruption != "" && body.Interruption != ActionInterruptionInherit && body.Interruption != ActionInterruptionOff {
+		return nil, invalidf("v3: invalid inject interruption policy %q", body.Interruption)
+	}
+	p, err := c.t.path("sessions", id)
+	if err != nil {
+		return nil, err
+	}
+	var out SessionActionReceipt
+	r, err := c.t.call(ctx, http.MethodPost, p+":inject", nil, body, &out, nil, 1)
+	if err != nil {
+		return nil, err
+	}
+	return response(r, out), nil
+}
+
+func validateInjectIfBusy(value any) error {
+	if value == nil {
+		return nil
+	}
+	switch v := value.(type) {
+	case string:
+		if v == "" || v == ActionIfBusyInterrupt || v == ActionIfBusyQueue || v == ActionIfBusyDrop {
+			return nil
+		}
+		return invalidf("v3: invalid inject if_busy value %q", v)
+	case InjectBusyPolicy:
+		return validateInjectBusyPolicy(v)
+	case *InjectBusyPolicy:
+		if v == nil {
+			return nil
+		}
+		return validateInjectBusyPolicy(*v)
+	case map[string]any:
+		var policy InjectBusyPolicy
+		for k, item := range v {
+			s, ok := item.(string)
+			if !ok {
+				return invalidf("v3: inject if_busy.%s must be a string", k)
+			}
+			switch k {
+			case "listening":
+				policy.Listening = s
+			case "thinking":
+				policy.Thinking = s
+			case "speaking":
+				policy.Speaking = s
+			default:
+				return invalidf("v3: unsupported inject if_busy key %q", k)
+			}
+		}
+		return validateInjectBusyPolicy(policy)
+	default:
+		return invalid("v3: inject if_busy must be a string or InjectBusyPolicy")
+	}
+}
+
+func validateInjectBusyPolicy(p InjectBusyPolicy) error {
+	if p.Listening != "" && p.Listening != ActionIfBusyInterrupt && p.Listening != ActionIfBusyQueue && p.Listening != ActionIfBusyDrop && p.Listening != ActionIfBusyMerge {
+		return invalidf("v3: invalid inject if_busy.listening %q", p.Listening)
+	}
+	if p.Thinking != "" && p.Thinking != ActionIfBusyInterrupt && p.Thinking != ActionIfBusyQueue && p.Thinking != ActionIfBusyDrop {
+		return invalidf("v3: invalid inject if_busy.thinking %q", p.Thinking)
+	}
+	if p.Speaking != "" && p.Speaking != ActionIfBusyInterrupt && p.Speaking != ActionIfBusyQueue && p.Speaking != ActionIfBusyDrop {
+		return invalidf("v3: invalid inject if_busy.speaking %q", p.Speaking)
+	}
+	return nil
+}
+
+// Interrupt immediately stops current speech or response generation without ending the session.
+func (c *SessionsClient) Interrupt(ctx context.Context, id string) (*Response[SessionActionReceipt], error) {
+	p, err := c.t.path("sessions", id)
+	if err != nil {
+		return nil, err
+	}
+	var out SessionActionReceipt
+	r, err := c.t.call(ctx, http.MethodPost, p+":interrupt", nil, nil, &out, nil, 1)
 	if err != nil {
 		return nil, err
 	}
@@ -863,6 +1044,9 @@ func validateSessionTransport(t SessionTransport) error {
 		if t.Channel != "" || t.UID != "" || len(t.SubscribeUIDs) > 0 || t.Token != "" || t.Encryption != nil || t.AudioScenario != "" || t.Geofence != nil {
 			return invalid("v3: telephony transport cannot include RTC fields")
 		}
+		if err := validateCallPolicy(t.CallPolicy); err != nil {
+			return err
+		}
 		return nil
 	}
 	if t.Type != "rtc" {
@@ -870,6 +1054,9 @@ func validateSessionTransport(t SessionTransport) error {
 	}
 	if strings.TrimSpace(t.Channel) == "" {
 		return invalid("v3: session transport channel is required")
+	}
+	if len(t.Channel) > 64 {
+		return invalid("v3: session transport channel must not exceed 64 UTF-8 bytes")
 	}
 	if t.UID != "" && !validRTCUID(t.UID, true) {
 		return invalid("v3: session transport uid must be a numeric UID string or a non-empty string UID")
@@ -909,7 +1096,8 @@ func validRTCUID(value string, allowZero bool) bool {
 		return false
 	}
 	if isNumericUID(value) {
-		if _, err := strconv.ParseUint(value, 10, 32); err != nil {
+		n, err := strconv.ParseUint(value, 10, 64)
+		if err != nil || n > 2147483647 {
 			return false
 		}
 		if !allowZero && value == "0" {
@@ -921,6 +1109,58 @@ func validRTCUID(value string, allowZero bool) bool {
 		return true
 	}
 	return true
+}
+
+func validateTransferRules(enabled *bool, rules []TransferRule) error {
+	if len(rules) > 32 {
+		return invalid("v3: call policy transfer cannot exceed 32 rules")
+	}
+	if enabled != nil && *enabled && len(rules) == 0 {
+		return invalid("v3: transfer_enabled requires at least one transfer rule")
+	}
+	for i, rule := range rules {
+		if strings.TrimSpace(rule.To) == "" || len(rule.To) > 2048 {
+			return invalidf("v3: transfer[%d].to must be 1-2048 characters", i)
+		}
+		if strings.TrimSpace(rule.Condition) == "" || len(rule.Condition) > 4096 {
+			return invalidf("v3: transfer[%d].condition must be non-blank and at most 4096 characters", i)
+		}
+		if rule.Mode != "" && rule.Mode != "refer" && rule.Mode != "invite" {
+			return invalidf("v3: transfer[%d].mode must be refer or invite", i)
+		}
+		if rule.MaxRingDurationMS != nil && (*rule.MaxRingDurationMS < 3000 || *rule.MaxRingDurationMS > 120000) {
+			return invalidf("v3: transfer[%d].max_ring_duration_ms must be between 3000 and 120000", i)
+		}
+		if len(rule.Headers) > 32 {
+			return invalidf("v3: transfer[%d].headers cannot exceed 32 entries", i)
+		}
+		for name, val := range rule.Headers {
+			lower := strings.ToLower(name)
+			if !strings.HasPrefix(lower, "x-") && lower != "user-to-user" {
+				return invalidf("v3: transfer[%d].headers[%q] must start with X- or be User-to-User", i, name)
+			}
+			if len(val) > 4096 || strings.Contains(val, "$secrets.") {
+				return invalidf("v3: invalid transfer[%d].headers[%q] value", i, name)
+			}
+		}
+	}
+	return nil
+}
+
+func validateCallPolicy(policy *CampaignCallPolicy) error {
+	if policy == nil {
+		return nil
+	}
+	if policy.MaxRingDurationMS != nil && (*policy.MaxRingDurationMS < 3000 || *policy.MaxRingDurationMS > 120000) {
+		return invalid("v3: call_policy.max_ring_duration_ms must be between 3000 and 120000")
+	}
+	if policy.MaxCallDurationMS != nil && (*policy.MaxCallDurationMS < 1000 || *policy.MaxCallDurationMS > 259200000) {
+		return invalid("v3: call_policy.max_call_duration_ms must be between 1000 and 259200000")
+	}
+	if policy.MaxSilenceDurationMS != nil && (*policy.MaxSilenceDurationMS < 5000 || *policy.MaxSilenceDurationMS > 259200000) {
+		return invalid("v3: call_policy.max_silence_duration_ms must be between 5000 and 259200000")
+	}
+	return validateTransferRules(policy.TransferEnabled, policy.Transfer)
 }
 
 func validE164(value string) bool {
@@ -951,11 +1191,11 @@ func validateSessionLifecycle(lifecycle *SessionLifecycle) error {
 	if lifecycle == nil {
 		return nil
 	}
-	if lifecycle.IdleTimeoutMS != nil && *lifecycle.IdleTimeoutMS < 0 {
-		return invalid("v3: idle_timeout_ms must be non-negative")
+	if lifecycle.IdleTimeoutMS != nil && (*lifecycle.IdleTimeoutMS < 0 || *lifecycle.IdleTimeoutMS > 259200000) {
+		return invalid("v3: idle_timeout_ms must be between 0 and 259200000")
 	}
-	if lifecycle.MaxDurationMS != nil && (*lifecycle.MaxDurationMS < 1000 || *lifecycle.MaxDurationMS > 3600000) {
-		return invalid("v3: max_duration_ms must be between 1000 and 3600000")
+	if lifecycle.MaxDurationMS != nil && (*lifecycle.MaxDurationMS < 1000 || *lifecycle.MaxDurationMS > 259200000) {
+		return invalid("v3: max_duration_ms must be between 1000 and 259200000")
 	}
 	maximum := 300000
 	if lifecycle.MaxDurationMS != nil {
@@ -1016,13 +1256,48 @@ func validatePreviewPipeline(value any) error {
 }
 
 func validateCreatePipeline(p *Pipeline, saved bool) error {
-	if p == nil || (p.Mode != "realtime" && p.MLLM == nil) {
-		return validatePreviewPipeline(p)
+	if p == nil {
+		return nil
 	}
-	if p.Mode != "realtime" || p.ASR != nil || p.LLM != nil || p.TTS != nil || p.TurnDetection != nil || p.SilenceConfig != nil {
+	if p.Mode == "" {
+		return invalid("v3: pipeline cannot be empty; omit pipeline for managed defaults or set mode to cascaded or realtime")
+	}
+	if err := validatePreviewPipeline(p); err != nil {
+		return err
+	}
+	if p.Mode == "cascaded" {
+		if p.MLLM != nil {
+			return invalid("v3: cascaded pipeline cannot include mllm")
+		}
+		if p.TurnDetection != nil {
+			if tdType, ok := p.TurnDetection["type"].(string); ok && tdType != "" {
+				return invalid("v3: cascaded pipeline cannot use realtime turn detection")
+			}
+		}
+		return nil
+	}
+	if p.Mode != "realtime" {
+		return invalid("v3: pipeline mode must be cascaded or realtime")
+	}
+	if p.MLLM == nil || p.ASR != nil || p.LLM != nil || p.TTS != nil {
 		return invalid("v3: invalid realtime pipeline")
 	}
-	switch p.MLLM["vendor"] {
+	if _, nested := p.MLLM["turn_detection"]; nested {
+		return invalid("v3: set realtime turn detection on pipeline.turn_detection, not pipeline.mllm.turn_detection")
+	}
+	if err := validateMLLMStage(p.MLLM, saved); err != nil {
+		return err
+	}
+	if p.TurnDetection != nil {
+		if err := validateRealtimeTurnDetection(p.TurnDetection); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateMLLMStage(mllm map[string]any, saved bool) error {
+	switch mllm["vendor"] {
 	case "openai", "azure", "gemini", "vertexai", "openai_gpt_live", "xai":
 	default:
 		return invalid("v3: invalid MLLM vendor")
@@ -1031,8 +1306,8 @@ func validateCreatePipeline(p *Pipeline, saved bool) error {
 		Mode   string
 		Fields map[string]string
 	}
-	b, err := json.Marshal(p.MLLM["credential"])
-	if err != nil || json.Unmarshal(b, &cred) != nil || cred.Mode != "byok" || len(cred.Fields) != 1 || (cred.Fields["api_key"] == "" && (p.MLLM["vendor"] != "vertexai" || cred.Fields["adc_credentials_string"] == "")) {
+	b, err := json.Marshal(mllm["credential"])
+	if err != nil || json.Unmarshal(b, &cred) != nil || cred.Mode != "byok" || len(cred.Fields) != 1 || (cred.Fields["api_key"] == "" && (mllm["vendor"] != "vertexai" || cred.Fields["adc_credentials_string"] == "")) {
 		return invalid("v3: invalid MLLM credential")
 	}
 	if saved {
@@ -1042,17 +1317,145 @@ func validateCreatePipeline(p *Pipeline, saved bool) error {
 			}
 		}
 	}
-	endpoint, _ := p.MLLM["url"].(string)
-	if endpoint == "" && p.MLLM["vendor"] == "azure" {
+	endpoint, _ := mllm["url"].(string)
+	if endpoint == "" && mllm["vendor"] == "azure" {
 		return invalid("v3: Azure requires a realtime endpoint")
 	}
 	if endpoint != "" {
 		u, err := url.Parse(endpoint)
-		if p.MLLM["vendor"] == "gemini" || p.MLLM["vendor"] == "vertexai" || err != nil || u.Scheme != "wss" || u.Hostname() == "" || u.User != nil || (u.Port() != "" && u.Port() != "443") {
+		if mllm["vendor"] == "gemini" || mllm["vendor"] == "vertexai" || err != nil || u.Scheme != "wss" || u.Hostname() == "" || u.User != nil || (u.Port() != "" && u.Port() != "443") {
 			return invalid("v3: invalid realtime endpoint")
 		}
 	}
+	if err := validateMLLMExtraFields(mllm); err != nil {
+		return err
+	}
 	return nil
+}
+
+func validateMLLMExtraFields(mllm map[string]any) error {
+	if rawMaxHistory, ok := mllm["max_history"]; ok && rawMaxHistory != nil {
+		n, ok := jsonNumberToInt(rawMaxHistory)
+		if !ok || n < 1 || n > 1024 {
+			return invalid("v3: mllm.max_history must be an integer between 1 and 1024")
+		}
+	}
+	if rawHeaders, ok := mllm["headers"]; ok && rawHeaders != nil {
+		encoded, err := json.Marshal(rawHeaders)
+		var headers map[string]*string
+		if err != nil || json.Unmarshal(encoded, &headers) != nil {
+			return invalid("v3: mllm.headers must be a map of strings")
+		}
+		for name, val := range headers {
+			if val != nil && strings.Contains(*val, "$secrets.") {
+				return invalidf("v3: mllm.headers[%q] cannot contain secret references", name)
+			}
+		}
+	}
+	if params, ok := mllm["params"].(map[string]any); ok {
+		if rawHTTP, exists := params["http_options"]; exists && rawHTTP != nil {
+			encoded, err := json.Marshal(rawHTTP)
+			var opts map[string]any
+			if err != nil || json.Unmarshal(encoded, &opts) != nil {
+				return invalid("v3: mllm.params.http_options must be an object")
+			}
+			if len(opts) != 1 || opts["api_version"] != "v1beta" {
+				return invalid(`v3: mllm.params.http_options only supports {"api_version":"v1beta"}`)
+			}
+		}
+	}
+	return nil
+}
+
+func validateRealtimeTurnDetection(td map[string]any) error {
+	encoded, err := json.Marshal(td)
+	if err != nil {
+		return &ValidationError{Message: "v3: invalid realtime turn_detection", Err: err}
+	}
+	var m map[string]any
+	if err := json.Unmarshal(encoded, &m); err != nil {
+		return invalid("v3: realtime turn_detection must be a JSON object")
+	}
+	if len(m) == 0 {
+		return nil
+	}
+	tdType, _ := m["type"].(string)
+	switch tdType {
+	case "server_vad":
+		if raw, ok := m["threshold"]; ok && raw != nil {
+			v, ok := raw.(float64)
+			if !ok || v < 0 || v > 1 {
+				return invalid("v3: server_vad.threshold must be between 0 and 1")
+			}
+		}
+		for _, key := range []string{"prefix_padding_ms", "silence_duration_ms", "idle_timeout_ms"} {
+			if raw, ok := m[key]; ok && raw != nil {
+				v, ok := jsonNumberToInt(raw)
+				if !ok || v < 0 {
+					return invalidf("v3: server_vad.%s must be a non-negative integer", key)
+				}
+			}
+		}
+		for _, key := range []string{"start_of_speech_sensitivity", "end_of_speech_sensitivity"} {
+			if raw, ok := m[key]; ok && raw != nil {
+				v, ok := raw.(string)
+				if !ok || (v != RealtimeSensitivityHigh && v != RealtimeSensitivityLow) {
+					return invalidf("v3: server_vad.%s must be \"high\" or \"low\"", key)
+				}
+			}
+		}
+	case "semantic_vad":
+		if raw, ok := m["eagerness"]; ok && raw != nil {
+			v, ok := raw.(string)
+			switch v {
+			case "auto", "low", "medium", "high":
+			default:
+				if !ok || v != "" {
+					return invalidf("v3: semantic_vad.eagerness must be auto, low, medium, or high")
+				}
+			}
+		}
+	case "agora_vad":
+		if raw, ok := m["threshold"]; ok && raw != nil {
+			v, ok := raw.(float64)
+			if !ok || v <= 0 || v >= 1 {
+				return invalid("v3: agora_vad.threshold must be strictly between 0 and 1")
+			}
+		}
+		for _, key := range []string{"interrupt_duration_ms", "speaking_interrupt_duration_ms", "prefix_padding_ms", "silence_duration_ms"} {
+			if raw, ok := m[key]; ok && raw != nil {
+				v, ok := jsonNumberToInt(raw)
+				if !ok || v < 0 {
+					return invalidf("v3: agora_vad.%s must be a non-negative integer", key)
+				}
+			}
+		}
+	default:
+		return invalidf("v3: realtime turn_detection.type must be server_vad, semantic_vad, or agora_vad")
+	}
+	return nil
+}
+
+func jsonNumberToInt(raw any) (int, bool) {
+	switch v := raw.(type) {
+	case int:
+		return v, true
+	case int64:
+		return int(v), true
+	case float64:
+		if float64(int(v)) != v {
+			return 0, false
+		}
+		return int(v), true
+	case json.Number:
+		n, err := v.Int64()
+		if err != nil {
+			return 0, false
+		}
+		return int(n), true
+	default:
+		return 0, false
+	}
 }
 
 func isRealtimeReference(value string) bool {
@@ -1060,17 +1463,53 @@ func isRealtimeReference(value string) bool {
 	return len(parts) == 3 && parts[0] == "$secrets" && validateSecretName(parts[1]) == nil && validateSecretName(parts[2]) == nil
 }
 
+func validateSavedPipelinePatchMap(patch AgentPatch) error {
+	if patch == nil {
+		return nil
+	}
+	value, exists := patch["pipeline"]
+	if !exists {
+		return nil
+	}
+	if value == nil {
+		return invalid("v3: pipeline cannot be null; omit pipeline to keep it unchanged")
+	}
+	return validateSavedPipelinePatch(value)
+}
+
 func validateSavedPipelinePatch(value any) error {
 	if err := validatePreviewPipeline(value); err != nil {
 		return err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return invalid("v3: invalid pipeline patch")
+	}
+	var rawMap map[string]any
+	if err := json.Unmarshal(data, &rawMap); err != nil {
+		return invalid("v3: pipeline must be a JSON object")
+	}
+	if mllm, ok := rawMap["mllm"].(map[string]any); ok {
+		if _, nested := mllm["turn_detection"]; nested {
+			return invalid("v3: set realtime turn detection on pipeline.turn_detection, not pipeline.mllm.turn_detection")
+		}
+		if err := validateMLLMExtraFields(mllm); err != nil {
+			return err
+		}
+	}
+	if td, ok := rawMap["turn_detection"].(map[string]any); ok {
+		if tdType, hasType := td["type"].(string); hasType && tdType != "" {
+			if err := validateRealtimeTurnDetection(td); err != nil {
+				return err
+			}
+		}
 	}
 	var patch struct {
 		MLLM struct {
 			Credential struct{ Fields map[string]*string }
 		}
 	}
-	data, err := json.Marshal(value)
-	if err != nil || json.Unmarshal(data, &patch) != nil {
+	if err := json.Unmarshal(data, &patch); err != nil {
 		return invalid("v3: invalid realtime patch")
 	}
 	for _, v := range patch.MLLM.Credential.Fields {

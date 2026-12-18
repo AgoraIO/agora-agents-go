@@ -12,9 +12,13 @@ import (
 )
 
 type AssignNumberOptions struct {
-	CallPolicy             *InboundCallPolicy
+	CallPolicy        *InboundCallPolicy
+	MaxCallDurationMS *int
+	// Deprecated: Use MaxCallDurationMS. Explicitly converted to max_call_duration_ms (*1000).
 	MaxCallDurationSeconds *int
 	MaxSilenceDurationMs   *int
+	TransferEnabled        *bool
+	Transfer               []v3.TransferRule
 }
 
 // ListNumbers scans this project's number pages for inbound assignments to d.ID.
@@ -37,12 +41,17 @@ func (d *SavedAgent) ListNumbers(ctx context.Context) ([]v3.Number, error) {
 				continue
 			}
 			var inbound struct {
-				Agent *string `json:"agent"`
+				AgentID *string `json:"agent_id"`
+				Agent   *string `json:"agent"`
 			}
 			if err := json.Unmarshal(number.Inbound, &inbound); err != nil {
 				return nil, v3.ContractViolation(page, fmt.Errorf("invalid inbound value for number %s: %w", number.NumberID, err))
 			}
-			if inbound.Agent != nil && *inbound.Agent == d.ID {
+			assigned := inbound.AgentID
+			if assigned == nil {
+				assigned = inbound.Agent
+			}
+			if assigned != nil && *assigned == d.ID {
 				out = append(out, number)
 			}
 		}
@@ -58,8 +67,11 @@ func (d *SavedAgent) ListNumbers(ctx context.Context) ([]v3.Number, error) {
 }
 
 // AssignNumber resolves either a number ID or its E.164 value in this project,
-// then binds its inbound agent with If-Match. A number must already exist.
+// then binds its inbound agent_id with If-Match. A number must already exist.
 func (d *SavedAgent) AssignNumber(ctx context.Context, number any, opts AssignNumberOptions) (*v3.Number, error) {
+	if opts.MaxCallDurationMS != nil && opts.MaxCallDurationSeconds != nil {
+		return nil, invalidV3("agentkit: specify either MaxCallDurationMS or MaxCallDurationSeconds, not both")
+	}
 	policy := map[string]any{}
 	if opts.CallPolicy != nil {
 		encoded, err := json.Marshal(opts.CallPolicy)
@@ -69,24 +81,48 @@ func (d *SavedAgent) AssignNumber(ctx context.Context, number any, opts AssignNu
 		if err = json.Unmarshal(encoded, &policy); err != nil {
 			return nil, err
 		}
-		if opts.CallPolicy.MaxCallDurationSeconds != nil && *opts.CallPolicy.MaxCallDurationSeconds < 1 {
-			return nil, invalidV3("agentkit: max call duration must be positive")
+		if opts.CallPolicy.MaxCallDurationMS != nil && (*opts.CallPolicy.MaxCallDurationMS < 1000 || *opts.CallPolicy.MaxCallDurationMS > 259200000) {
+			return nil, invalidV3("agentkit: max call duration must be between 1000 and 259200000 ms")
 		}
-		if opts.CallPolicy.MaxSilenceDurationMS != nil && *opts.CallPolicy.MaxSilenceDurationMS < 1 {
-			return nil, invalidV3("agentkit: max silence duration must be positive")
+		if opts.CallPolicy.MaxSilenceDurationMS != nil && (*opts.CallPolicy.MaxSilenceDurationMS < 5000 || *opts.CallPolicy.MaxSilenceDurationMS > 259200000) {
+			return nil, invalidV3("agentkit: max silence duration must be between 5000 and 259200000 ms")
 		}
+	}
+	if opts.MaxCallDurationMS != nil {
+		if *opts.MaxCallDurationMS < 1000 || *opts.MaxCallDurationMS > 259200000 {
+			return nil, invalidV3("agentkit: max call duration must be between 1000 and 259200000 ms")
+		}
+		policy["max_call_duration_ms"] = *opts.MaxCallDurationMS
 	}
 	if opts.MaxCallDurationSeconds != nil {
-		if *opts.MaxCallDurationSeconds < 1 {
-			return nil, invalidV3("agentkit: max call duration must be positive")
+		if *opts.MaxCallDurationSeconds < 1 || *opts.MaxCallDurationSeconds > 259200 {
+			return nil, invalidV3("agentkit: max call duration must be between 1 and 259200 seconds")
 		}
-		policy["max_call_duration_seconds"] = *opts.MaxCallDurationSeconds
+		policy["max_call_duration_ms"] = *opts.MaxCallDurationSeconds * 1000
 	}
 	if opts.MaxSilenceDurationMs != nil {
-		if *opts.MaxSilenceDurationMs < 1 {
-			return nil, invalidV3("agentkit: max silence duration must be positive")
+		if *opts.MaxSilenceDurationMs < 5000 || *opts.MaxSilenceDurationMs > 259200000 {
+			return nil, invalidV3("agentkit: max silence duration must be between 5000 and 259200000 ms")
 		}
 		policy["max_silence_duration_ms"] = *opts.MaxSilenceDurationMs
+	}
+	if opts.TransferEnabled != nil {
+		policy["transfer_enabled"] = *opts.TransferEnabled
+	}
+	if opts.Transfer != nil {
+		policy["transfer"] = opts.Transfer
+	}
+	if enabled, _ := policy["transfer_enabled"].(bool); enabled {
+		var ruleCount int
+		switch rules := policy["transfer"].(type) {
+		case []v3.TransferRule:
+			ruleCount = len(rules)
+		case []any:
+			ruleCount = len(rules)
+		}
+		if ruleCount == 0 {
+			return nil, invalidV3("agentkit: transfer_enabled requires at least one transfer rule")
+		}
 	}
 	return d.setNumber(ctx, number, d.ID, policy)
 }
@@ -101,7 +137,7 @@ func (d *SavedAgent) setNumber(ctx context.Context, number any, agent any, polic
 		return nil, err
 	}
 	for attempt := 0; attempt < 2; attempt++ {
-		inbound := map[string]any{"agent": agent}
+		inbound := map[string]any{"agent_id": agent}
 		if policy != nil {
 			inbound["call_policy"] = policy
 		}

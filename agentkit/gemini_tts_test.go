@@ -57,11 +57,11 @@ func TestGeminiTTSProductionLifecycle(t *testing.T) {
 				if _, err := session.Start(ctx); err != nil {
 					t.Fatal(err)
 				}
-				if err := session.Say(ctx, "hello", nil, nil); !errors.Is(err, ErrUnsupportedSessionOperation) {
-					t.Fatalf("expected unsupported v3 operation, got %v", err)
+				if err := session.Say(ctx, "hello", nil, nil); err != nil {
+					t.Fatalf("expected v3 :speak to succeed, got %v", err)
 				}
-				if err := session.Interrupt(ctx); !errors.Is(err, ErrUnsupportedSessionOperation) {
-					t.Fatalf("expected unsupported v3 operation, got %v", err)
+				if err := session.Interrupt(ctx); err != nil {
+					t.Fatalf("expected v3 :interrupt to succeed, got %v", err)
 				}
 				if _, err := session.ThinkWithOptions(ctx, "think", nil); !errors.Is(err, ErrUnsupportedSessionOperation) {
 					t.Fatalf("expected unsupported v3 operation, got %v", err)
@@ -81,7 +81,7 @@ func TestGeminiTTSProductionLifecycle(t *testing.T) {
 				if err := session.Stop(ctx); err != nil {
 					t.Fatal(err)
 				}
-				if len(rec.requests) != 4 {
+				if len(rec.requests) != 6 {
 					t.Fatalf("requests = %d", len(rec.requests))
 				}
 				for _, req := range rec.requests {

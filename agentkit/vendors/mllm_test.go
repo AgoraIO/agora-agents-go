@@ -279,6 +279,7 @@ func TestAzureOpenAIRealtimeOptionsSurface(t *testing.T) {
 		"URL",
 		"Model",
 		"Voice",
+		"Headers",
 		"OutputModalities",
 		"MaxHistory",
 		"Tools",

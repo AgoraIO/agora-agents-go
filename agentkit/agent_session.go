@@ -328,7 +328,7 @@ func (s *AgentSession) v3StartRequestParts() (v3.SessionTransport, *v3.SessionLi
 	if s.telephony != nil {
 		transport = *s.telephony
 	} else if transport.Token == "" && s.appCertificate != "" && transport.UID != "" {
-		if uid, err := strconv.ParseUint(transport.UID, 10, 32); err == nil && uid != 0 {
+		if uid, err := strconv.ParseUint(transport.UID, 10, 64); err == nil && uid != 0 && uid <= 2147483647 {
 			token, err := GenerateConvoAIToken(GenerateConvoAITokenOptions{AppID: s.appID, AppCertificate: s.appCertificate, ChannelName: transport.Channel, UID: int(uid)})
 			if err != nil {
 				return v3.SessionTransport{}, nil, nil, err
@@ -356,15 +356,15 @@ func (s *AgentSession) v3StartRequestParts() (v3.SessionTransport, *v3.SessionLi
 	if s.idleTimeout != nil || s.maxDuration != nil || s.gracefulStop != nil {
 		lifecycle = &v3.SessionLifecycle{}
 		if s.idleTimeout != nil {
-			if *s.idleTimeout < 0 || *s.idleTimeout > 3600 {
-				return v3.SessionTransport{}, nil, nil, invalidV3("agentkit: IdleTimeout must be between 0 and 3600 seconds")
+			if *s.idleTimeout < 0 || *s.idleTimeout > 259200 {
+				return v3.SessionTransport{}, nil, nil, invalidV3("agentkit: IdleTimeout must be between 0 and 259200 seconds")
 			}
 			milliseconds := *s.idleTimeout * 1000
 			lifecycle.IdleTimeoutMS = &milliseconds
 		}
 		if s.maxDuration != nil {
-			if *s.maxDuration < 1 || *s.maxDuration > 3600 {
-				return v3.SessionTransport{}, nil, nil, invalidV3("agentkit: MaxDuration must be between 1 and 3600 seconds")
+			if *s.maxDuration < 1 || *s.maxDuration > 259200 {
+				return v3.SessionTransport{}, nil, nil, invalidV3("agentkit: MaxDuration must be between 1 and 259200 seconds")
 			}
 			milliseconds := *s.maxDuration * 1000
 			lifecycle.MaxDurationMS = &milliseconds
@@ -936,6 +936,20 @@ func (s *AgentSession) stopV3(ctx context.Context) error {
 }
 
 func sessionStatusAfterStopError(err error) AgentSessionLifecycle {
+	var v3API *v3.APIError
+	if errors.As(err, &v3API) {
+		if v3API.StatusCode != http.StatusConflict {
+			return StatusError
+		}
+		switch v3API.Reason {
+		case "TaskNotRunning":
+			return StatusStopped
+		case "TaskConflict":
+			return StatusStopping
+		default:
+			return StatusError
+		}
+	}
 	var apiErr *core.APIError
 	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusConflict || apiErr.Unwrap() == nil {
 		return StatusError
@@ -956,6 +970,69 @@ func sessionStatusAfterStopError(err error) AgentSessionLifecycle {
 	}
 }
 
+// Speak dispatches literal text for a running v3 session via POST .../sessions/{id}:speak.
+func (s *AgentSession) Speak(ctx context.Context, req v3.SpeakActionRequest) (*v3.SessionActionReceipt, error) {
+	if s.backend == sessionBackendV2 {
+		return nil, invalidV3("agentkit: Speak requires a v3 session")
+	}
+	s.mu.RLock()
+	id, status := s.agentID, s.status
+	s.mu.RUnlock()
+	if status != StatusRunning || id == "" {
+		return nil, invalidV3f("cannot speak in %s state", status)
+	}
+	if s.v3Sessions == nil {
+		return nil, misconfiguredV3("agentkit: v3 sessions client is required")
+	}
+	resp, err := s.v3Sessions.Speak(ctx, id, req)
+	if err != nil {
+		return nil, err
+	}
+	return &resp.Body, nil
+}
+
+// Inject submits one user message to a running v3 session via POST .../sessions/{id}:inject.
+func (s *AgentSession) Inject(ctx context.Context, req v3.InjectActionRequest) (*v3.SessionActionReceipt, error) {
+	if s.backend == sessionBackendV2 {
+		return nil, invalidV3("agentkit: Inject requires a v3 session")
+	}
+	s.mu.RLock()
+	id, status := s.agentID, s.status
+	s.mu.RUnlock()
+	if status != StatusRunning || id == "" {
+		return nil, invalidV3f("cannot inject in %s state", status)
+	}
+	if s.v3Sessions == nil {
+		return nil, misconfiguredV3("agentkit: v3 sessions client is required")
+	}
+	resp, err := s.v3Sessions.Inject(ctx, id, req)
+	if err != nil {
+		return nil, err
+	}
+	return &resp.Body, nil
+}
+
+// InterruptWithReceipt interrupts a running v3 session and returns its dispatch receipt.
+func (s *AgentSession) InterruptWithReceipt(ctx context.Context) (*v3.SessionActionReceipt, error) {
+	if s.backend == sessionBackendV2 {
+		return nil, invalidV3("agentkit: InterruptWithReceipt requires a v3 session")
+	}
+	s.mu.RLock()
+	id, status := s.agentID, s.status
+	s.mu.RUnlock()
+	if status != StatusRunning || id == "" {
+		return nil, invalidV3f("cannot interrupt in %s state", status)
+	}
+	if s.v3Sessions == nil {
+		return nil, misconfiguredV3("agentkit: v3 sessions client is required")
+	}
+	resp, err := s.v3Sessions.Interrupt(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return &resp.Body, nil
+}
+
 func (s *AgentSession) Say(ctx context.Context, text string, priority *Agora.SpeakAgentsRequestPriority, interruptable *bool) error {
 	return s.SayWithOptions(ctx, text, &SayOptions{
 		Priority:      priority,
@@ -969,7 +1046,30 @@ type SayOptions struct {
 }
 
 func (s *AgentSession) SayWithOptions(ctx context.Context, text string, opts *SayOptions) error {
-	if err := s.requireV2Operation("Say"); err != nil {
+	if s.backend != sessionBackendV2 {
+		req := v3.SpeakActionRequest{Text: text}
+		if opts != nil {
+			if opts.Priority != nil {
+				switch *opts.Priority {
+				case Agora.SpeakAgentsRequestPriorityInterrupt:
+					req.IfBusy = v3.ActionIfBusyInterrupt
+				case Agora.SpeakAgentsRequestPriorityAppend:
+					req.IfBusy = v3.ActionIfBusyQueue
+				case Agora.SpeakAgentsRequestPriorityIgnore:
+					req.IfBusy = v3.ActionIfBusyDrop
+				default:
+					return invalidV3f("agentkit: unsupported speak priority %q", *opts.Priority)
+				}
+			}
+			if opts.Interruptable != nil {
+				if *opts.Interruptable {
+					req.Interruption = v3.ActionInterruptionInherit
+				} else {
+					req.Interruption = v3.ActionInterruptionOff
+				}
+			}
+		}
+		_, err := s.Speak(ctx, req)
 		return err
 	}
 	s.mu.RLock()
@@ -1002,7 +1102,8 @@ func (s *AgentSession) SayWithOptions(ctx context.Context, text string, opts *Sa
 }
 
 func (s *AgentSession) Interrupt(ctx context.Context) error {
-	if err := s.requireV2Operation("Interrupt"); err != nil {
+	if s.backend != sessionBackendV2 {
+		_, err := s.InterruptWithReceipt(ctx)
 		return err
 	}
 	s.mu.RLock()

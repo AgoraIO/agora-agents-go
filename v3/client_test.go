@@ -121,7 +121,7 @@ func TestBaseURLOverrideMustBeOrigin(t *testing.T) {
 }
 
 func TestUnsupportedCreationIdempotencyHeaderRejectedBeforeHTTP(t *testing.T) {
-	for _, resource := range []string{"agents", "secrets", "numbers"} {
+	for _, resource := range []string{"agents", "numbers"} {
 		t.Run(resource, func(t *testing.T) {
 			calls := 0
 			client := NewClient("app", option.WithHTTPHeader(http.Header{"Idempotency-Key": []string{"unsupported"}}), option.WithHTTPClient(httpFunc(func(*http.Request) (*http.Response, error) {
@@ -132,8 +132,6 @@ func TestUnsupportedCreationIdempotencyHeaderRejectedBeforeHTTP(t *testing.T) {
 			switch resource {
 			case "agents":
 				_, err = client.Agents.Create(context.Background(), AgentCreate{AgentName: "Agent"})
-			case "secrets":
-				_, err = client.Secrets.Create(context.Background(), SecretCreate{Name: "set"}, "")
 			case "numbers":
 				_, err = client.Numbers.Create(context.Background(), NumberCreate{}, "")
 			}
@@ -235,8 +233,8 @@ func TestTypedCreatePreservesRequiredNullAndEmptyFields(t *testing.T) {
 			if err := json.Unmarshal(body["inbound"], &inbound); err != nil {
 				t.Fatal(err)
 			}
-			if got, ok := inbound["agent"]; !ok || string(got) != "null" {
-				t.Fatalf("required nullable agent was omitted: %s", body["inbound"])
+			if got, ok := inbound["agent_id"]; !ok || string(got) != "null" {
+				t.Fatalf("required nullable agent_id was omitted: %s", body["inbound"])
 			}
 			return reply(201, `{"number_id":"n1","number":"+12025550123","create_ts":1}`, nil), nil
 		case 2:
@@ -253,7 +251,7 @@ func TestTypedCreatePreservesRequiredNullAndEmptyFields(t *testing.T) {
 			return nil, nil
 		}
 	})))
-	if _, err := c.Numbers.Create(ctx, NumberCreate{Number: "+12025550123", SipTrunk: SipTrunk{Hostname: "sip.example"}, Inbound: &Inbound{CallPolicy: map[string]any{"max_call_duration_seconds": 900}}}, ""); err != nil {
+	if _, err := c.Numbers.Create(ctx, NumberCreate{Number: "+12025550123", SipTrunk: SipTrunk{Hostname: "sip.example"}, Inbound: &Inbound{CallPolicy: map[string]any{"max_call_duration_ms": 900000}}}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := c.Agents.Create(ctx, AgentCreate{AgentName: "Greeting", Greeting: Greeting{Mode: "text", Text: ""}}); err != nil {
@@ -271,15 +269,20 @@ func TestResponsePreservesDetachedRawHeaders(t *testing.T) {
 	header.Set("Location", "/secrets/test")
 	header.Set("Idempotent-Replayed", "true")
 	header["X-Multi"] = []string{"first", "second"}
+	var receivedIdempotencyKey string
 	c := NewClient("app", option.WithBaseURL("https://staging.example"), option.WithHTTPClient(httpFunc(func(r *http.Request) (*http.Response, error) {
+		receivedIdempotencyKey = r.Header.Get("Idempotency-Key")
 		return reply(201, `{"name":"test","keys":["key"],"create_ts":1,"update_ts":1}`, header), nil
 	})))
-	if _, err := c.Secrets.Create(context.Background(), SecretCreate{Name: "test"}, "once"); err == nil {
-		t.Fatal("secret idempotency key should be rejected")
+	if _, err := c.Secrets.Create(context.Background(), SecretCreate{Name: "test", Secrets: map[string]string{"key": "value"}}, "has space"); err == nil {
+		t.Fatal("invalid secret idempotency key should be rejected")
 	}
-	got, err := c.Secrets.Create(context.Background(), SecretCreate{Name: "test", Secrets: map[string]string{"key": "value"}}, "")
+	got, err := c.Secrets.Create(context.Background(), SecretCreate{Name: "test", Secrets: map[string]string{"key": "value"}}, "once-key")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if receivedIdempotencyKey != "once-key" {
+		t.Fatalf("secret Idempotency-Key header = %q, want %q", receivedIdempotencyKey, "once-key")
 	}
 	if got.Header.Get("Location") != "/secrets/test" || got.Header.Get("Idempotent-Replayed") != "true" || got.ETag != "e1" || got.RequestID != "request-1" || got.StatusCode != 201 {
 		t.Fatalf("response headers lost: %#v", got)

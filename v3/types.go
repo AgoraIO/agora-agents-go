@@ -1,4 +1,4 @@
-// Package v3 exposes the hand-maintained Conversational AI v3 preview resources.
+// Package v3 exposes the hand-maintained Conversational AI Platform REST API resources.
 // Its wire contract is checked against the repository-root openapi.json snapshot;
 // it is not produced by the Fern generator. The module's /v2 suffix is the Go
 // module major version, not the REST API version.
@@ -7,6 +7,26 @@ package v3
 import (
 	"encoding/json"
 	"net/http"
+)
+
+const (
+	SessionStatusIdle     = "idle"
+	SessionStatusStarting = "starting"
+	SessionStatusRunning  = "running"
+	SessionStatusStopping = "stopping"
+	SessionStatusStopped  = "stopped"
+	SessionStatusFailed   = "failed"
+
+	ActionIfBusyInterrupt = "interrupt"
+	ActionIfBusyQueue     = "queue"
+	ActionIfBusyDrop      = "drop"
+	ActionIfBusyMerge     = "merge"
+
+	ActionInterruptionInherit = "inherit"
+	ActionInterruptionOff     = "off"
+
+	RealtimeSensitivityHigh = "high"
+	RealtimeSensitivityLow  = "low"
 )
 
 // Response retains headers such as ETag and Agora-Request-Id alongside a body.
@@ -80,9 +100,10 @@ type Credential struct {
 	Fields map[string]string `json:"fields,omitempty"`
 }
 
-// Pipeline holds the cascaded or realtime pipeline and its provider modules. Extra
-// provider-specific fields can be supplied in the maps without losing typing
-// of the stable top-level shape.
+// Pipeline holds the active cascaded or realtime pipeline and its provider modules.
+// Extra provider-specific fields can be supplied in the maps without losing typing
+// of the stable top-level shape. Omit Pipeline (nil) on create to use the managed
+// default pipeline; never send null or an empty object.
 type Pipeline struct {
 	MLLM          map[string]any `json:"mllm,omitempty"`
 	Mode          string         `json:"mode"`
@@ -92,6 +113,308 @@ type Pipeline struct {
 	Avatar        map[string]any `json:"avatar,omitempty"`
 	TurnDetection map[string]any `json:"turn_detection,omitempty"`
 	SilenceConfig map[string]any `json:"silence_config,omitempty"`
+}
+
+// SilenceConfig prompts a participant after a period of silence.
+type SilenceConfig struct {
+	Enabled   bool   `json:"enabled"`
+	TimeoutMS int    `json:"timeout_ms"`
+	Action    string `json:"action"`
+	Content   string `json:"content"`
+}
+
+// RealtimeServerVad configures provider server-side VAD for a realtime pipeline.
+// StartOfSpeechSensitivity and EndOfSpeechSensitivity accept "high" or "low" (Gemini/Vertex AI).
+type RealtimeServerVad struct {
+	Type                     string   `json:"type"`
+	Threshold                *float64 `json:"threshold,omitempty"`
+	PrefixPaddingMS          *int     `json:"prefix_padding_ms,omitempty"`
+	SilenceDurationMS        *int     `json:"silence_duration_ms,omitempty"`
+	IdleTimeoutMS            *int     `json:"idle_timeout_ms,omitempty"`
+	StartOfSpeechSensitivity string   `json:"start_of_speech_sensitivity,omitempty"`
+	EndOfSpeechSensitivity   string   `json:"end_of_speech_sensitivity,omitempty"`
+}
+
+func (v RealtimeServerVad) MarshalJSON() ([]byte, error) {
+	type wire RealtimeServerVad
+	out := wire(v)
+	if out.Type == "" {
+		out.Type = "server_vad"
+	}
+	return json.Marshal(out)
+}
+
+// RealtimeSemanticVad configures semantic VAD for OpenAI Realtime / Azure OpenAI.
+type RealtimeSemanticVad struct {
+	Type      string `json:"type"`
+	Eagerness string `json:"eagerness,omitempty"`
+}
+
+func (v RealtimeSemanticVad) MarshalJSON() ([]byte, error) {
+	type wire RealtimeSemanticVad
+	out := wire(v)
+	if out.Type == "" {
+		out.Type = "semantic_vad"
+	}
+	return json.Marshal(out)
+}
+
+// RealtimeAgoraVad configures Agora VAD for a realtime pipeline.
+type RealtimeAgoraVad struct {
+	Type                        string   `json:"type"`
+	Threshold                   *float64 `json:"threshold,omitempty"`
+	InterruptDurationMS         *int     `json:"interrupt_duration_ms,omitempty"`
+	SpeakingInterruptDurationMs *int     `json:"speaking_interrupt_duration_ms,omitempty"`
+	PrefixPaddingMS             *int     `json:"prefix_padding_ms,omitempty"`
+	SilenceDurationMS           *int     `json:"silence_duration_ms,omitempty"`
+}
+
+// AgoraVad aliases RealtimeAgoraVad for concise construction.
+type AgoraVad = RealtimeAgoraVad
+
+func (v RealtimeAgoraVad) MarshalJSON() ([]byte, error) {
+	type wire RealtimeAgoraVad
+	out := wire(v)
+	if out.Type == "" {
+		out.Type = "agora_vad"
+	}
+	return json.Marshal(out)
+}
+
+// RealtimeTurnDetection represents the active realtime turn_detection union
+// ("server_vad", "semantic_vad", or "agora_vad") placed on RealtimePipeline.TurnDetection.
+type RealtimeTurnDetection struct {
+	Type                        string   `json:"type"`
+	Threshold                   *float64 `json:"threshold,omitempty"`
+	InterruptDurationMS         *int     `json:"interrupt_duration_ms,omitempty"`
+	SpeakingInterruptDurationMs *int     `json:"speaking_interrupt_duration_ms,omitempty"`
+	PrefixPaddingMS             *int     `json:"prefix_padding_ms,omitempty"`
+	SilenceDurationMS           *int     `json:"silence_duration_ms,omitempty"`
+	IdleTimeoutMS               *int     `json:"idle_timeout_ms,omitempty"`
+	StartOfSpeechSensitivity    string   `json:"start_of_speech_sensitivity,omitempty"`
+	EndOfSpeechSensitivity      string   `json:"end_of_speech_sensitivity,omitempty"`
+	Eagerness                   string   `json:"eagerness,omitempty"`
+}
+
+// MllmHTTPOptions configures Gemini Developer API HTTP options (api_version: "v1beta").
+type MllmHTTPOptions struct {
+	APIVersion string `json:"api_version"`
+}
+
+// MllmInputAudioTranscription configures OpenAI Realtime / Azure user captions.
+type MllmInputAudioTranscription struct {
+	Model    string `json:"model,omitempty"`
+	Language string `json:"language,omitempty"`
+	Prompt   string `json:"prompt,omitempty"`
+}
+
+// SessionMllmParams holds live-updatable provider settings for a running realtime model.
+type SessionMllmParams struct {
+	Voice                   string                       `json:"voice,omitempty"`
+	Language                string                       `json:"language,omitempty"`
+	InputAudioTranscription *MllmInputAudioTranscription `json:"input_audio_transcription,omitempty"`
+	TranscribeUser          *bool                        `json:"transcribe_user,omitempty"`
+	TranscribeAgent         *bool                        `json:"transcribe_agent,omitempty"`
+	TranscriptionMode       string                       `json:"transcription_mode,omitempty"`
+	ThinkingLevel           string                       `json:"thinking_level,omitempty"`
+	MediaResolution         string                       `json:"media_resolution,omitempty"`
+	AffectiveDialog         *bool                        `json:"affective_dialog,omitempty"`
+	ProactiveAudio          *bool                        `json:"proactive_audio,omitempty"`
+	Temperature             *float64                     `json:"temperature,omitempty"`
+	Speed                   *float64                     `json:"speed,omitempty"`
+	MaxTokens               *int                         `json:"max_tokens,omitempty"`
+	MaxOutputTokens         any                          `json:"max_output_tokens,omitempty"`
+	SampleRate              *int                         `json:"sample_rate,omitempty"`
+}
+
+// ToMap converts SessionMllmParams into a map suitable for SessionRealtimePatch.Params.
+func (p SessionMllmParams) ToMap() (map[string]any, error) {
+	return structToAnyMap(p)
+}
+
+// MllmParams holds provider settings for a realtime model at creation time.
+type MllmParams struct {
+	Voice                   string                       `json:"voice,omitempty"`
+	Language                string                       `json:"language,omitempty"`
+	InputAudioTranscription *MllmInputAudioTranscription `json:"input_audio_transcription,omitempty"`
+	TranscribeUser          *bool                        `json:"transcribe_user,omitempty"`
+	TranscribeAgent         *bool                        `json:"transcribe_agent,omitempty"`
+	TranscriptionMode       string                       `json:"transcription_mode,omitempty"`
+	ThinkingLevel           string                       `json:"thinking_level,omitempty"`
+	MediaResolution         string                       `json:"media_resolution,omitempty"`
+	AffectiveDialog         *bool                        `json:"affective_dialog,omitempty"`
+	ProactiveAudio          *bool                        `json:"proactive_audio,omitempty"`
+	Temperature             *float64                     `json:"temperature,omitempty"`
+	Speed                   *float64                     `json:"speed,omitempty"`
+	MaxTokens               *int                         `json:"max_tokens,omitempty"`
+	MaxOutputTokens         any                          `json:"max_output_tokens,omitempty"`
+	SampleRate              *int                         `json:"sample_rate,omitempty"`
+	ProjectID               string                       `json:"project_id,omitempty"`
+	Location                string                       `json:"location,omitempty"`
+	TranslateTo             string                       `json:"translate_to,omitempty"`
+	EchoTargetLanguage      *bool                        `json:"echo_target_language,omitempty"`
+	HttpOptions             *MllmHTTPOptions             `json:"http_options,omitempty"`
+	Extra                   map[string]any               `json:"-"`
+}
+
+func (p MllmParams) MarshalJSON() ([]byte, error) {
+	type wire MllmParams
+	base, err := structToAnyMap(wire(p))
+	if err != nil {
+		return nil, err
+	}
+	if base == nil {
+		base = map[string]any{}
+	}
+	for k, v := range p.Extra {
+		if _, exists := base[k]; !exists {
+			base[k] = v
+		}
+	}
+	return json.Marshal(base)
+}
+
+// Mllm configures the realtime speech-to-speech model stage.
+// TurnDetection and SilenceConfig live on RealtimePipeline, not under Mllm.
+type Mllm struct {
+	Vendor           string            `json:"vendor"`
+	Model            string            `json:"model,omitempty"`
+	Credential       *Credential       `json:"credential,omitempty"`
+	URL              string            `json:"url,omitempty"`
+	Headers          map[string]string `json:"headers,omitempty"`
+	MaxHistory       *int              `json:"max_history,omitempty"`
+	Params           any               `json:"params,omitempty"`
+	InputModalities  []string          `json:"input_modalities,omitempty"`
+	OutputModalities []string          `json:"output_modalities,omitempty"`
+	Tools            []map[string]any  `json:"tools,omitempty"`
+	MCPServers       []map[string]any  `json:"mcp_servers,omitempty"`
+}
+
+// CascadedPipeline is the cascaded variant of the active-pipeline union.
+type CascadedPipeline struct {
+	Mode          string         `json:"mode"`
+	ASR           map[string]any `json:"asr,omitempty"`
+	LLM           map[string]any `json:"llm,omitempty"`
+	TTS           map[string]any `json:"tts,omitempty"`
+	Avatar        map[string]any `json:"avatar,omitempty"`
+	TurnDetection map[string]any `json:"turn_detection,omitempty"`
+	SilenceConfig map[string]any `json:"silence_config,omitempty"`
+}
+
+func (c CascadedPipeline) MarshalJSON() ([]byte, error) {
+	type wire CascadedPipeline
+	out := wire(c)
+	if out.Mode == "" {
+		out.Mode = "cascaded"
+	}
+	return json.Marshal(out)
+}
+
+// ToPipeline converts CascadedPipeline into a Pipeline value.
+func (c CascadedPipeline) ToPipeline() *Pipeline {
+	return &Pipeline{
+		Mode:          "cascaded",
+		ASR:           c.ASR,
+		LLM:           c.LLM,
+		TTS:           c.TTS,
+		Avatar:        c.Avatar,
+		TurnDetection: c.TurnDetection,
+		SilenceConfig: c.SilenceConfig,
+	}
+}
+
+// RealtimePipeline is the realtime variant of the active-pipeline union.
+// TurnDetection and SilenceConfig live directly on RealtimePipeline, not under MLLM.
+type RealtimePipeline struct {
+	Mode          string         `json:"mode"`
+	MLLM          any            `json:"mllm"`
+	TurnDetection any            `json:"turn_detection,omitempty"`
+	SilenceConfig any            `json:"silence_config,omitempty"`
+	Avatar        map[string]any `json:"avatar,omitempty"`
+}
+
+func (r RealtimePipeline) MarshalJSON() ([]byte, error) {
+	type wire RealtimePipeline
+	out := wire(r)
+	if out.Mode == "" {
+		out.Mode = "realtime"
+	}
+	return json.Marshal(out)
+}
+
+// ToPipeline converts RealtimePipeline into a Pipeline value.
+func (r RealtimePipeline) ToPipeline() (*Pipeline, error) {
+	p := &Pipeline{Mode: "realtime", Avatar: r.Avatar}
+	if r.MLLM != nil {
+		m, err := structToAnyMap(r.MLLM)
+		if err != nil {
+			return nil, err
+		}
+		p.MLLM = m
+	}
+	if r.TurnDetection != nil {
+		td, err := structToAnyMap(r.TurnDetection)
+		if err != nil {
+			return nil, err
+		}
+		p.TurnDetection = td
+	}
+	if r.SilenceConfig != nil {
+		sc, err := structToAnyMap(r.SilenceConfig)
+		if err != nil {
+			return nil, err
+		}
+		p.SilenceConfig = sc
+	}
+	return p, nil
+}
+
+// AsCascaded returns the cascaded active-pipeline view when p.Mode == "cascaded".
+func (p *Pipeline) AsCascaded() (*CascadedPipeline, bool) {
+	if p == nil || p.Mode != "cascaded" {
+		return nil, false
+	}
+	return &CascadedPipeline{
+		Mode:          p.Mode,
+		ASR:           p.ASR,
+		LLM:           p.LLM,
+		TTS:           p.TTS,
+		Avatar:        p.Avatar,
+		TurnDetection: p.TurnDetection,
+		SilenceConfig: p.SilenceConfig,
+	}, true
+}
+
+// AsRealtime returns the realtime active-pipeline view when p.Mode == "realtime".
+func (p *Pipeline) AsRealtime() (*RealtimePipeline, bool) {
+	if p == nil || p.Mode != "realtime" {
+		return nil, false
+	}
+	return &RealtimePipeline{
+		Mode:          p.Mode,
+		MLLM:          p.MLLM,
+		TurnDetection: p.TurnDetection,
+		SilenceConfig: p.SilenceConfig,
+		Avatar:        p.Avatar,
+	}, true
+}
+
+func structToAnyMap(value any) (map[string]any, error) {
+	if value == nil {
+		return nil, nil
+	}
+	if m, ok := value.(map[string]any); ok {
+		return m, nil
+	}
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var out map[string]any
+	if err := json.Unmarshal(encoded, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 type AgentCreate struct {
@@ -190,16 +513,27 @@ type SipTrunk struct {
 	AllowedIPs *[]string `json:"allowed_ips,omitempty"`
 }
 
+// TransferRule defines a SIP transfer rule for inbound, outbound, or campaign calls.
+type TransferRule struct {
+	Mode              string            `json:"mode,omitempty"`
+	To                string            `json:"to"`
+	Condition         string            `json:"condition"`
+	MaxRingDurationMS *int              `json:"max_ring_duration_ms,omitempty"`
+	Headers           map[string]string `json:"headers,omitempty"`
+}
+
 // InboundCallPolicy contains the supported inbound call controls.
 type InboundCallPolicy struct {
-	MaxCallDurationSeconds *int                  `json:"max_call_duration_seconds,omitempty"`
-	MaxSilenceDurationMS   *int                  `json:"max_silence_duration_ms,omitempty"`
-	EndCall                *InboundEndCallPolicy `json:"end_call,omitempty"`
+	MaxCallDurationMS    *int                  `json:"max_call_duration_ms,omitempty"`
+	MaxSilenceDurationMS *int                  `json:"max_silence_duration_ms,omitempty"`
+	EndCall              *InboundEndCallPolicy `json:"end_call,omitempty"`
+	TransferEnabled      *bool                 `json:"transfer_enabled,omitempty"`
+	Transfer             []TransferRule        `json:"transfer,omitempty"`
 }
 type InboundEndCallPolicy = CampaignEndCallPolicy
 
 type Inbound struct {
-	Agent      *string        `json:"agent"`
+	AgentID    *string        `json:"agent_id"`
 	CallPolicy map[string]any `json:"call_policy,omitempty"`
 }
 type NumberCreate struct {
@@ -219,6 +553,14 @@ type Number struct {
 }
 type NumberListItem = Number
 
+// Failure holds structured runtime failure details for sessions and campaigns.
+type Failure struct {
+	Code     string  `json:"code"`
+	Provider *string `json:"provider,omitempty"`
+	Message  string  `json:"message"`
+	TS       int64   `json:"ts"`
+}
+
 type SessionAnalysis struct {
 	Status     string         `json:"status"`
 	SkipReason *string        `json:"skip_reason"`
@@ -235,11 +577,46 @@ type Session struct {
 	StartTS   *int64            `json:"start_ts"`
 	AgentID   *string           `json:"agent_id"`
 	Labels    map[string]string `json:"labels,omitempty"`
-	Failure   *CampaignFailure  `json:"failure"`
+	Failure   *Failure          `json:"failure"`
 	StopTS    *int64            `json:"stop_ts"`
 	Status    string            `json:"status"`
 	AgentName string            `json:"agent_name"`
-	Message   *string           `json:"message"`
+	Message   *string           `json:"message,omitempty"`
+}
+
+// SpeakActionRequest speaks literal text without calling the LLM.
+type SpeakActionRequest struct {
+	Text         string `json:"text"`
+	IfBusy       string `json:"if_busy,omitempty"`
+	Interruption string `json:"interruption,omitempty"`
+}
+
+// InjectMessage is a user message submitted via POST .../sessions/{id}:inject.
+type InjectMessage struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+
+// InjectBusyPolicy configures per-state handling when the agent is busy during :inject.
+type InjectBusyPolicy struct {
+	Listening string `json:"listening,omitempty"`
+	Thinking  string `json:"thinking,omitempty"`
+	Speaking  string `json:"speaking,omitempty"`
+}
+
+// InjectActionRequest submits one user message to generate a reply.
+// IfBusy may be a string ("interrupt", "queue", "drop") or an InjectBusyPolicy (or *InjectBusyPolicy).
+type InjectActionRequest struct {
+	Messages     []InjectMessage `json:"messages"`
+	IfBusy       any             `json:"if_busy,omitempty"`
+	Interruption string          `json:"interruption,omitempty"`
+}
+
+// SessionActionReceipt confirms dispatch of :speak, :inject, or :interrupt.
+type SessionActionReceipt struct {
+	AgentSessionID string `json:"agent_session_id"`
+	Channel        string `json:"channel"`
+	StartTS        int64  `json:"start_ts"`
 }
 
 // SessionPatch updates only a running session's RTC token and supported agent
@@ -361,6 +738,7 @@ type SessionListOptions struct {
 	ListOptions
 	Channel       string
 	Status        string
+	Statuses      []string
 	StartedAfter  *int64
 	StartedBefore *int64
 }

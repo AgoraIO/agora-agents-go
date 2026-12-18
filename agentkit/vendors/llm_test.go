@@ -36,6 +36,17 @@ func TestCustomLLMMarksRequestAsCustom(t *testing.T) {
 	if config["style"] != "openai" {
 		t.Fatalf("unexpected style: %v", config["style"])
 	}
+
+	noModel := NewCustomLLM(CustomLLMOptions{
+		APIKey:  "key",
+		BaseURL: "https://llm.example.com/chat",
+	}).ToConfig()
+	if noModel["vendor"] != "custom" || noModel["style"] != "openai" {
+		t.Fatalf("unexpected custom llm without model: %#v", noModel)
+	}
+	if _, hasModel := noModel["params"].(map[string]interface{})["model"]; hasModel {
+		t.Fatalf("optional model should be omitted when unset: %#v", noModel["params"])
+	}
 }
 
 func TestXaiLLMSerializesAsOpenAICompatibleWithXaiVendor(t *testing.T) {
