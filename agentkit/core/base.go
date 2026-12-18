@@ -3,13 +3,15 @@ package core
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 
 	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	"github.com/AgoraIO/agora-agents-go/v2/agentmanagement"
-	"github.com/AgoraIO/agora-agents-go/v2/agents"
 	basecore "github.com/AgoraIO/agora-agents-go/v2/core"
+	"github.com/AgoraIO/agora-agents-go/v2/v3"
 )
+
+type VariableDefinition = v3.VariableDefinition
 
 type SampleRate int
 
@@ -47,8 +49,6 @@ type AvatarVendorConfig interface {
 type AgentOption func(*BaseAgent)
 
 type ClientRuntime interface {
-	AgentsClient() *agents.Client
-	AgentManagementClient() *agentmanagement.Client
 	AppID() string
 	AppCertificate() string
 	IsAppCredentialsMode() bool
@@ -58,9 +58,9 @@ type BaseAgent struct {
 	Client                   ClientRuntime
 	PipelineID               string
 	Instructions             string
+	InstructionsSet          bool
+	Messages                 []v3.Message
 	Greeting                 string
-	FailureMessage           string
-	MaxHistory               *int
 	LLM                      map[string]interface{}
 	TTS                      map[string]interface{}
 	STT                      map[string]interface{}
@@ -68,18 +68,12 @@ type BaseAgent struct {
 	TTSSampleRate            *SampleRate
 	Avatar                   map[string]interface{}
 	AvatarRequiredSampleRate *SampleRate
+	Silence                  *SilenceConfig
 	TurnDetection            *TurnDetectionConfig
-	Interruption             *InterruptionConfig
-	GreetingConfigs          *LlmGreetingConfigs
+	GreetingOptions          GreetingOptions
 	Sal                      *SalConfig
-	AdvancedFeatures         *AdvancedFeatures
-	Parameters               *SessionParams
-	AudioScenario            *ParametersAudioScenario
-	MllmDirectAudio          *bool
-	Geofence                 *GeofenceConfig
-	Labels                   map[string]string
-	RTC                      *RtcConfig
 	FillerWords              *FillerWordsConfig
+	Variables                map[string]VariableDefinition
 }
 
 type AgentRuntime interface {
@@ -128,45 +122,49 @@ func WithPipelineID(pipelineID string) AgentOption {
 	}
 }
 
+func WithMessages(messages []v3.Message) AgentOption {
+	snapshot := slices.Clone(messages)
+	return func(a *BaseAgent) { a.Messages = snapshot }
+}
+
 func WithInstructions(instructions string) AgentOption {
 	return func(a *BaseAgent) {
 		a.Instructions = instructions
+		a.InstructionsSet = true
 	}
 }
 
-func WithGreeting(greeting string) AgentOption {
+type GreetingOptions struct {
+	On      string
+	DelayMs int
+}
+
+const (
+	FirstJoin = "first_join"
+	EachJoin  = "each_join"
+)
+
+func WithGreeting(text string, options ...GreetingOptions) AgentOption {
+	if len(options) > 1 {
+		panic("WithGreeting accepts one options value")
+	}
+	var opts GreetingOptions
+	if len(options) == 1 {
+		opts = options[0]
+	}
 	return func(a *BaseAgent) {
-		a.Greeting = greeting
+		a.Greeting = text
+		a.GreetingOptions = opts
 	}
 }
 
-func WithFailureMessage(msg string) AgentOption {
-	return func(a *BaseAgent) {
-		a.FailureMessage = msg
-	}
-}
-
-func WithMaxHistory(n int) AgentOption {
-	return func(a *BaseAgent) {
-		a.MaxHistory = &n
-	}
+func WithSilence(config SilenceConfig) AgentOption {
+	return func(a *BaseAgent) { a.Silence = &config }
 }
 
 func WithTurnDetectionConfig(td *TurnDetectionConfig) AgentOption {
 	return func(a *BaseAgent) {
 		a.TurnDetection = td
-	}
-}
-
-func WithInterruptionConfig(interruption *InterruptionConfig) AgentOption {
-	return func(a *BaseAgent) {
-		a.Interruption = interruption
-	}
-}
-
-func WithGreetingConfigs(configs *LlmGreetingConfigs) AgentOption {
-	return func(a *BaseAgent) {
-		a.GreetingConfigs = configs
 	}
 }
 
@@ -176,89 +174,19 @@ func WithSalConfig(sal *SalConfig) AgentOption {
 	}
 }
 
-func WithAdvancedFeatures(af *AdvancedFeatures) AgentOption {
-	return func(a *BaseAgent) {
-		a.AdvancedFeatures = af
-	}
-}
-
-func WithTools(enabled bool) AgentOption {
-	return func(a *BaseAgent) {
-		if a.AdvancedFeatures == nil {
-			a.AdvancedFeatures = &AdvancedFeatures{}
-		}
-		a.AdvancedFeatures.EnableTools = &enabled
-	}
-}
-
-func WithParameters(params *SessionParams) AgentOption {
-	return func(a *BaseAgent) {
-		a.Parameters = params
-	}
-}
-
-func WithAudioScenario(audioScenario ParametersAudioScenario) AgentOption {
-	return func(a *BaseAgent) {
-		a.AudioScenario = &audioScenario
-	}
-}
-
-// WithMllmDirectAudio sets parameters.mllm_direct_audio. See
-// Agent.WithMllmDirectAudio for the constraints.
-func WithMllmDirectAudio(enabled bool) AgentOption {
-	return func(a *BaseAgent) {
-		a.MllmDirectAudio = &enabled
-	}
-}
-
-func WithGeofence(gf *GeofenceConfig) AgentOption {
-	return func(a *BaseAgent) {
-		a.Geofence = gf
-	}
-}
-
-func WithLabels(labels map[string]string) AgentOption {
-	return func(a *BaseAgent) {
-		a.Labels = labels
-	}
-}
-
-func WithRtc(rtc *RtcConfig) AgentOption {
-	return func(a *BaseAgent) {
-		a.RTC = rtc
-	}
-}
-
 func WithFillerWords(fw *FillerWordsConfig) AgentOption {
 	return func(a *BaseAgent) {
 		a.FillerWords = fw
 	}
 }
 
-func WithGreetingAudioURL(url string) AgentOption {
-	return func(a *BaseAgent) {
-		if a.LLM == nil {
-			a.LLM = map[string]interface{}{}
-		}
-		a.LLM["greeting_audio_url"] = url
-	}
-}
-
-func WithSessionOptOut(optOut bool) AgentOption {
-	return func(a *BaseAgent) {
-		if a.Parameters == nil {
-			a.Parameters = &SessionParams{}
-		}
-		a.Parameters.OptOut = &optOut
-	}
-}
-
 func (a *BaseAgent) Clone() *BaseAgent {
 	clone := *a
-	if a.Labels != nil {
-		clone.Labels = make(map[string]string, len(a.Labels))
-		for k, v := range a.Labels {
-			clone.Labels[k] = v
+	if a.Variables != nil {
+		clone.Variables = make(map[string]VariableDefinition, len(a.Variables))
+		for k, v := range a.Variables {
+			v.Options = append([]any(nil), v.Options...)
+			clone.Variables[k] = v
 		}
 	}
 	return &clone
@@ -283,28 +211,13 @@ func (a *BaseAgent) ApplyTTSConfig(cfg map[string]interface{}, sr *SampleRate) *
 	return clone
 }
 
-// ApplyMLLMConfig sets the MLLM vendor config. It never adds mllm.enable and
-// drops one that the vendor config carries: MLLM mode is switched on by
-// advanced_features.enable_mllm, which BuildPropertiesMap sets whenever an MLLM
-// is configured. See StripMLLMEnable for why mllm.enable is never sent.
 func (a *BaseAgent) ApplyMLLMConfig(cfg map[string]interface{}) *BaseAgent {
 	clone := a.Clone()
 	clone.MLLM = CloneConfig(cfg)
-	StripMLLMEnable(clone.MLLM)
-	return clone
-}
-
-// StripMLLMEnable removes the legacy mllm.enable key from an mllm config map.
-//
-// MLLM mode is enabled with advanced_features.enable_mllm. When mllm.enable is
-// in the /join body, alone or together with advanced_features.enable_mllm, the
-// agent never publishes RTM message.metrics (TTFB) events, although audio and
-// transcripts still work. The SDK therefore never sends mllm.enable, and drops
-// it from caller-supplied configs too.
-func StripMLLMEnable(mllm map[string]interface{}) {
-	if mllm != nil {
-		delete(mllm, "enable")
+	if clone.MLLM != nil {
+		clone.MLLM["enable"] = true
 	}
+	return clone
 }
 
 func (a *BaseAgent) ApplyAvatarConfig(cfg map[string]interface{}, requiredSR *SampleRate) *BaseAgent {

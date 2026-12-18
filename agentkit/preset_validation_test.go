@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-	"github.com/AgoraIO/agora-agents-go/v2/client"
 	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v2/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -16,13 +16,13 @@ func startPresetValidationSession(t *testing.T, agent *Agent, opts CreateSession
 	t.Helper()
 
 	httpClient := &captureStartHTTPClient{}
-	rawClient := client.NewClient(
+	rawClient := v3.NewClient("app",
 		option.WithBaseURL("https://api.example.test"),
 		option.WithHTTPClient(httpClient),
 	)
 	agoraClient := &AgoraClient{
-		Agents: rawClient.Agents,
-		appID:  "appid",
+		Sessions: rawClient.Sessions,
+		appID:    "appid",
 	}
 
 	agent.base.Client = agoraClient
@@ -37,37 +37,37 @@ func startPresetValidationSession(t *testing.T, agent *Agent, opts CreateSession
 	return payload, nil
 }
 
-func TestExplicitASRPresetStillRequiresTTSAndLLM(t *testing.T) {
+func TestV3RejectsExplicitASRPreset(t *testing.T) {
 	opts := basePipelineSessionOptions()
 	opts.Preset = []string{AgentPresets.Asr.DeepgramNova3}
 
 	_, err := startPresetValidationSession(t, NewAgent(testAgoraClient()), opts)
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "TTS configuration is required")
+	assert.Contains(t, err.Error(), "do not support presets")
 }
 
-func TestExplicitLLMPresetStillRequiresTTS(t *testing.T) {
+func TestV3RejectsExplicitLLMPreset(t *testing.T) {
 	opts := basePipelineSessionOptions()
 	opts.Preset = []string{AgentPresets.Llm.OpenAIGpt4oMini}
 
 	_, err := startPresetValidationSession(t, NewAgent(testAgoraClient()), opts)
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "TTS configuration is required")
+	assert.Contains(t, err.Error(), "do not support presets")
 }
 
-func TestExplicitTTSPresetStillRequiresLLM(t *testing.T) {
+func TestV3RejectsExplicitTTSPreset(t *testing.T) {
 	opts := basePipelineSessionOptions()
 	opts.Preset = []string{AgentPresets.Tts.OpenAITts1}
 
 	_, err := startPresetValidationSession(t, NewAgent(testAgoraClient()), opts)
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "LLM configuration is required")
+	assert.Contains(t, err.Error(), "do not support presets")
 }
 
-func TestSessionStartInfersASRLLMAndTTSPresets(t *testing.T) {
+func TestSessionStartUsesManagedStages(t *testing.T) {
 	agent := NewAgent(testAgoraClient()).
 		WithStt(vendors.NewDeepgramSTT(vendors.DeepgramSTTOptions{Model: "nova-3", Language: "en-US"})).
 		WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{Model: "gpt-4o-mini"})).
@@ -76,13 +76,13 @@ func TestSessionStartInfersASRLLMAndTTSPresets(t *testing.T) {
 	payload, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
 	require.NoError(t, err)
 
-	assert.Equal(t, "deepgram_nova_3,openai_gpt_4o_mini,openai_tts_1", payload["preset"])
-	properties := payload["properties"].(map[string]interface{})
-	assert.Equal(t, map[string]interface{}{"language": "en-US"}, properties["asr"].(map[string]interface{})["params"])
+	assert.NotContains(t, payload, "preset")
+	properties := payload["agent"].(map[string]any)["pipeline"].(map[string]interface{})
+	assert.Equal(t, "en-US", properties["asr"].(map[string]interface{})["language"])
 	assert.Equal(t, map[string]interface{}{"voice": "alloy"}, properties["tts"].(map[string]interface{})["params"])
 }
 
-func TestSessionStartInfersHyphenatedMiniMaxManagedPresetModel(t *testing.T) {
+func TestSessionStartPreservesMiniMaxModel(t *testing.T) {
 	agent := NewAgent(testAgoraClient()).
 		WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{Model: "gpt-4o-mini"})).
 		WithTts(vendors.NewMiniMaxTTS(vendors.MiniMaxTTSOptions{
@@ -93,13 +93,13 @@ func TestSessionStartInfersHyphenatedMiniMaxManagedPresetModel(t *testing.T) {
 	payload, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
 	require.NoError(t, err)
 
-	assert.Equal(t, "openai_gpt_4o_mini,minimax_speech_2_6_turbo", payload["preset"])
-	properties := payload["properties"].(map[string]interface{})
+	assert.NotContains(t, payload, "preset")
+	properties := payload["agent"].(map[string]any)["pipeline"].(map[string]interface{})
 	ttsParams := properties["tts"].(map[string]interface{})["params"].(map[string]interface{})
 	// voice_setting.voice_id must be present for both preset and BYOK paths
-	assert.Equal(t, map[string]interface{}{"voice_id": "English_captivating_female1"}, ttsParams["voice_setting"])
-	// model, key, group_id, url must be absent from the POST body for the managed preset path
-	assert.NotContains(t, ttsParams, "model")
+	assert.Equal(t, map[string]interface{}{"voice_id": "English_captivating_female1", "speed": float64(1)}, ttsParams["voice_setting"])
+	// Keep the model and omit BYOK credentials.
+	assert.Equal(t, "speech-2.6-turbo", ttsParams["model"])
 	assert.NotContains(t, ttsParams, "key")
 	assert.NotContains(t, ttsParams, "group_id")
 	assert.NotContains(t, ttsParams, "url")

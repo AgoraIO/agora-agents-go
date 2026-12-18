@@ -1,40 +1,12 @@
 package agentkit
 
 import (
-	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-	"github.com/AgoraIO/agora-agents-go/v2/client"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
-	"github.com/stretchr/testify/assert"
+
 	"github.com/stretchr/testify/require"
 )
-
-func startPipelineIDSession(t *testing.T, agent *Agent, opts CreateSessionOptions) map[string]interface{} {
-	t.Helper()
-
-	httpClient := &captureStartHTTPClient{}
-	rawClient := client.NewClient(
-		option.WithBaseURL("https://api.example.test"),
-		option.WithHTTPClient(httpClient),
-	)
-	agoraClient := &AgoraClient{
-		Agents: rawClient.Agents,
-		appID:  "appid",
-	}
-
-	agent.base.Client = agoraClient
-	session := agent.CreateSession(opts)
-	agentID, err := session.Start(context.Background())
-	require.NoError(t, err)
-	assert.Equal(t, "agent_123", agentID)
-
-	var payload map[string]interface{}
-	require.NoError(t, json.Unmarshal(httpClient.lastBody, &payload))
-	return payload
-}
 
 func basePipelineSessionOptions() CreateSessionOptions {
 	return CreateSessionOptions{
@@ -46,40 +18,20 @@ func basePipelineSessionOptions() CreateSessionOptions {
 	}
 }
 
-func TestAgentPipelineIDSendsTopLevelPipelineID(t *testing.T) {
-	payload := startPipelineIDSession(t, NewAgent(testAgoraClient(), WithPipelineID("studio-pipeline-id")), basePipelineSessionOptions())
-
-	assert.Equal(t, "support", payload["name"])
-	assert.Equal(t, "studio-pipeline-id", payload["pipeline_id"])
-	properties := payload["properties"].(map[string]interface{})
-	assert.Equal(t, "channel", properties["channel"])
-	assert.Equal(t, "token", properties["token"])
-	assert.Equal(t, "1", properties["agent_rtc_uid"])
-	assert.NotContains(t, properties, "pipeline_id")
-}
-
-func TestSessionPipelineIDOverridesAgentPipelineID(t *testing.T) {
+func TestRejectSessionPipelineIDOverride(t *testing.T) {
 	opts := basePipelineSessionOptions()
 	opts.PipelineID = "session-pipeline"
 
-	payload := startPipelineIDSession(t, NewAgent(testAgoraClient(), WithPipelineID("agent-pipeline")), opts)
-
-	assert.Equal(t, "session-pipeline", payload["pipeline_id"])
-	properties := payload["properties"].(map[string]interface{})
-	assert.NotContains(t, properties, "pipeline_id")
+	_, err := startPresetValidationSession(t, NewAgent(testAgoraClient(), WithPipelineID("agent-pipeline")), opts)
+	require.ErrorContains(t, err, "PipelineID")
 }
 
-func TestAgentPipelineIDSkipsMissingVendorValidation(t *testing.T) {
-	payload := startPipelineIDSession(t, NewAgent(testAgoraClient(), WithPipelineID("studio-pipeline-id")), basePipelineSessionOptions())
-
-	assert.Equal(t, "studio-pipeline-id", payload["pipeline_id"])
-	properties := payload["properties"].(map[string]interface{})
-	assert.NotContains(t, properties, "asr")
-	assert.NotContains(t, properties, "llm")
-	assert.NotContains(t, properties, "tts")
+func TestRejectPipelineIDWithoutStages(t *testing.T) {
+	_, err := startPresetValidationSession(t, NewAgent(testAgoraClient(), WithPipelineID("studio-pipeline-id")), basePipelineSessionOptions())
+	require.ErrorContains(t, err, "pipelineId")
 }
 
-func TestPipelineIDAllowsSingleLLMOverrideWithoutTTSOrASR(t *testing.T) {
+func TestRejectPipelineIDWithLLM(t *testing.T) {
 	agent := NewAgent(testAgoraClient(), WithPipelineID("studio-pipeline-id")).WithLlm(
 		vendors.NewOpenAI(vendors.OpenAIOptions{
 			APIKey:  "openai-key",
@@ -88,18 +40,11 @@ func TestPipelineIDAllowsSingleLLMOverrideWithoutTTSOrASR(t *testing.T) {
 		}),
 	)
 
-	payload := startPipelineIDSession(t, agent, basePipelineSessionOptions())
-
-	assert.Equal(t, "studio-pipeline-id", payload["pipeline_id"])
-	properties := payload["properties"].(map[string]interface{})
-	assert.NotContains(t, properties, "asr")
-	assert.NotContains(t, properties, "tts")
-	llm := properties["llm"].(map[string]interface{})
-	assert.Equal(t, "openai-key", llm["api_key"])
-	assert.Equal(t, "gpt-4o", llm["params"].(map[string]interface{})["model"])
+	_, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
+	require.ErrorContains(t, err, "pipelineId")
 }
 
-func TestPipelineIDAllowsMultipleOverridesWithoutASR(t *testing.T) {
+func TestRejectPipelineIDWithMultipleStages(t *testing.T) {
 	agent := NewAgent(testAgoraClient(), WithPipelineID("studio-pipeline-id")).
 		WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
 			APIKey:  "openai-key",
@@ -113,25 +58,14 @@ func TestPipelineIDAllowsMultipleOverridesWithoutASR(t *testing.T) {
 			Voice:   "alloy",
 		}))
 
-	payload := startPipelineIDSession(t, agent, basePipelineSessionOptions())
-
-	assert.Equal(t, "studio-pipeline-id", payload["pipeline_id"])
-	properties := payload["properties"].(map[string]interface{})
-	assert.NotContains(t, properties, "asr")
-	assert.Equal(t, "openai-key", properties["llm"].(map[string]interface{})["api_key"])
-	tts := properties["tts"].(map[string]interface{})
-	assert.Equal(t, "openai", tts["vendor"])
-	assert.Equal(t, "tts-key", tts["params"].(map[string]interface{})["api_key"])
+	_, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
+	require.ErrorContains(t, err, "pipelineId")
 }
 
 func TestAgentPipelineIDSurvivesBuilderClone(t *testing.T) {
-	agent := NewAgent(testAgoraClient(), WithPipelineID("studio-pipeline-id")).WithTools(true)
+	agent := NewAgent(testAgoraClient(), WithPipelineID("studio-pipeline-id")).WithInstructions("Hello")
 
-	assert.Equal(t, "studio-pipeline-id", agent.PipelineID())
-	payload := startPipelineIDSession(t, agent, basePipelineSessionOptions())
-
-	assert.Equal(t, "studio-pipeline-id", payload["pipeline_id"])
-	properties := payload["properties"].(map[string]interface{})
-	advancedFeatures := properties["advanced_features"].(map[string]interface{})
-	assert.Equal(t, true, advancedFeatures["enable_tools"])
+	require.Equal(t, "studio-pipeline-id", agent.PipelineID())
+	_, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
+	require.ErrorContains(t, err, "pipelineId")
 }

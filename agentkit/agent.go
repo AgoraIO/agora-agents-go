@@ -1,6 +1,9 @@
 package agentkit
 
 import (
+	"slices"
+
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -8,45 +11,25 @@ import (
 	agentcore "github.com/AgoraIO/agora-agents-go/v2/agentkit/core"
 	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
 	sdkcore "github.com/AgoraIO/agora-agents-go/v2/core"
+	"github.com/AgoraIO/agora-agents-go/v2/v3"
 )
 
+type Message = v3.Message
+type TurnInterruption = agentcore.TurnInterruption
 type TurnDetectionConfig = agentcore.TurnDetectionConfig
 type SalConfig = agentcore.SalConfig
 type SalMode = agentcore.SalMode
-type AdvancedFeatures = agentcore.AdvancedFeatures
-type SessionParams = agentcore.SessionParams
-type SessionParamsInput = agentcore.SessionParamsInput
-type SpeakConfig = agentcore.SpeakConfig
-type ParametersSpeak = agentcore.ParametersSpeak
-type GeofenceConfig = agentcore.GeofenceConfig
-type RtcConfig = agentcore.RtcConfig
 type FillerWordsConfig = agentcore.FillerWordsConfig
-type TurnDetectionNestedConfig = agentcore.TurnDetectionNestedConfig
 type StartOfSpeechConfig = agentcore.StartOfSpeechConfig
 type StartOfSpeechMode = agentcore.StartOfSpeechMode
-type StartOfSpeechVadConfig = agentcore.StartOfSpeechVadConfig
-type StartOfSpeechKeywordsConfig = agentcore.StartOfSpeechKeywordsConfig
-type StartOfSpeechDisabledConfig = agentcore.StartOfSpeechDisabledConfig
-type StartOfSpeechDisabledConfigStrategy = agentcore.StartOfSpeechDisabledConfigStrategy
 type EndOfSpeechConfig = agentcore.EndOfSpeechConfig
 type EndOfSpeechMode = agentcore.EndOfSpeechMode
-type EndOfSpeechVadConfig = agentcore.EndOfSpeechVadConfig
-type EndOfSpeechSemanticConfig = agentcore.EndOfSpeechSemanticConfig
-type InterruptionConfig = agentcore.InterruptionConfig
-type InterruptionMode = agentcore.InterruptionMode
-type TurnDetectionType = agentcore.TurnDetectionType
-type InterruptMode = agentcore.InterruptMode
-type Eagerness = agentcore.Eagerness
-type LlmGreetingConfigs = agentcore.LlmGreetingConfigs
-type LlmGreetingConfigsMode = agentcore.LlmGreetingConfigsMode
+type RTCEncryption = v3.RTCEncryption
+type SessionGeofence = v3.Geofence
+type SessionDataPolicy = v3.DataPolicy
 type McpServersItem = agentcore.McpServersItem
 type SilenceConfig = agentcore.SilenceConfig
 type SilenceAction = agentcore.SilenceAction
-type FarewellConfig = agentcore.FarewellConfig
-type ParametersDataChannel = agentcore.ParametersDataChannel
-type ParametersAudioScenario = agentcore.ParametersAudioScenario
-type GeofenceArea = agentcore.GeofenceArea
-type GeofenceExcludeArea = agentcore.GeofenceExcludeArea
 type LlmConfig = agentcore.LlmConfig
 type MllmConfig = agentcore.MllmConfig
 type MllmTurnDetectionConfig = agentcore.MllmTurnDetectionConfig
@@ -79,13 +62,9 @@ type Labels = agentcore.Labels
 type TtsConfig = agentcore.TtsConfig
 type AvatarConfig = agentcore.AvatarConfig
 type FillerWordsTrigger = agentcore.FillerWordsTrigger
-type FillerWordsTriggerFixedTimeConfig = agentcore.FillerWordsTriggerFixedTimeConfig
 type FillerWordsContent = agentcore.FillerWordsContent
 type FillerWordsContentMode = agentcore.FillerWordsContentMode
-type FillerWordsContentStaticConfig = agentcore.FillerWordsContentStaticConfig
 type FillerWordsContentSelectionRule = agentcore.FillerWordsContentSelectionRule
-type FillerWordsContentGeneratedConfig = agentcore.FillerWordsContentGeneratedConfig
-type FillerWordsContentGeneratedLlmProvider = agentcore.FillerWordsContentGeneratedLlmProvider
 type LlmTool = agentcore.LlmTool
 type LlmToolFunction = agentcore.LlmToolFunction
 type LlmToolFunctionParameters = agentcore.LlmToolFunctionParameters
@@ -94,12 +73,6 @@ type LlmToolExecutionMode = agentcore.LlmToolExecutionMode
 type LlmToolServer = agentcore.LlmToolServer
 type LlmToolServerMethod = agentcore.LlmToolServerMethod
 type McpServer = agentcore.McpServer
-
-const (
-	ParametersAudioScenarioDefault  ParametersAudioScenario = agentcore.ParametersAudioScenarioDefault
-	ParametersAudioScenarioChorus   ParametersAudioScenario = agentcore.ParametersAudioScenarioChorus
-	ParametersAudioScenarioAIServer ParametersAudioScenario = agentcore.ParametersAudioScenarioAIServer
-)
 
 type AgentOption = agentcore.AgentOption
 type ToPropertiesOptions = agentcore.ToPropertiesOptions
@@ -119,38 +92,41 @@ func NewAgent(client *AgoraClient, opts ...AgentOption) *Agent {
 }
 
 func WithPipelineID(pipelineID string) AgentOption { return agentcore.WithPipelineID(pipelineID) }
+
+// WithMessages replaces initial user and assistant history.
+func WithMessages(messages []Message) AgentOption {
+	return agentcore.WithMessages(messages)
+}
+
 func WithInstructions(instructions string) AgentOption {
 	return agentcore.WithInstructions(instructions)
 }
-func WithGreeting(greeting string) AgentOption  { return agentcore.WithGreeting(greeting) }
-func WithFailureMessage(msg string) AgentOption { return agentcore.WithFailureMessage(msg) }
-func WithMaxHistory(n int) AgentOption          { return agentcore.WithMaxHistory(n) }
-func WithGreetingAudioURL(url string) AgentOption {
-	return agentcore.WithGreetingAudioURL(url)
+
+type GreetingOptions = agentcore.GreetingOptions
+
+const (
+	FirstJoin = agentcore.FirstJoin
+	EachJoin  = agentcore.EachJoin
+)
+
+func WithGreeting(text string, options ...GreetingOptions) AgentOption {
+	return agentcore.WithGreeting(text, options...)
 }
-func WithSessionOptOut(optOut bool) AgentOption { return agentcore.WithSessionOptOut(optOut) }
+func WithSilence(config SilenceConfig) AgentOption {
+	return agentcore.WithSilence(config)
+}
+
+// WithSilence returns a new agent that prompts the participant after silence.
+func (a *Agent) WithSilence(config SilenceConfig) *Agent {
+	clone := a.base.Clone()
+	WithSilence(config)(clone)
+	return &Agent{base: clone}
+}
+
 func WithTurnDetectionConfig(td *TurnDetectionConfig) AgentOption {
 	return agentcore.WithTurnDetectionConfig(td)
 }
-func WithInterruptionConfig(interruption *InterruptionConfig) AgentOption {
-	return agentcore.WithInterruptionConfig(interruption)
-}
-func WithGreetingConfigs(configs *LlmGreetingConfigs) AgentOption {
-	return agentcore.WithGreetingConfigs(configs)
-}
-func WithSalConfig(sal *SalConfig) AgentOption { return agentcore.WithSalConfig(sal) }
-func WithAdvancedFeatures(af *AdvancedFeatures) AgentOption {
-	return agentcore.WithAdvancedFeatures(af)
-}
-func WithTools(enabled bool) AgentOption               { return agentcore.WithTools(enabled) }
-func WithParameters(params *SessionParams) AgentOption { return agentcore.WithParameters(params) }
-func WithAudioScenario(audioScenario ParametersAudioScenario) AgentOption {
-	return agentcore.WithAudioScenario(audioScenario)
-}
-func WithMllmDirectAudio(enabled bool) AgentOption      { return agentcore.WithMllmDirectAudio(enabled) }
-func WithGeofence(gf *GeofenceConfig) AgentOption       { return agentcore.WithGeofence(gf) }
-func WithLabels(labels map[string]string) AgentOption   { return agentcore.WithLabels(labels) }
-func WithRtc(rtc *RtcConfig) AgentOption                { return agentcore.WithRtc(rtc) }
+func WithSalConfig(sal *SalConfig) AgentOption          { return agentcore.WithSalConfig(sal) }
 func WithFillerWords(fw *FillerWordsConfig) AgentOption { return agentcore.WithFillerWords(fw) }
 
 func (a *Agent) BaseAgent() *agentcore.BaseAgent { return a.base }
@@ -209,125 +185,31 @@ func (a *Agent) WithTurnDetection(td *TurnDetectionConfig) *Agent {
 	return &Agent{base: clone}
 }
 
-func (a *Agent) WithInterruption(interruption *InterruptionConfig) *Agent {
-	clone := a.base.Clone()
-	clone.Interruption = interruption
-	return &Agent{base: clone}
-}
+// Messages returns a copy of the agent's initial history.
+func (a *Agent) Messages() []Message { return slices.Clone(a.base.Messages) }
 
-func (a *Agent) WithGreetingConfigs(configs *LlmGreetingConfigs) *Agent {
+// WithMessages replaces initial history. An empty slice clears it.
+func (a *Agent) WithMessages(messages []Message) *Agent {
 	clone := a.base.Clone()
-	clone.GreetingConfigs = configs
+	WithMessages(messages)(clone)
 	return &Agent{base: clone}
 }
 
 func (a *Agent) WithInstructions(instructions string) *Agent {
 	clone := a.base.Clone()
-	clone.Instructions = instructions
+	WithInstructions(instructions)(clone)
 	return &Agent{base: clone}
 }
 
-func (a *Agent) WithGreeting(greeting string) *Agent {
+func (a *Agent) WithGreeting(text string, options ...GreetingOptions) *Agent {
 	clone := a.base.Clone()
-	clone.Greeting = greeting
-	return &Agent{base: clone}
-}
-
-func (a *Agent) WithGreetingAudioURL(url string) *Agent {
-	clone := a.base.Clone()
-	if clone.LLM == nil {
-		clone.LLM = map[string]interface{}{}
-	}
-	clone.LLM["greeting_audio_url"] = url
+	WithGreeting(text, options...)(clone)
 	return &Agent{base: clone}
 }
 
 func (a *Agent) WithSal(sal *SalConfig) *Agent {
 	clone := a.base.Clone()
 	clone.Sal = sal
-	return &Agent{base: clone}
-}
-
-func (a *Agent) WithAdvancedFeatures(af *AdvancedFeatures) *Agent {
-	clone := a.base.Clone()
-	clone.AdvancedFeatures = af
-	return &Agent{base: clone}
-}
-
-func (a *Agent) WithTools(enabled bool) *Agent {
-	clone := a.base.Clone()
-	if clone.AdvancedFeatures == nil {
-		clone.AdvancedFeatures = &AdvancedFeatures{}
-	} else {
-		advancedFeatures := *clone.AdvancedFeatures
-		clone.AdvancedFeatures = &advancedFeatures
-	}
-	clone.AdvancedFeatures.EnableTools = &enabled
-	return &Agent{base: clone}
-}
-
-func (a *Agent) WithParameters(params *SessionParams) *Agent {
-	clone := a.base.Clone()
-	clone.Parameters = params
-	return &Agent{base: clone}
-}
-
-func (a *Agent) WithSessionOptOut(optOut bool) *Agent {
-	clone := a.base.Clone()
-	if clone.Parameters == nil {
-		clone.Parameters = &SessionParams{}
-	}
-	clone.Parameters.OptOut = &optOut
-	return &Agent{base: clone}
-}
-
-func (a *Agent) WithAudioScenario(audioScenario ParametersAudioScenario) *Agent {
-	clone := a.base.Clone()
-	clone.AudioScenario = &audioScenario
-	return &Agent{base: clone}
-}
-
-// WithMllmDirectAudio sets parameters.mllm_direct_audio, which sends caller
-// audio straight to the speech-to-speech MLLM (for Rime Prism, about 0.35 to
-// 0.5 seconds from end of speech to first audio, compared with 0.75 to 1.4
-// seconds without it). It is never set automatically.
-//
-// It applies only when the MLLM turn_detection.mode is server_vad, the audio is
-// mono, SAL is off, and the session does not use SIP. It is fixed when the
-// agent starts; an update call cannot change it.
-func (a *Agent) WithMllmDirectAudio(enabled bool) *Agent {
-	clone := a.base.Clone()
-	clone.MllmDirectAudio = &enabled
-	return &Agent{base: clone}
-}
-
-func (a *Agent) WithFailureMessage(msg string) *Agent {
-	clone := a.base.Clone()
-	clone.FailureMessage = msg
-	return &Agent{base: clone}
-}
-
-func (a *Agent) WithMaxHistory(n int) *Agent {
-	clone := a.base.Clone()
-	clone.MaxHistory = &n
-	return &Agent{base: clone}
-}
-
-func (a *Agent) WithGeofence(gf *GeofenceConfig) *Agent {
-	clone := a.base.Clone()
-	clone.Geofence = gf
-	return &Agent{base: clone}
-}
-
-func (a *Agent) WithLabels(labels map[string]string) *Agent {
-	clone := a.base.Clone()
-	clone.Labels = labels
-	return &Agent{base: clone}
-}
-
-func (a *Agent) WithRtc(rtc *RtcConfig) *Agent {
-	clone := a.base.Clone()
-	clone.RTC = rtc
 	return &Agent{base: clone}
 }
 
@@ -360,30 +242,38 @@ func (a *Agent) AvatarRequiredSampleRate() *vendors.SampleRate {
 	sr := vendors.SampleRate(*a.base.AvatarRequiredSampleRate)
 	return &sr
 }
-func (a *Agent) FailureMessage() string               { return a.base.FailureMessage }
-func (a *Agent) MaxHistory() *int                     { return a.base.MaxHistory }
-func (a *Agent) Avatar() map[string]interface{}       { return a.base.Avatar }
-func (a *Agent) TurnDetection() *TurnDetectionConfig  { return a.base.TurnDetection }
-func (a *Agent) Interruption() *InterruptionConfig    { return a.base.Interruption }
-func (a *Agent) GreetingConfigs() *LlmGreetingConfigs { return a.base.GreetingConfigs }
-func (a *Agent) Sal() *SalConfig                      { return a.base.Sal }
-func (a *Agent) AdvancedFeatures() *AdvancedFeatures  { return a.base.AdvancedFeatures }
-func (a *Agent) Parameters() *SessionParams           { return a.base.Parameters }
-func (a *Agent) Geofence() *GeofenceConfig            { return a.base.Geofence }
-func (a *Agent) Labels() map[string]string            { return a.base.Labels }
-func (a *Agent) Rtc() *RtcConfig                      { return a.base.RTC }
-func (a *Agent) FillerWords() *FillerWordsConfig      { return a.base.FillerWords }
+func (a *Agent) Avatar() map[string]interface{}      { return a.base.Avatar }
+func (a *Agent) TurnDetection() *TurnDetectionConfig { return a.base.TurnDetection }
+func (a *Agent) Sal() *SalConfig                     { return a.base.Sal }
+func (a *Agent) FillerWords() *FillerWordsConfig     { return a.base.FillerWords }
 
 // CreateSessionOptions configures a new AgentSession before Start.
 type CreateSessionOptions struct {
 	// Name is the agent instance identifier sent as the top-level /join "name" field.
 	// When empty, CreateSession generates agent-<unix_timestamp>.
-	Name            string
+	Name string
+	// ClientReference is obsolete and rejected on v3 session starts.
+	ClientReference string
 	Channel         string
-	Token           string
-	AgentUID        string
-	RemoteUIDs      []string
-	IdleTimeout     *int
+	// Token is an optional RTC token for the channel. It is unrelated to Agora REST auth.
+	Token       string
+	AgentUID    string
+	RemoteUIDs  []string
+	IdleTimeout *int
+	// MaxDuration is the optional maximum session duration in seconds.
+	// V3 lifecycle requests convert this value to milliseconds.
+	MaxDuration *int
+	// Values supplies runtime values for declared agent variables.
+	Values map[string]any
+	// Labels are included in session notifications.
+	Labels Labels
+	// IdempotencyKey makes v3 session creation safe to retry for 24 hours.
+	IdempotencyKey  string
+	Encryption      *RTCEncryption
+	Geofence        *SessionGeofence
+	AudioScenario   string
+	GracefulStop    *GracefulStopOptions
+	DataPolicy      *SessionDataPolicy // Omit for 30-day retention.
 	EnableStringUID *bool
 	ExpiresIn       int
 	Preset          []string
@@ -392,14 +282,26 @@ type CreateSessionOptions struct {
 	Warn            func(string)
 }
 
-// CreateSession builds an AgentSession from this agent configuration.
-// Set Name on opts to identify the agent instance; omit Name to auto-generate one.
+// GracefulStopOptions configures how long a stopped agent may finish speaking.
+// Omit the options to disable graceful stop. An empty options struct enables it.
+type GracefulStopOptions struct {
+	Enabled   *bool // Defaults to true. Set Bool(false) to disable explicitly.
+	TimeoutMS *int  // Defaults to 30000 on the server.
+}
+
+// CreateSession builds an ephemeral session from the configuration, even after Save.
 func (a *Agent) CreateSession(opts CreateSessionOptions) *AgentSession {
-	return NewSession(a, opts)
+	client, _ := a.base.Client.(*AgoraClient)
+	return newV3AgentSession(a, client, opts, "")
 }
 
 // NewSession creates an AgentSession from any AgentRuntime implementation.
 func NewSession(agent agentcore.AgentRuntime, opts CreateSessionOptions) *AgentSession {
+	config := &Agent{base: agent.BaseAgent()}
+	return config.CreateSession(opts)
+}
+
+func newSessionState(agent agentcore.AgentRuntime, opts CreateSessionOptions) *AgentSession {
 	clientProvider, ok := agent.(interface {
 		Client() agentcore.ClientRuntime
 	})
@@ -418,18 +320,26 @@ func NewSession(agent agentcore.AgentRuntime, opts CreateSessionOptions) *AgentS
 	}
 
 	return NewAgentSession(AgentSessionOptions{
-		Client:                   client.AgentsClient(),
 		HTTPClient:               httpClient,
-		AgentManagementClient:    client.AgentManagementClient(),
 		Agent:                    agent,
 		AppID:                    client.AppID(),
 		AppCertificate:           client.AppCertificate(),
 		Name:                     name,
+		ClientReference:          opts.ClientReference,
 		Channel:                  opts.Channel,
 		Token:                    opts.Token,
 		AgentUID:                 opts.AgentUID,
 		RemoteUIDs:               opts.RemoteUIDs,
 		IdleTimeout:              opts.IdleTimeout,
+		MaxDuration:              opts.MaxDuration,
+		Labels:                   opts.Labels,
+		Values:                   opts.Values,
+		IdempotencyKey:           opts.IdempotencyKey,
+		Encryption:               opts.Encryption,
+		Geofence:                 opts.Geofence,
+		AudioScenario:            opts.AudioScenario,
+		GracefulStop:             opts.GracefulStop,
+		DataPolicy:               opts.DataPolicy,
 		EnableStringUID:          opts.EnableStringUID,
 		ExpiresIn:                opts.ExpiresIn,
 		UseAppCredentialsForREST: client.IsAppCredentialsMode(),
@@ -472,4 +382,47 @@ func vendorName(config map[string]interface{}) string {
 	}
 	vendor, _ := config["vendor"].(string)
 	return vendor
+}
+
+// Pointer helpers keep AgentKit examples within this package.
+func Bool(value bool) *bool          { return &value }
+func Int(value int) *int             { return &value }
+func Float64(value float64) *float64 { return &value }
+func String(value string) *string    { return &value }
+
+type CallPolicy = v3.CampaignCallPolicy
+type EndCallPolicy = v3.CampaignEndCallPolicy
+
+// CallOptions configures an outbound telephone session. From is a registered number ID.
+// RTC-only options must be omitted; Call returns a session to start with Start(ctx).
+type CallOptions struct {
+	CreateSessionOptions
+	From       string
+	To         string
+	CallPolicy *CallPolicy
+}
+
+func (a *Agent) Call(opts CallOptions) *AgentSession {
+	return configureCall(a.CreateSession(opts.CreateSessionOptions), opts)
+}
+func (a *SavedAgent) Call(opts CallOptions) *AgentSession {
+	return configureCall(a.CreateSession(opts.CreateSessionOptions), opts)
+}
+func configureCall(session *AgentSession, opts CallOptions) *AgentSession {
+	if opts.Channel != "" || opts.Token != "" || opts.AgentUID != "" || len(opts.RemoteUIDs) > 0 || opts.Encryption != nil || opts.Geofence != nil || opts.AudioScenario != "" || opts.EnableStringUID != nil {
+		session.initErr = invalidV3("agentkit: telephone calls do not accept RTC options")
+	}
+	transport := v3.SessionTransport{Type: "telephony", From: opts.From, To: opts.To, CallPolicy: opts.CallPolicy}
+	encoded, err := json.Marshal(transport)
+	if err != nil {
+		session.initErr = err
+		return session
+	}
+	var copied v3.SessionTransport
+	if err = json.Unmarshal(encoded, &copied); err != nil {
+		session.initErr = err
+		return session
+	}
+	session.telephony = &copied
+	return session
 }

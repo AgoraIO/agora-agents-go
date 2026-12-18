@@ -91,12 +91,12 @@ The CN facade currently supports:
 - Cascading ASR / LLM / TTS flows and Qwen Omni MLLM flows
 - `WithStt`, `WithLlm`, `WithTts`, `WithMllm`, and `WithAvatar` on `cn.Agent`
 - CN-specific STT, LLM, TTS, MLLM, and avatar vendors from `agentkit/cn/vendors`
-- Session-level options via `NewAgent(client, opts...)` such as `WithTurnDetectionConfig`, `WithInterruptionConfig`, `WithAdvancedFeatures`, `WithParameters`, `WithGeofence`, `WithRtc`, and `WithFillerWords`
+- Session-level options via `NewAgent(client, opts...)` such as `WithTurnDetectionConfig`, `WithAdvancedFeatures`, and `WithFillerWords`
 
 The CN facade does **not** support:
 
-- Chain methods such as `WithTurnDetection`, `WithSal`, or `WithLabels` on `cn.Agent` (use the matching `AgentOption` on `NewAgent` instead where available)
-- `WithSalConfig`, `WithGreetingConfigs`, or `WithLabels` as `AgentOption` helpers
+- Chain methods such as `WithTurnDetection` or `WithSal` on `cn.Agent` (use the matching `AgentOption` on `NewAgent` instead where available)
+- `WithSalConfig` or `WithGreeting` as `AgentOption` helpers
 - `AgentPresets` or `ResolveSessionPresets*` helpers
 
 For CN TTS vendors, `AdditionalParams map[string]interface{}` and `SkipPatterns []int` are available consistently across all TTS option structs.

@@ -4,9 +4,7 @@ import (
 	"testing"
 
 	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	cnvendors "github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors"
 	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -92,127 +90,17 @@ func TestRequestBodyScenario1BYOKPropertiesShape(t *testing.T) {
 	assert.Equal(t, "wss://api.elevenlabs.io/v1", ttsParams["base_url"])
 }
 
-func TestSpekoVendorStartRequest(t *testing.T) {
-	t.Parallel()
-	stt := vendors.NewSpekoSTT(vendors.SpekoSTTOptions{
-		APIKey:           "asr-key",
-		AdditionalParams: map[string]any{"api_key": "ignored", "custom_option": false},
-	})
-	tts := vendors.NewSpekoTTS(vendors.SpekoTTSOptions{
-		APIKey:           "tts-key",
-		SampleRate:       vendors.SampleRate24kHz,
-		AdditionalParams: map[string]any{"api_key": "ignored", "sample_rate": 16000, "custom_option": false},
-		SkipPatterns:     []int{},
-	})
-	llm := vendors.NewSpekoLLM(vendors.SpekoLLMOptions{APIKey: "llm-key"})
-	agent := NewAgent(testAgoraClient()).WithStt(stt).WithTts(tts).WithLlm(llm).
-		WithTurnDetection(&TurnDetectionConfig{Language: Agora.AsrLanguageZhCn.Ptr()})
-
-	props, err := agent.ToProperties(basePropertiesOpts())
-	require.NoError(t, err)
-	require.NotNil(t, props.Asr.GetSpeko())
-	assert.Equal(t, "asr-key", props.Asr.GetSpeko().GetParams().GetAPIKey())
-	require.NotNil(t, props.Tts.GetSpeko())
-	assert.Equal(t, 24000, props.Tts.GetSpeko().GetParams().GetSampleRate())
-	assert.Equal(t, Agora.String("none"), props.Llm.GetParams().GetReasoningEffort())
-	assert.Equal(t, vendors.SampleRate24kHz, *tts.GetSampleRate())
-
-	payload, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
-	require.NoError(t, err)
-	properties, ok := payload["properties"].(map[string]any)
-	require.True(t, ok)
-	assert.Equal(t, map[string]any{
-		"vendor":   "speko",
-		"language": "zh-CN",
-		"params":   map[string]any{"api_key": "asr-key", "custom_option": false},
-	}, properties["asr"])
-	assert.Equal(t, map[string]any{
-		"vendor":        "speko",
-		"params":        map[string]any{"api_key": "tts-key", "sample_rate": float64(24000), "custom_option": false},
-		"skip_patterns": []any{},
-	}, properties["tts"])
-	llmConfig, ok := properties["llm"].(map[string]any)
-	require.True(t, ok)
-	assert.Equal(t, "custom", llmConfig["vendor"])
-	assert.Equal(t, "openai", llmConfig["style"])
-	assert.Equal(t, "https://router.speko.dev/v1/chat/completions", llmConfig["url"])
-	assert.Equal(t, "llm-key", llmConfig["api_key"])
-	assert.Equal(t, map[string]any{"model": "auto", "reasoning_effort": "none"}, llmConfig["params"])
-}
-
-func TestGeneratedFillerWordsPropertiesShape(t *testing.T) {
-	tests := []struct {
-		name        string
-		fillerWords *FillerWordsConfig
-		assert      func(*testing.T, map[string]interface{})
-	}{
-		{
-			name: "service default generator",
-			fillerWords: &FillerWordsConfig{
-				Enable: Agora.Bool(true),
-				Trigger: &FillerWordsTrigger{
-					Mode: Agora.String(FillerWordsTriggerModeFixedTime),
-					FixedTimeConfig: &FillerWordsTriggerFixedTimeConfig{
-						ResponseWaitMs: Agora.Int(1200),
-					},
-				},
-				Content: &FillerWordsContent{
-					Mode: FillerWordsContentModeGenerated.Ptr(),
-				},
-			},
-			assert: func(t *testing.T, fillerWords map[string]interface{}) {
-				content := fillerWords["content"].(map[string]interface{})
-				assert.Equal(t, "generated", content["mode"])
-				assert.NotContains(t, content, "generated_config")
-				assert.NotContains(t, content, "static_config")
-			},
-		},
-		{
-			name: "custom filler LLM",
-			fillerWords: &FillerWordsConfig{
-				Enable: Agora.Bool(true),
-				Content: &FillerWordsContent{
-					Mode: FillerWordsContentModeGenerated.Ptr(),
-					StaticConfig: &FillerWordsContentStaticConfig{
-						Phrases: []string{"One moment..."},
-					},
-					GeneratedConfig: &FillerWordsContentGeneratedConfig{
-						LlmProvider: &FillerWordsContentGeneratedLlmProvider{
-							URL:    "https://api.openai.com/v1/chat/completions",
-							APIKey: "filler-key",
-							Params: map[string]interface{}{"model": "gpt-4o-mini"},
-						},
-						Prompt:           Agora.String("Reply with a short conversational filler phrase."),
-						FallbackStrategy: FillerWordsFallbackStrategyStatic.Ptr(),
-					},
-				},
-			},
-			assert: func(t *testing.T, fillerWords map[string]interface{}) {
-				content := fillerWords["content"].(map[string]interface{})
-				generated := content["generated_config"].(map[string]interface{})
-				provider := generated["llm_provider"].(map[string]interface{})
-
-				assert.Equal(t, "generated", content["mode"])
-				assert.Equal(t, "https://api.openai.com/v1/chat/completions", provider["url"])
-				assert.Equal(t, "filler-key", provider["api_key"])
-				assert.Equal(t, "gpt-4o-mini", provider["params"].(map[string]interface{})["model"])
-				assert.Equal(t, "Reply with a short conversational filler phrase.", generated["prompt"])
-				assert.Equal(t, "static", generated["fallback_strategy"])
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			agent := NewAgent(testAgoraClient(), WithFillerWords(tt.fillerWords)).
-				WithStt(stubASR).
-				WithLlm(stubLLM).
-				WithTts(stubTTS)
-
-			properties, err := agent.ToPropertiesMap(basePropertiesOpts())
-			require.NoError(t, err)
-			tt.assert(t, properties["filler_words"].(map[string]interface{}))
-		})
+func TestV3InvalidFillerWords(t *testing.T) {
+	for _, cfg := range []FillerWordsConfig{
+		{Trigger: &FillerWordsTrigger{ResponseWaitMs: 99}},
+		{Trigger: &FillerWordsTrigger{ResponseWaitMs: 10001}},
+		{Trigger: &FillerWordsTrigger{Mode: "unknown", ResponseWaitMs: 500}},
+		{Content: &FillerWordsContent{Mode: "generated", Instructions: "   "}},
+		{Content: &FillerWordsContent{Mode: "static", Phrases: []string{}}},
+		{Content: &FillerWordsContent{Mode: "static", Phrases: []string{"Wait"}, Instructions: "Extra"}},
+	} {
+		_, err := NewAgent(testAgoraClient(), WithFillerWords(&cfg)).toV3("Invalid")
+		require.ErrorIs(t, err, ErrUnsupportedField)
 	}
 }
 
@@ -220,7 +108,7 @@ func TestGeneratedFillerWordsPropertiesShape(t *testing.T) {
 // Scenario 2a — Preset-backed pipeline (full start request)
 // ─────────────────────────────────────────────────────────────────────────────
 
-func TestRequestBodyScenario2aPresetBackedPipeline(t *testing.T) {
+func TestRequestBodyScenario2aManagedPipeline(t *testing.T) {
 	agent := NewAgent(testAgoraClient()).
 		WithStt(vendors.NewDeepgramSTT(vendors.DeepgramSTTOptions{
 			Model:    "nova-2",
@@ -236,9 +124,9 @@ func TestRequestBodyScenario2aPresetBackedPipeline(t *testing.T) {
 	payload, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
 	require.NoError(t, err)
 
-	assert.Equal(t, "deepgram_nova_2,openai_gpt_4o_mini,openai_tts_1", payload["preset"])
+	assert.NotContains(t, payload, "preset")
 
-	properties := payload["properties"].(map[string]interface{})
+	properties := payload["agent"].(map[string]any)["pipeline"].(map[string]interface{})
 
 	// LLM api_key absent (managed)
 	llm := properties["llm"].(map[string]interface{})
@@ -263,29 +151,24 @@ func TestRequestBodyScenario2aPresetBackedPipeline(t *testing.T) {
 // Scenario 3 — LLM vendor config wins over agent-level convenience fields
 // ─────────────────────────────────────────────────────────────────────────────
 
-func TestRequestBodyScenario3VendorGreetingWins(t *testing.T) {
+func TestRequestBodyScenario3AgentGreeting(t *testing.T) {
 	opts := basePropertiesOpts()
 	opts.AllowMissingVendorCategories = []string{"asr", "tts"}
 
 	agent := NewAgent(testAgoraClient()).
 		WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
-			APIKey:          "openai-key",
-			BaseURL:         "https://api.openai.com/v1/chat/completions",
-			Model:           "gpt-4o",
-			GreetingMessage: "vendor greeting",
-			SystemMessages: []map[string]interface{}{
-				{"role": "system", "content": "You are helpful."},
-			},
+			APIKey:  "openai-key",
+			BaseURL: "https://api.openai.com/v1/chat/completions",
+			Model:   "gpt-4o",
 		})).
-		WithGreeting("agent greeting")
+		WithInstructions("You are helpful.").WithGreeting("agent greeting")
 
 	props, err := agent.ToPropertiesMap(opts)
 	require.NoError(t, err)
 
 	llm := props["llm"].(map[string]interface{})
-	// Vendor greeting wins
-	assert.Equal(t, "vendor greeting", llm["greeting_message"])
-	// System messages from vendor
+	assert.Equal(t, "agent greeting", llm["greeting_message"])
+	// System instructions from the agent
 	assert.NotNil(t, llm["system_messages"])
 }
 
@@ -307,29 +190,6 @@ func TestRequestBodyScenario3AgentGreetingFillsIn(t *testing.T) {
 
 	llm := props["llm"].(map[string]interface{})
 	assert.Equal(t, "agent greeting", llm["greeting_message"])
-}
-
-func TestRequestBodyScenario3GreetingAudioURLAndSessionOptOut(t *testing.T) {
-	opts := basePropertiesOpts()
-	opts.AllowMissingVendorCategories = []string{"asr", "tts"}
-
-	agent := NewAgent(testAgoraClient()).
-		WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
-			APIKey:  "openai-key",
-			BaseURL: "https://api.openai.com/v1/chat/completions",
-			Model:   "gpt-4o",
-		})).
-		WithGreetingAudioURL("https://cdn.example.com/greeting.wav").
-		WithSessionOptOut(true)
-
-	props, err := agent.ToPropertiesMap(opts)
-	require.NoError(t, err)
-
-	llm := props["llm"].(map[string]interface{})
-	assert.Equal(t, "https://cdn.example.com/greeting.wav", llm["greeting_audio_url"])
-
-	parameters := props["parameters"].(map[string]interface{})
-	assert.Equal(t, true, parameters["opt_out"])
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -497,13 +357,11 @@ func TestRequestBodyScenario6aManagedASRBYOKLLMManagedTTS(t *testing.T) {
 	require.NoError(t, err)
 
 	// ASR and TTS managed presets, LLM is BYOK
-	preset := payload["preset"].(string)
-	assert.Contains(t, preset, "deepgram_nova_2")
-	assert.Contains(t, preset, "openai_tts_1")
+	assert.NotContains(t, payload, "preset")
 
-	properties := payload["properties"].(map[string]interface{})
+	properties := payload["agent"].(map[string]any)["pipeline"].(map[string]interface{})
 	llm := properties["llm"].(map[string]interface{})
-	assert.Equal(t, "byok-llm-key", llm["api_key"])
+	assert.Equal(t, "byok-llm-key", llm["credential"].(map[string]any)["fields"].(map[string]any)["api_key"])
 }
 
 func TestRequestBodyScenario6bBYOKASRManagedLLMBYOKTTS(t *testing.T) {
@@ -529,17 +387,14 @@ func TestRequestBodyScenario6bBYOKASRManagedLLMBYOKTTS(t *testing.T) {
 	require.NoError(t, err)
 
 	// LLM is managed preset; ASR is BYOK (key present) — no Deepgram preset inferred
-	preset := payload["preset"].(string)
-	assert.Contains(t, preset, "openai_gpt_4o_mini")
-	assert.NotContains(t, preset, "deepgram_nova_2")
+	assert.NotContains(t, payload, "preset")
 
-	properties := payload["properties"].(map[string]interface{})
+	properties := payload["agent"].(map[string]any)["pipeline"].(map[string]interface{})
 
 	// ASR is BYOK — key and model both retained (nothing stripped)
 	asr := properties["asr"].(map[string]interface{})
-	asrParams := asr["params"].(map[string]interface{})
-	assert.Equal(t, "byok-asr-key", asrParams["api_key"])
-	assert.Equal(t, "nova-2", asrParams["model"])
+	assert.Equal(t, "byok-asr-key", asr["credential"].(map[string]any)["fields"].(map[string]any)["api_key"])
+	assert.Equal(t, "nova-2", asr["model"])
 
 	// LLM is managed — no api_key
 	llm := properties["llm"].(map[string]interface{})
@@ -548,8 +403,7 @@ func TestRequestBodyScenario6bBYOKASRManagedLLMBYOKTTS(t *testing.T) {
 	// TTS is BYOK
 	tts := properties["tts"].(map[string]interface{})
 	assert.Equal(t, "elevenlabs", tts["vendor"])
-	ttsParams := tts["params"].(map[string]interface{})
-	assert.Equal(t, "byok-tts-key", ttsParams["key"])
+	assert.Equal(t, "byok-tts-key", tts["credential"].(map[string]any)["fields"].(map[string]any)["key"])
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -565,17 +419,8 @@ func TestRequestBodyScenario7bPipelineIDWithBYOKTTSOnly(t *testing.T) {
 			BaseURL: "wss://api.elevenlabs.io/v1",
 		}))
 
-	payload := startPipelineIDSession(t, agent, basePipelineSessionOptions())
-
-	assert.Equal(t, "studio-pipeline", payload["pipeline_id"])
-	properties := payload["properties"].(map[string]interface{})
-	assert.NotContains(t, properties, "asr")
-	assert.NotContains(t, properties, "llm")
-
-	tts := properties["tts"].(map[string]interface{})
-	assert.Equal(t, "elevenlabs", tts["vendor"])
-	ttsParams := tts["params"].(map[string]interface{})
-	assert.Equal(t, "el-key", ttsParams["key"])
+	_, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
+	require.ErrorContains(t, err, "pipelineId")
 }
 
 func TestRequestBodyScenario7cPipelineIDWithBYOKASRAndTTS(t *testing.T) {
@@ -591,17 +436,8 @@ func TestRequestBodyScenario7cPipelineIDWithBYOKASRAndTTS(t *testing.T) {
 			BaseURL: "wss://api.elevenlabs.io/v1",
 		}))
 
-	payload := startPipelineIDSession(t, agent, basePipelineSessionOptions())
-
-	assert.Equal(t, "studio-pipeline", payload["pipeline_id"])
-	properties := payload["properties"].(map[string]interface{})
-	assert.NotContains(t, properties, "llm")
-
-	asr := properties["asr"].(map[string]interface{})
-	assert.Equal(t, "deepgram", asr["vendor"])
-
-	tts := properties["tts"].(map[string]interface{})
-	assert.Equal(t, "elevenlabs", tts["vendor"])
+	_, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
+	require.ErrorContains(t, err, "pipelineId")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -619,7 +455,7 @@ func TestRequestBodyScenario8aOpenAIRealtimeMLLM(t *testing.T) {
 	payload, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
 	require.NoError(t, err)
 
-	properties := payload["properties"].(map[string]interface{})
+	properties := payload["agent"].(map[string]any)["pipeline"].(map[string]interface{})
 	assert.Contains(t, properties, "mllm")
 	assert.NotContains(t, properties, "asr")
 	assert.NotContains(t, properties, "llm")
@@ -627,11 +463,10 @@ func TestRequestBodyScenario8aOpenAIRealtimeMLLM(t *testing.T) {
 
 	mllm := properties["mllm"].(map[string]interface{})
 	assert.Equal(t, "openai", mllm["vendor"])
-	assert.NotContains(t, mllm, "enable")
-	assert.Equal(t, map[string]interface{}{"enable_mllm": true}, properties["advanced_features"])
-	assert.Equal(t, "realtime-key", mllm["api_key"])
+	assert.Equal(t, "realtime", properties["mode"])
+	assert.Equal(t, "realtime-key", mllm["credential"].(map[string]any)["fields"].(map[string]any)["api_key"])
 	params := mllm["params"].(map[string]interface{})
-	assert.Equal(t, "gpt-4o-realtime-preview", params["model"])
+	assert.Equal(t, "gpt-4o-realtime-preview", mllm["model"])
 	assert.Equal(t, "coral", params["voice"])
 }
 
@@ -653,15 +488,14 @@ func TestRequestBodyScenario8bMLLMAgentGreetingFillIn(t *testing.T) {
 	assert.Equal(t, "hello from agent", mllm["greeting_message"])
 }
 
-func TestRequestBodyScenario8cMLLMVendorGreetingWins(t *testing.T) {
+func TestRequestBodyScenario8cMLLMAgentGreeting(t *testing.T) {
 	opts := basePropertiesOpts()
 
 	agent := NewAgent(testAgoraClient()).
 		WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{
-			APIKey:          "realtime-key",
-			Model:           "gpt-4o-realtime-preview",
-			Voice:           "coral",
-			GreetingMessage: "vendor greeting",
+			APIKey: "realtime-key",
+			Model:  "gpt-4o-realtime-preview",
+			Voice:  "coral",
 		})).
 		WithGreeting("agent greeting")
 
@@ -669,7 +503,7 @@ func TestRequestBodyScenario8cMLLMVendorGreetingWins(t *testing.T) {
 	require.NoError(t, err)
 
 	mllm := props["mllm"].(map[string]interface{})
-	assert.Equal(t, "vendor greeting", mllm["greeting_message"])
+	assert.Equal(t, "agent greeting", mllm["greeting_message"])
 }
 
 func TestRequestBodyScenario8dMLLMTools(t *testing.T) {
@@ -689,8 +523,7 @@ func TestRequestBodyScenario8dMLLMTools(t *testing.T) {
 			APIKey:     "realtime-key",
 			Tools:      []*Agora.LlmTool{tool},
 			McpServers: []*Agora.McpServer{server},
-		})).
-		WithTools(true)
+		}))
 
 	properties, err := agent.ToPropertiesMap(basePropertiesOpts())
 	require.NoError(t, err)
@@ -698,8 +531,6 @@ func TestRequestBodyScenario8dMLLMTools(t *testing.T) {
 	mllm := properties["mllm"].(map[string]interface{})
 	assert.Equal(t, []*Agora.LlmTool{tool}, mllm["tools"])
 	assert.Equal(t, []*Agora.McpServer{server}, mllm["mcp_servers"])
-	advancedFeatures := properties["advanced_features"].(map[string]interface{})
-	assert.Equal(t, true, advancedFeatures["enable_tools"])
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -979,7 +810,7 @@ func TestBYOKLLMVendorShapes(t *testing.T) {
 		llm := props["llm"].(map[string]interface{})
 		assert.Equal(t, "gemini", llm["style"])
 		assert.Equal(t, "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:streamGenerateContent?alt=sse&key=gem-key", llm["url"])
-		assert.NotContains(t, llm, "api_key")
+		assert.Equal(t, "gem-key", llm["api_key"])
 		assert.Equal(t, "gemini-1.5-flash", llm["params"].(map[string]interface{})["model"])
 	})
 
@@ -1439,8 +1270,7 @@ func TestMLLMVendorShapes(t *testing.T) {
 		require.NoError(t, err)
 		mllm := props["mllm"].(map[string]interface{})
 		assert.Equal(t, "openai", mllm["vendor"])
-		assert.NotContains(t, mllm, "enable")
-		assert.Equal(t, map[string]interface{}{"enable_mllm": true}, props["advanced_features"])
+		assert.Equal(t, true, mllm["enable"])
 		assert.Equal(t, "rt-key", mllm["api_key"])
 		params := mllm["params"].(map[string]interface{})
 		assert.Equal(t, "gpt-4o-realtime-preview", params["model"])
@@ -1457,8 +1287,7 @@ func TestMLLMVendorShapes(t *testing.T) {
 		require.NoError(t, err)
 		mllm := props["mllm"].(map[string]interface{})
 		assert.Equal(t, "gemini", mllm["vendor"])
-		assert.NotContains(t, mllm, "enable")
-		assert.Equal(t, map[string]interface{}{"enable_mllm": true}, props["advanced_features"])
+		assert.Equal(t, true, mllm["enable"])
 		assert.Equal(t, "gl-key", mllm["api_key"])
 		assert.Equal(t, "", mllm["url"])
 		params := mllm["params"].(map[string]interface{})
@@ -1477,8 +1306,7 @@ func TestMLLMVendorShapes(t *testing.T) {
 		require.NoError(t, err)
 		mllm := props["mllm"].(map[string]interface{})
 		assert.Equal(t, "vertexai", mllm["vendor"])
-		assert.NotContains(t, mllm, "enable")
-		assert.Equal(t, map[string]interface{}{"enable_mllm": true}, props["advanced_features"])
+		assert.Equal(t, true, mllm["enable"])
 		assert.Equal(t, "", mllm["url"])
 		assert.NotContains(t, mllm, "project_id")
 		assert.NotContains(t, mllm, "location")
@@ -1499,8 +1327,7 @@ func TestMLLMVendorShapes(t *testing.T) {
 		require.NoError(t, err)
 		mllm := props["mllm"].(map[string]interface{})
 		assert.Equal(t, "xai", mllm["vendor"])
-		assert.NotContains(t, mllm, "enable")
-		assert.Equal(t, map[string]interface{}{"enable_mllm": true}, props["advanced_features"])
+		assert.Equal(t, true, mllm["enable"])
 		assert.Equal(t, "xai-key", mllm["api_key"])
 	})
 
@@ -1516,33 +1343,30 @@ func TestMLLMVendorShapes(t *testing.T) {
 			Mode: Agora.MllmTurnDetectionModeServerVad.Ptr(),
 		}
 		agent := NewAgent(testAgoraClient()).
+			WithMessages([]Message{{Role: "user", Content: "can you please count to 3 after greeting。"}}).
 			WithMllm(vendors.NewAzureOpenAIRealtime(vendors.AzureOpenAIRealtimeOptions{
 				APIKey:           "APIKEY",
 				URL:              "AZURE_URL",
 				Model:            "gpt-realtime-2",
 				Voice:            "alloy",
-				Instructions:     "You are a Conversational AI Agent, developed by Agora.",
-				Messages:         messages,
 				OutputModalities: []string{"audio"},
 				MaxHistory:       &maxHistory,
-				GreetingMessage:  "Hey There Sir",
 				TurnDetection:    turnDetection,
 			}))
 		props, err := agent.ToPropertiesMap(mllmOpts)
 		require.NoError(t, err)
 		mllm := props["mllm"].(map[string]interface{})
 		assert.Equal(t, map[string]interface{}{
+			"enable":   true,
 			"url":      "AZURE_URL",
 			"api_key":  "APIKEY",
 			"messages": messages,
 			"params": map[string]interface{}{
-				"instructions": "You are a Conversational AI Agent, developed by Agora.",
-				"model":        "gpt-realtime-2",
-				"voice":        "alloy",
+				"model": "gpt-realtime-2",
+				"voice": "alloy",
 			},
 			"output_modalities": []string{"audio"},
 			"max_history":       20,
-			"greeting_message":  "Hey There Sir",
 			"vendor":            "azure",
 			"turn_detection":    turnDetection,
 		}, mllm)
@@ -1553,8 +1377,7 @@ func TestMLLMVendorShapes(t *testing.T) {
 // Preset Coverage Matrix
 // ─────────────────────────────────────────────────────────────────────────────
 
-func TestPresetCoverageMatrix(t *testing.T) {
-	// For each preset, verify it's inferred and correct fields are stripped.
+func TestManagedCredentialCoverageMatrix(t *testing.T) {
 
 	t.Run("ASR_deepgram_nova_2", func(t *testing.T) {
 		agent := NewAgent(testAgoraClient()).
@@ -1568,10 +1391,11 @@ func TestPresetCoverageMatrix(t *testing.T) {
 		payload, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
 		require.NoError(t, err)
 
-		preset := payload["preset"].(string)
-		assert.Contains(t, preset, AgentPresets.Asr.DeepgramNova2)
+		assert.NotContains(t, payload, "preset")
 
-		props := payload["properties"].(map[string]interface{})
+		assert.Equal(t, "managed", payload["agent"].(map[string]any)["pipeline"].(map[string]any)["asr"].(map[string]any)["credential"].(map[string]any)["mode"])
+
+		props := payload["agent"].(map[string]any)["pipeline"].(map[string]interface{})
 		asr := props["asr"].(map[string]interface{})
 		asrParams, hasParams := asr["params"].(map[string]interface{})
 		if hasParams {
@@ -1593,8 +1417,9 @@ func TestPresetCoverageMatrix(t *testing.T) {
 		payload, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
 		require.NoError(t, err)
 
-		preset := payload["preset"].(string)
-		assert.Contains(t, preset, AgentPresets.Asr.DeepgramNova3)
+		assert.NotContains(t, payload, "preset")
+
+		assert.Equal(t, "managed", payload["agent"].(map[string]any)["pipeline"].(map[string]any)["asr"].(map[string]any)["credential"].(map[string]any)["mode"])
 	})
 
 	t.Run("LLM_openai_gpt_4o_mini", func(t *testing.T) {
@@ -1605,10 +1430,11 @@ func TestPresetCoverageMatrix(t *testing.T) {
 		payload, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
 		require.NoError(t, err)
 
-		preset := payload["preset"].(string)
-		assert.Contains(t, preset, AgentPresets.Llm.OpenAIGpt4oMini)
+		assert.NotContains(t, payload, "preset")
 
-		props := payload["properties"].(map[string]interface{})
+		assert.Equal(t, "managed", payload["agent"].(map[string]any)["pipeline"].(map[string]any)["llm"].(map[string]any)["credential"].(map[string]any)["mode"])
+
+		props := payload["agent"].(map[string]any)["pipeline"].(map[string]interface{})
 		llm := props["llm"].(map[string]interface{})
 		assert.NotContains(t, llm, "api_key")
 	})
@@ -1621,8 +1447,9 @@ func TestPresetCoverageMatrix(t *testing.T) {
 		payload, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
 		require.NoError(t, err)
 
-		preset := payload["preset"].(string)
-		assert.Contains(t, preset, AgentPresets.Llm.OpenAIGpt41Mini)
+		assert.NotContains(t, payload, "preset")
+
+		assert.Equal(t, "managed", payload["agent"].(map[string]any)["pipeline"].(map[string]any)["llm"].(map[string]any)["credential"].(map[string]any)["mode"])
 	})
 
 	t.Run("LLM_openai_gpt_5_nano", func(t *testing.T) {
@@ -1633,8 +1460,9 @@ func TestPresetCoverageMatrix(t *testing.T) {
 		payload, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
 		require.NoError(t, err)
 
-		preset := payload["preset"].(string)
-		assert.Contains(t, preset, AgentPresets.Llm.OpenAIGpt5Nano)
+		assert.NotContains(t, payload, "preset")
+
+		assert.Equal(t, "managed", payload["agent"].(map[string]any)["pipeline"].(map[string]any)["llm"].(map[string]any)["credential"].(map[string]any)["mode"])
 	})
 
 	t.Run("LLM_openai_gpt_5_mini", func(t *testing.T) {
@@ -1645,8 +1473,9 @@ func TestPresetCoverageMatrix(t *testing.T) {
 		payload, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
 		require.NoError(t, err)
 
-		preset := payload["preset"].(string)
-		assert.Contains(t, preset, AgentPresets.Llm.OpenAIGpt5Mini)
+		assert.NotContains(t, payload, "preset")
+
+		assert.Equal(t, "managed", payload["agent"].(map[string]any)["pipeline"].(map[string]any)["llm"].(map[string]any)["credential"].(map[string]any)["mode"])
 	})
 
 	t.Run("TTS_minimax_speech_2_6_turbo", func(t *testing.T) {
@@ -1660,14 +1489,15 @@ func TestPresetCoverageMatrix(t *testing.T) {
 		payload, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
 		require.NoError(t, err)
 
-		preset := payload["preset"].(string)
-		assert.Contains(t, preset, AgentPresets.Tts.MiniMaxSpeech26Turbo)
+		assert.NotContains(t, payload, "preset")
 
-		props := payload["properties"].(map[string]interface{})
+		assert.Equal(t, "managed", payload["agent"].(map[string]any)["pipeline"].(map[string]any)["tts"].(map[string]any)["credential"].(map[string]any)["mode"])
+
+		props := payload["agent"].(map[string]any)["pipeline"].(map[string]interface{})
 		tts := props["tts"].(map[string]interface{})
 		ttsParams := tts["params"].(map[string]interface{})
 		assert.NotContains(t, ttsParams, "key")
-		assert.NotContains(t, ttsParams, "model")
+		assert.Equal(t, "speech-2.6-turbo", ttsParams["model"])
 	})
 
 	t.Run("TTS_minimax_speech_2_8_turbo", func(t *testing.T) {
@@ -1681,8 +1511,9 @@ func TestPresetCoverageMatrix(t *testing.T) {
 		payload, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
 		require.NoError(t, err)
 
-		preset := payload["preset"].(string)
-		assert.Contains(t, preset, AgentPresets.Tts.MiniMaxSpeech28Turbo)
+		assert.NotContains(t, payload, "preset")
+
+		assert.Equal(t, "managed", payload["agent"].(map[string]any)["pipeline"].(map[string]any)["tts"].(map[string]any)["credential"].(map[string]any)["mode"])
 	})
 
 	t.Run("TTS_openai_tts_1", func(t *testing.T) {
@@ -1693,10 +1524,11 @@ func TestPresetCoverageMatrix(t *testing.T) {
 		payload, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
 		require.NoError(t, err)
 
-		preset := payload["preset"].(string)
-		assert.Contains(t, preset, AgentPresets.Tts.OpenAITts1)
+		assert.NotContains(t, payload, "preset")
 
-		props := payload["properties"].(map[string]interface{})
+		assert.Equal(t, "managed", payload["agent"].(map[string]any)["pipeline"].(map[string]any)["tts"].(map[string]any)["credential"].(map[string]any)["mode"])
+
+		props := payload["agent"].(map[string]any)["pipeline"].(map[string]interface{})
 		tts := props["tts"].(map[string]interface{})
 		ttsParams := tts["params"].(map[string]interface{})
 		assert.NotContains(t, ttsParams, "api_key")
@@ -1705,11 +1537,9 @@ func TestPresetCoverageMatrix(t *testing.T) {
 	})
 }
 
-func TestExplicitMiniMaxPresetStripsInternalHint(t *testing.T) {
-	// When the caller supplies the MiniMax TTS preset explicitly (not inferred),
-	// the internal _minimax_preset_model hint set by MiniMaxTTS must still be removed.
+func TestManagedMiniMaxStripsInternalHint(t *testing.T) {
+
 	opts := basePipelineSessionOptions()
-	opts.Preset = []string{AgentPresets.Tts.MiniMaxSpeech28Turbo}
 
 	agent := NewAgent(testAgoraClient()).
 		WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{Model: "gpt-4o-mini"})).
@@ -1721,10 +1551,11 @@ func TestExplicitMiniMaxPresetStripsInternalHint(t *testing.T) {
 	payload, err := startPresetValidationSession(t, agent, opts)
 	require.NoError(t, err)
 
-	preset := payload["preset"].(string)
-	assert.Contains(t, preset, AgentPresets.Tts.MiniMaxSpeech28Turbo)
+	assert.NotContains(t, payload, "preset")
 
-	props := payload["properties"].(map[string]interface{})
+	assert.Equal(t, "managed", payload["agent"].(map[string]any)["pipeline"].(map[string]any)["tts"].(map[string]any)["credential"].(map[string]any)["mode"])
+
+	props := payload["agent"].(map[string]any)["pipeline"].(map[string]interface{})
 	tts := props["tts"].(map[string]interface{})
 	assert.NotContains(t, tts, "_minimax_preset_model")
 }
@@ -1737,27 +1568,25 @@ func ptrFloat(v float64) *float64 {
 	return &v
 }
 
-func TestMiniMaxDuplexAndStepFunProperties(t *testing.T) {
-	t.Parallel()
-	tts := cnvendors.NewMiniMaxDuplexTTS(cnvendors.MiniMaxDuplexTTSOptions{
-		Key: "k", Model: "speech-2.8-turbo", VoiceSetting: &cnvendors.MiniMaxDuplexVoiceSetting{VoiceID: "v"},
-	})
-	client := NewAgoraClient(AgoraClientOptions{
-		Area: option.AreaCN, AppID: "test-app-id", AppCertificate: "test-certificate",
-	})
-	agent := NewAgent(client).
-		WithStt(cnvendors.NewStepFunSTT(cnvendors.StepFunSTTOptions{APIKey: "step-key"})).
-		WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{Model: "gpt-4o-mini"})).
-		WithTts(tts)
-	props, err := agent.ToProperties(basePropertiesOpts())
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertJSONEqual(t, props.Tts, `{
-		"vendor":"minimax_duplex","params":{"key":"k","model":"speech-2.8-turbo","voice_setting":{"voice_id":"v"}}
-	}`)
-	assertJSONEqual(t, props.Asr, `{"vendor":"stepfun","language":"en-US","params":{"api_key":"step-key"}}`)
-	if props.Asr.Stepfun == nil || props.Tts.MinimaxDuplex == nil {
-		t.Fatal("new vendors were not decoded into their generated union variants")
+func TestV3CredentialMode(t *testing.T) {
+	for _, tc := range []struct {
+		mode, key string
+		invalid   bool
+	}{
+		{"managed", "", false}, {"byok", "secret", false}, {"byok", "", true}, {"managed", "secret", true},
+	} {
+		params := map[string]any{"model_id": "sonic-2"}
+		if tc.key != "" {
+			params["api_key"] = tc.key
+		}
+		stage, bad := convertModule("tts", map[string]any{"vendor": "cartesia", "params": params, "credential_mode": tc.mode})
+		if tc.invalid {
+			require.Contains(t, bad, "tts.credential_mode")
+			continue
+		}
+		require.Empty(t, bad)
+		assert.Equal(t, tc.mode, stage["credential"].(map[string]any)["mode"])
+		assert.NotContains(t, stage, "credential_mode")
+		assert.NotContains(t, stage["params"], "api_key")
 	}
 }

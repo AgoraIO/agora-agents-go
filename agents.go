@@ -16029,24 +16029,6 @@ func (s *SpekoAsr) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
-	for key, value := range s.ExtraProperties {
-		if key != "api_key" {
-			extraProperties[key] = value
-		}
-	}
-	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
-	for key, value := range s.ExtraProperties {
-		if key != "api_key" {
-			extraProperties[key] = value
-		}
-	}
-	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
-	for key, value := range s.ExtraProperties {
-		if key != "api_key" {
-			extraProperties[key] = value
-		}
-	}
-	return internal.MarshalJSONWithExtraProperties(explicitMarshaler, extraProperties)
 }
 
 func (s *SpekoAsr) String() string {

@@ -48,14 +48,10 @@ func main() {
         APIKey:   os.Getenv("DEEPGRAM_API_KEY"),
         Model:    "nova-3",
         Language: "en-US",
-    })).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
+    })).WithGreeting("Hello! How can I help you today?").WithInstructions("You are a concise support voice assistant.").WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
         APIKey:  os.Getenv("OPENAI_API_KEY"),
         BaseURL: "https://api.openai.com/v1/chat/completions",
         Model:   "gpt-4o-mini",
-        SystemMessages: []map[string]interface{}{
-            {"role": "system", "content": "You are a concise support voice assistant."},
-        },
-        GreetingMessage: "Hello! How can I help you today?",
         MaxHistory:      intPtr(10),
     })).WithTts(vendors.NewElevenLabsTTS(vendors.ElevenLabsTTSOptions{
         Key:        os.Getenv("ELEVENLABS_API_KEY"),

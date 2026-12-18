@@ -6,6 +6,8 @@ description: Use generated clients for advanced operations while keeping app-cre
 
 # Low-Level API
 
+For stored Conversational AI v3 configurations, secrets, project-scoped numbers, and sessions, see the [v3 preview guide](./v3-preview.md). That client is handwritten against the staging schema; the clients below are generated for v2.
+
 For starting and managing realtime agent sessions, prefer the AgentKit builder:
 
 - create `agentkit.NewAgoraClient` with `AppID` and `AppCertificate`
@@ -50,15 +52,13 @@ func main() {
 
 ## Stopping By Agent ID
 
-To stop a production agent by ID from a separate request handler, use `StopAgent`. It uses the same app credentials to mint the required ConvoAI REST auth header.
+If you need to stop an agent from a separate request handler and do not have the original `AgentSession`, use `StopAgent`. It uses the same app credentials to mint the required ConvoAI REST auth header.
 
 ```go
 if err := client.StopAgent(ctx, agentID); err != nil {
     return err
 }
 ```
-
-For a preview agent, call `session.Stop(ctx)` when you have the session. When you only have the agent ID, call the generated `Agents.Stop` method with `AgoraClient.PreviewRequestOptions` and the appropriate preview feature. [Preview Endpoint](./preview-endpoint.md#the-header-is-not-overridable)
 
 ## Raw Types
 

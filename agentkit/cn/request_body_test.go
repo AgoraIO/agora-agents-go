@@ -2,16 +2,15 @@ package cn
 
 import (
 	"context"
-	"encoding/json"
+
 	"io"
 	"net/http"
 	"strings"
 	"testing"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
 	"github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors"
-	"github.com/AgoraIO/agora-agents-go/v2/client"
 	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v2/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -48,19 +47,6 @@ func basePropertiesOpts() ToPropertiesOptions {
 		AgentUID:   "1",
 		RemoteUIDs: []string{"100"},
 	}
-}
-
-func TestSpeakBatchParameters(t *testing.T) {
-	t.Parallel()
-	agent := NewAgent(testAgoraClient(), WithParameters(&SessionParamsInput{
-		Speak: &ParametersSpeak{Batch: Agora.Bool(false)},
-	}))
-	opts := basePropertiesOpts()
-	opts.SkipVendorValidation = true
-	properties, err := agent.ToProperties(opts)
-	require.NoError(t, err)
-	require.NotNil(t, properties.Parameters.Speak)
-	assert.Equal(t, Agora.Bool(false), properties.Parameters.Speak.Batch)
 }
 
 func TestDefaultASRFallsBackToFengming(t *testing.T) {
@@ -100,6 +86,7 @@ func TestQwenOmniMLLMProperties(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, map[string]interface{}{
+		"enable":  true,
 		"vendor":  "qwen_omni",
 		"url":     "wss://dashscope.aliyuncs.com/api-ws/v1/realtime",
 		"api_key": "dashscope-key",
@@ -107,14 +94,13 @@ func TestQwenOmniMLLMProperties(t *testing.T) {
 			"model": "qwen3.5-omni-plus-realtime",
 		},
 	}, props["mllm"])
-	assert.Equal(t, map[string]interface{}{"enable_mllm": true}, props["advanced_features"])
 	assert.NotContains(t, props, "llm")
 	assert.NotContains(t, props, "tts")
 }
 
-func TestQwenOmniStartRequestContainsRequiredMLLMFields(t *testing.T) {
+func TestQwenOmniRejectedBeforeV3Request(t *testing.T) {
 	httpClient := &captureQwenStartHTTPClient{}
-	rawClient := client.NewClient(
+	rawClient := v3.NewClient("app",
 		option.WithBaseURL("https://api.example.test"),
 		option.WithHTTPClient(httpClient),
 	)
@@ -122,7 +108,7 @@ func TestQwenOmniStartRequestContainsRequiredMLLMFields(t *testing.T) {
 		AppID:          "0123456789abcdef0123456789abcdef",
 		AppCertificate: "fedcba9876543210fedcba9876543210",
 	})
-	agoraClient.Agents = rawClient.Agents
+	agoraClient.Sessions = rawClient.Sessions
 
 	agent := NewAgent(agoraClient).WithMllm(
 		vendors.NewQwenOmni(vendors.QwenOmniOptions{
@@ -140,18 +126,6 @@ func TestQwenOmniStartRequestContainsRequiredMLLMFields(t *testing.T) {
 	})
 
 	_, err := session.Start(context.Background())
-	require.NoError(t, err)
-
-	var payload map[string]interface{}
-	require.NoError(t, json.Unmarshal(httpClient.body, &payload))
-	properties := payload["properties"].(map[string]interface{})
-	assert.Equal(t, map[string]interface{}{
-		"vendor":  "qwen_omni",
-		"url":     "wss://dashscope.aliyuncs.com/api-ws/v1/realtime",
-		"api_key": "dashscope-key",
-		"params": map[string]interface{}{
-			"model": "qwen3.5-omni-plus-realtime",
-		},
-	}, properties["mllm"])
-	assert.Equal(t, map[string]interface{}{"enable_mllm": true}, properties["advanced_features"])
+	require.ErrorContains(t, err, "invalid MLLM vendor")
+	require.Empty(t, httpClient.body)
 }

@@ -6,14 +6,16 @@ description: Use multimodal models (OpenAI Realtime, Gemini Live) for real-time 
 
 # MLLM Flow (Multimodal)
 
+For v3, use OpenAI Realtime, Azure OpenAI, Gemini Live, Vertex AI, OpenAI GPT Live or xAI. Qwen Omni is outside this platform contract. Gemini 4 Live and Gemini Live Translate require RTC and preview access.
+
 The MLLM flow uses a single multimodal model to process audio input and generate audio output directly, bypassing the ASR -> LLM -> TTS chain. This provides lower latency and more natural conversational behavior.
 
 ## Enabling MLLM Mode
 
-Call `WithMllm(vendor)` to enable MLLM mode. The SDK sends `advanced_features.enable_mllm = true` automatically, merged with any advanced features you set, and never sends `mllm.enable`: when `mllm.enable` is in the request, the agent does not publish RTM `message.metrics` (TTFB) events (currently a known Conversational AI API bug, reported to the API team; only Gemini Live was verified). An `enable` key in a hand-written MLLM config is dropped for the same reason. Use `agentkit` plus `agentkit/vendors` for global providers, and `agentkit/cn` plus `agentkit/cn/vendors` for mainland China Qwen Omni.
+Call `WithMllm(vendor)` to enable MLLM mode. The builder selects the realtime pipeline. Use `agentkit` plus `agentkit/vendors` for global providers, and `agentkit/cn` plus `agentkit/cn/vendors` for mainland China Qwen Omni.
 
 Every MLLM vendor option accepts typed `Tools` and `McpServers`. They serialize at
-`mllm.tools` and `mllm.mcp_servers`; enable their execution with `WithTools(true)`.
+`mllm.tools` and `mllm.mcp_servers`
 
 ```go
 agent := agentkit.NewAgent(client).WithMllm(vendor)
@@ -77,14 +79,13 @@ func main() {
 
 ## Gemini Live Example
 
-Use `NewGeminiLive` for existing Gemini Live models and both Gemini 3.8 models. All model IDs use production routing except the [Gemini Live preview models](./preview-endpoint.md#gemini-live-preview-models) `gemini-4-live`, `gemini-4-live-translate` and `models/gemini-live-1`. Extended Thinking, `gemini-4-live` and `models/gemini-live-1` also accept `ThinkingLevel`. The former preview exports remain available for source compatibility only. See the [Preview Endpoint guide](./preview-endpoint.md).
+Use `NewGeminiLive` for existing Gemini Live models and both Gemini 3.8 models. All model IDs use production routing; Extended Thinking also accepts `ThinkingLevel`. The former preview exports remain available for source compatibility only. See the [Preview Endpoint guide](./preview-endpoint.md).
 
 ```go
-agent := agentkit.NewAgent(client).WithMllm(
+agent := agentkit.NewAgent(client).WithInstructions("You are a helpful assistant.").WithMllm(
     vendors.NewGeminiLive(vendors.GeminiLiveOptions{
         APIKey:       "<google_ai_api_key>",
         Model:        "gemini-live-2.5-flash",
-        Instructions: "You are a helpful assistant.",
         Voice:        "Puck",
     }),
 )
@@ -96,23 +97,20 @@ Azure OpenAI Realtime is exposed only by the global vendor package. `URL` is the
 
 ```go
 maxHistory := 20
-messages := []map[string]interface{}{
+messages := []agentkit.Message{
     {
-        "role":    "user",
-        "content": "Can you please count to 3 after greeting?",
+        Role: "user",
+        Content: "Can you please count to 3 after greeting?",
     },
 }
-agent := agentkit.NewAgent(client).WithMllm(
+agent := agentkit.NewAgent(client).WithGreeting("Hey There Sir").WithInstructions("You are a Conversational AI Agent, developed by Agora.").WithMessages(messages).WithMllm(
     vendors.NewAzureOpenAIRealtime(vendors.AzureOpenAIRealtimeOptions{
         APIKey:           "<azure_openai_key>",
         URL:              "wss://<resource>.openai.azure.com/openai/realtime?api-version=<version>&deployment=<deployment>",
         Model:            "gpt-realtime-2",
         Voice:            "alloy",
-        Instructions:     "You are a Conversational AI Agent, developed by Agora.",
-        Messages:         messages,
         OutputModalities: []string{"audio"},
         MaxHistory:       &maxHistory,
-        GreetingMessage:  "Hey There Sir",
         TurnDetection: &Agora.MllmTurnDetection{
             Mode: Agora.MllmTurnDetectionModeServerVad.Ptr(),
         },
@@ -184,4 +182,4 @@ These exist because Go does not allow taking the address of a literal value (`&t
 | Vendors required | LLM + TTS (STT optional) | MLLM only |
 | Audio processing | Three-step chain | Single model, end-to-end |
 | Latency | Higher (3 network hops) | Lower (1 network hop) |
-| `advanced_features.enable_mllm` | Not sent | Set to `true` by the SDK (`mllm.enable` is never sent) |
+| `mllm.enable` | Not set or `false` | Must be `Agora.Bool(true)` |

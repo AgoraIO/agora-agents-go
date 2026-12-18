@@ -1,107 +1,40 @@
 ---
 sidebar_position: 5
 title: Agent Builder Features
-description: Configure SAL, advanced features, parameters, geofence, labels, RTC, filler words, and more.
+description: Configure tools, filler words, and more.
 ---
 
 # Agent Builder Features
 
 The Agent builder supports many configuration options beyond the core LLM, TTS, and STT vendors. This guide shows how to use each feature.
 
-For string values with a finite set of options (e.g. `data_channel`, `sal_mode`, `area`), use the short constant aliases exported from the `agentkit` package (e.g. `agentkit.DataChannelRtm`, `agentkit.SalModeLocking`) instead of the verbose Fern-generated names or raw strings.
 
 ## Overview
 
 | Feature | Option / Method | Description |
 |---|---|---|
 | `sal` | `WithSalConfig` / `WithSal` | Selective Attention Locking — speaker recognition and noise suppression |
-| `advancedFeatures` | `WithAdvancedFeatures` | Enable MLLM, RTM, SAL, tools |
-| `tools` | `WithTools` | Enable tool invocation for MCP servers and inline LLM tools |
-| `parameters` | `WithParameters` | Silence config, farewell config, data channel |
+| `pipeline.silence_config` | `WithSilence` | Prompt the participant after silence |
 | `failureMessage` | LLM/MLLM vendor option | Message spoken when LLM fails |
-| `maxHistory` | LLM vendor option | Max conversation turns in LLM context |
-| `geofence` | `WithGeofence` | Restrict backend server regions |
-| `labels` | `WithLabels` | Custom key-value labels (returned in callbacks) |
-| `rtc` | `WithRtc` | RTC media encryption |
+| `MaxHistory` | LLM vendor option | Maximum recent messages in context, excluding agent instructions |
 | `fillerWords` | `WithFillerWords` | Filler words while waiting for LLM |
 
 Use `NewAgent(client, opts...)` for constructor options, or chain methods on an existing agent. All methods return a **new** `*Agent` (immutable).
 
-## SAL (Selective Attention Locking)
+## Tool configuration
 
-SAL helps the agent focus on the primary speaker and suppress background noise. Enable it via `WithAdvancedFeatures` and configure with `WithSal`:
+Pass inline function tools and MCP servers to the LLM or realtime vendor. AgentKit sends them with the model. The platform enables client signaling automatically. SAL has a dedicated configuration helper, but the current v3 contract has no SAL field.
 
-```go
-import (
-    Agora "github.com/AgoraIO/agora-agents-go/v2"
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit"
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-)
+## Silence handling
 
-agent := agentkit.NewAgent(client,
-    agentkit.WithAdvancedFeatures(&agentkit.AdvancedFeatures{
-        EnableSal: Agora.Bool(true),
-    }),
-    agentkit.WithSalConfig(&agentkit.SalConfig{
-        SalMode: agentkit.SalModeLocking.Ptr(),
-        SampleUrls: map[string]string{
-            "primary-speaker": "https://example.com/voiceprint.pcm",
-        },
-    }),
-).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
-    APIKey:  "<key>",
-    BaseURL: "https://api.openai.com/v1/chat/completions",
-    Model:   "gpt-4o-mini",
-    SystemMessages: []map[string]interface{}{
-        {"role": "system", "content": "You are a helpful assistant."},
-    },
-})).
-  WithTts(vendors.NewElevenLabsTTS(/* ... */)).
-  WithStt(vendors.NewDeepgramSTT(/* ... */))
-```
-
-`SalMode` can be `agentkit.SalModeLocking` or `agentkit.SalModeRecognition`.
-
-## Advanced Features
-
-Enable MLLM, RTM, SAL, or tools:
-
-```go
-// MLLM mode (see mllm-flow guide)
-agent := agentkit.NewAgent(client).WithMllm(/* ... */)
-
-// RTM signaling for custom data delivery
-agent := agentkit.NewAgent(client,
-    agentkit.WithAdvancedFeatures(&agentkit.AdvancedFeatures{
-        EnableRtm: Agora.Bool(true),
-    }),
-)
-
-// Enable tool invocation via MCP servers or inline LLM tools
-agent := agentkit.NewAgent(client,
-    agentkit.WithTools(true),
-)
-```
-
-Note: Use `Agora.Bool(true)` for optional boolean fields — the API expects `*bool`.
-
-## Session Parameters
-
-Configure silence handling, farewell behavior, and data channel:
+Choose how long the agent waits before prompting the user.
 
 ```go
 agent := agentkit.NewAgent(client,
-    agentkit.WithParameters(&agentkit.SessionParams{
-        SilenceConfig: &agentkit.SilenceConfig{
-            TimeoutMs: Agora.Int(10000),
-            Action:    agentkit.SilenceActionSpeak.Ptr(),
-            Content:   Agora.String("I'm still here. Take your time."),
-        },
-        FarewellConfig: &agentkit.FarewellConfig{
-            GracefulEnabled:        Agora.Bool(true),
-            GracefulTimeoutSeconds: Agora.Int(10),
-        },
-        DataChannel: agentkit.DataChannelRtm.Ptr(),
+    agentkit.WithSilence(agentkit.SilenceConfig{
+        TimeoutMs: 10000,
+        Action:    agentkit.SilenceActionSpeak,
+        Content:   "I'm still here. Take your time.",
     }),
 ).WithLlm(/* ... */).WithTts(/* ... */).WithStt(/* ... */)
 ```
@@ -119,142 +52,31 @@ agent := agentkit.NewAgent(client).
     })).WithTts(/* ... */).WithStt(/* ... */)
 ```
 
-## Geofence
+## Filler words
 
-Restrict which geographic regions the backend can use:
-
-```go
-import Agora "github.com/AgoraIO/agora-agents-go/v2"
-
-agent := agentkit.NewAgent(client,
-    agentkit.WithGeofence(&agentkit.GeofenceConfig{
-        Area: agentkit.GeofenceAreaNorthAmerica,
-    }),
-).WithLlm(/* ... */).WithTts(/* ... */).WithStt(/* ... */)
-
-// Global with exclusion
-agent := agentkit.NewAgent(client,
-    agentkit.WithGeofence(&agentkit.GeofenceConfig{
-        Area:        agentkit.GeofenceAreaGlobal,
-        ExcludeArea: agentkit.GeofenceExcludeAreaEurope.Ptr(),
-    }),
-).WithLlm(/* ... */).WithTts(/* ... */).WithStt(/* ... */)
-```
-
-Available `GeofenceArea` constants: `agentkit.GeofenceAreaGlobal`, `GeofenceAreaNorthAmerica`, `GeofenceAreaEurope`, `GeofenceAreaAsia`, `GeofenceAreaIndia`, `GeofenceAreaJapan`.
-
-## Labels
-
-Attach custom labels returned in notification callbacks:
+While the agent waits for the LLM, it can play a short phrase. This example waits 1.5 seconds and shuffles the phrases.
 
 ```go
-agent := agentkit.NewAgent(client,
-    agentkit.WithLabels(map[string]string{
-        "environment": "production",
-        "team":        "support",
-        "version":     "1.2.0",
-    }),
-).WithLlm(/* ... */).WithTts(/* ... */).WithStt(/* ... */)
-```
-
-## RTC Encryption
-
-Configure RTC media encryption:
-
-```go
-agent := agentkit.NewAgent(client,
-    agentkit.WithRtc(&agentkit.RtcConfig{
-        EncryptionKey:  Agora.String("your-32-byte-key"),
-        EncryptionMode: Agora.Int(5), // AES_128_GCM
-    }),
-).WithLlm(/* ... */).WithTts(/* ... */).WithStt(/* ... */)
-```
-
-## Filler Words
-
-Play filler words while waiting for the LLM response:
-
-```go
-agent := agentkit.NewAgent(client,
-    agentkit.WithFillerWords(&agentkit.FillerWordsConfig{
-        Enable: Agora.Bool(true),
-        Trigger: &agentkit.FillerWordsTrigger{
-            Mode: Agora.String(agentkit.FillerWordsTriggerModeFixedTime),
-            FixedTimeConfig: &agentkit.FillerWordsTriggerFixedTimeConfig{
-                ResponseWaitMs: Agora.Int(2000),
-            },
-        },
-        Content: &agentkit.FillerWordsContent{
-            Mode: agentkit.FillerWordsContentModeStatic.Ptr(),
-            StaticConfig: &agentkit.FillerWordsContentStaticConfig{
-                Phrases:      []string{"Let me think...", "One moment...", "Hmm..."},
-                SelectionRule: agentkit.FillerWordsSelectionRuleShuffle.Ptr(),
-            },
-        },
-    }),
-).WithLlm(/* ... */).WithTts(/* ... */).WithStt(/* ... */)
-```
-
-Use generated mode to create a filler phrase from the last user message. When
-`GeneratedConfig` is omitted, the service uses its default generator:
-
-```go
-agent := agentkit.NewAgent(client,
-    agentkit.WithFillerWords(&agentkit.FillerWordsConfig{
-        Enable: Agora.Bool(true),
-        Trigger: &agentkit.FillerWordsTrigger{
-            Mode: Agora.String(agentkit.FillerWordsTriggerModeFixedTime),
-            FixedTimeConfig: &agentkit.FillerWordsTriggerFixedTimeConfig{
-                ResponseWaitMs: Agora.Int(1200),
-            },
-        },
-        Content: &agentkit.FillerWordsContent{
-            Mode: agentkit.FillerWordsContentModeGenerated.Ptr(),
-        },
-    }),
-).WithLlm(/* ... */).WithTts(/* ... */).WithStt(/* ... */)
-```
-
-You can also configure an OpenAI-compatible filler LLM independently from the
-main business LLM:
-
-```go
-Content: &agentkit.FillerWordsContent{
-    Mode: agentkit.FillerWordsContentModeGenerated.Ptr(),
-    StaticConfig: &agentkit.FillerWordsContentStaticConfig{
-        Phrases: []string{"One moment..."},
+support := agent.WithFillerWords(&agentkit.FillerWordsConfig{
+    Trigger: &agentkit.FillerWordsTrigger{ResponseWaitMs: 1500},
+    Content: &agentkit.FillerWordsContent{
+        Mode: "static", Phrases: []string{"Let me check.", "One moment."},
     },
-    GeneratedConfig: &agentkit.FillerWordsContentGeneratedConfig{
-        LlmProvider: &agentkit.FillerWordsContentGeneratedLlmProvider{
-            URL:    "https://api.openai.com/v1/chat/completions",
-            APIKey: os.Getenv("FILLER_LLM_API_KEY"),
-            Params: map[string]interface{}{"model": "gpt-4o-mini"},
-        },
-        Prompt:           Agora.String("Reply with a short conversational filler phrase."),
-        FallbackStrategy: Agora.String(agentkit.FillerWordsFallbackStrategyStatic),
-    },
-},
+})
 ```
+
+AgentKit enables filler words when configured. Set `Enabled: Agora.Bool(false)` alongside the trigger and content to disable playback while keeping those settings. If you supply a trigger, its mode defaults to `fixed_time` and `ResponseWaitMs` must be an integer from 100 to 10,000. Omit the whole configuration to leave filler words off on a new agent.
+
+Use `static` with 1–100 phrases and a selection rule of `shuffle` (default) or `round_robin`. For `generated` content, supply nonblank instructions directly on the content object. The agent uses its own BYOK OpenAI, Groq, or xAI LLM with OpenAI style, a model, and no custom headers.
 
 ## Getters
 
 Read back configuration via getter methods:
 
 ```go
-agent := agentkit.NewAgent(client,
-    agentkit.WithGeofence(&agentkit.GeofenceConfig{
-        Area: agentkit.GeofenceAreaEurope,
-    }),
-    agentkit.WithLabels(map[string]string{"env": "staging"}),
-)
+agent := agentkit.NewAgent(client)
 
-agent.Geofence()       // *GeofenceConfig
-agent.Labels()         // map[string]string
 agent.Sal()            // *SalConfig
-agent.AdvancedFeatures()
-agent.Parameters()
-agent.FailureMessage()
-agent.Rtc()
 agent.FillerWords()
 ```
 
@@ -283,51 +105,21 @@ func main() {
     })
 
     agent := agentkit.NewAgent(client,
-        agentkit.WithAdvancedFeatures(&agentkit.AdvancedFeatures{
-            EnableRtm: Agora.Bool(true),
-        }),
-        agentkit.WithParameters(&agentkit.SessionParams{
-            SilenceConfig: &agentkit.SilenceConfig{
-                TimeoutMs: Agora.Int(8000),
-                Action:    agentkit.SilenceActionSpeak.Ptr(),
-                Content:   Agora.String("I'm listening."),
-            },
-            FarewellConfig: &agentkit.FarewellConfig{
-                GracefulEnabled:        Agora.Bool(true),
-                GracefulTimeoutSeconds: Agora.Int(5),
-            },
-        }),
-        agentkit.WithGeofence(&agentkit.GeofenceConfig{
-            Area: agentkit.GeofenceAreaNorthAmerica,
-        }),
-        agentkit.WithLabels(map[string]string{
-            "app":     "voice-assistant",
-            "version": "2.0",
+        agentkit.WithSilence(agentkit.SilenceConfig{
+            TimeoutMs: 8000,
+            Action:    agentkit.SilenceActionSpeak,
+            Content:   "I'm listening.",
         }),
         agentkit.WithFillerWords(&agentkit.FillerWordsConfig{
-            Enable: Agora.Bool(true),
-            Trigger: &agentkit.FillerWordsTrigger{
-                Mode: Agora.String("fixed_time"),
-                FixedTimeConfig: &agentkit.FillerWordsTriggerFixedTimeConfig{
-                    ResponseWaitMs: Agora.Int(1500),
-                },
-            },
+            Trigger: &agentkit.FillerWordsTrigger{ResponseWaitMs: 1500},
             Content: &agentkit.FillerWordsContent{
-                Mode: agentkit.FillerWordsContentModeStatic.Ptr(),
-                StaticConfig: &agentkit.FillerWordsContentStaticConfig{
-                    Phrases:       []string{"Let me think...", "One moment please."},
-                    SelectionRule: agentkit.FillerWordsSelectionRuleShuffle.Ptr(),
-                },
+                Mode: "static", Phrases: []string{"Let me check.", "One moment."},
             },
         }),
-    ).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
+    ).WithGreeting("Hello! How can I help?").WithInstructions("You are a helpful voice assistant.").WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
         APIKey:  "<openai_key>",
         BaseURL: "https://api.openai.com/v1/chat/completions",
         Model:   "gpt-4o-mini",
-        SystemMessages: []map[string]interface{}{
-            {"role": "system", "content": "You are a helpful voice assistant."},
-        },
-        GreetingMessage: "Hello! How can I help?",
         FailureMessage:  "Sorry, I had trouble processing that.",
         MaxHistory:      Agora.Int(20),
     })).WithTts(vendors.NewElevenLabsTTS(vendors.ElevenLabsTTSOptions{
@@ -360,5 +152,5 @@ func main() {
 
 - [Agent Reference](../reference/agent.md) — full API signatures
 - [Cascading Flow](./cascading-flow.md) — ASR → LLM → TTS setup
-- [MLLM Flow](./mllm-flow.md) — multimodal flow with `advanced_features.enable_mllm`
+- [MLLM Flow](./mllm-flow.md) — multimodal flow with `mllm.enable`
 - [Regional Routing](./regional-routing.md) — client area and geofence

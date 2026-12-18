@@ -7,13 +7,7 @@ var (
 	SalModeRecognition = base.SalModeRecognition
 )
 
-var (
-	DataChannelRtm        = base.DataChannelRtm
-	DataChannelDatastream = base.DataChannelDatastream
-)
-
-var (
-	AudioScenarioDefault  = base.AudioScenarioDefault
+const (
 	AudioScenarioChorus   = base.AudioScenarioChorus
 	AudioScenarioAIServer = base.AudioScenarioAIServer
 )
@@ -23,7 +17,7 @@ var (
 	SilenceActionThink = base.SilenceActionThink
 )
 
-var (
+const (
 	GeofenceAreaGlobal       = base.GeofenceAreaGlobal
 	GeofenceAreaNorthAmerica = base.GeofenceAreaNorthAmerica
 	GeofenceAreaEurope       = base.GeofenceAreaEurope
@@ -36,12 +30,6 @@ var (
 	GeofenceExcludeAreaAsia         = base.GeofenceExcludeAreaAsia
 	GeofenceExcludeAreaIndia        = base.GeofenceExcludeAreaIndia
 	GeofenceExcludeAreaJapan        = base.GeofenceExcludeAreaJapan
-)
-
-var (
-	TurnDetectionTypeAgoraVad    = base.TurnDetectionTypeAgoraVad
-	TurnDetectionTypeServerVad   = base.TurnDetectionTypeServerVad
-	TurnDetectionTypeSemanticVad = base.TurnDetectionTypeSemanticVad
 )
 
 var (
@@ -67,20 +55,16 @@ var (
 )
 
 var (
-	InterruptionModeStartOfSpeech = base.InterruptionModeStartOfSpeech
-	InterruptionModeKeywords      = base.InterruptionModeKeywords
-
-	InterruptionDisabledStrategyAppend = base.InterruptionDisabledStrategyAppend
-	InterruptionDisabledStrategyIgnore = base.InterruptionDisabledStrategyIgnore
-)
-
-var (
 	SpeakPriorityInterrupt = base.SpeakPriorityInterrupt
 	SpeakPriorityAppend    = base.SpeakPriorityAppend
 	SpeakPriorityIgnore    = base.SpeakPriorityIgnore
 )
 
-var (
-	StartOfSpeechModeManual = base.StartOfSpeechModeManual
-	EndOfSpeechModeManual   = base.EndOfSpeechModeManual
+const (
+	StartOfSpeechModeSemantic = base.StartOfSpeechModeSemantic
+	StartOfSpeechModeVad      = base.StartOfSpeechModeVad
+	StartOfSpeechModeManual   = base.StartOfSpeechModeManual
+	EndOfSpeechModeSemantic   = base.EndOfSpeechModeSemantic
+	EndOfSpeechModeVad        = base.EndOfSpeechModeVad
+	EndOfSpeechModeManual     = base.EndOfSpeechModeManual
 )

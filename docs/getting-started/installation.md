@@ -13,12 +13,14 @@ description: Install the Agora Conversational AI Go SDK and configure your proje
 ## Install
 
 ```sh
-go get github.com/AgoraIO/agora-agents-go/v2@latest
+go get github.com/AgoraIO/agora-agents-go/v2@v2.14.0-alpha.3
 ```
 
 ## Import Paths
 
 The SDK is organized into several packages. Import the ones you need:
+
+Use `go get github.com/AgoraIO/agora-agents-go/v2@COMMIT` with a commit SHA from `release/v3-platform`. Go resolves it to a pseudo-version. The module import path remains `/v2`.
 
 ```go
 // Root package — type definitions, pointer helpers (Agora.String(), Agora.Bool(), etc.), environments

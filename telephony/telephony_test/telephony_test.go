@@ -7,7 +7,7 @@ import (
 	context "context"
 	json "encoding/json"
 	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	client "github.com/AgoraIO/agora-agents-go/v2/client"
+	client "github.com/AgoraIO/agora-agents-go/v2/internal/testclient"
 	option "github.com/AgoraIO/agora-agents-go/v2/option"
 	require "github.com/stretchr/testify/require"
 	http "net/http"

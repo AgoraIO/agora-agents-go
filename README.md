@@ -1,5 +1,7 @@
 # Agora Agents Go
 
+Conversational AI v3 P1 preview: [stored agents, secrets, numbers, and sessions](docs/guides/v3-preview.md). The Go module's `/v2` suffix is its semantic major version, not the REST API version.
+
 [![fern shield](https://img.shields.io/badge/%F0%9F%8C%BF-Built%20with%20Fern-brightgreen)](https://buildwithfern.com?utm_source=github&utm_medium=github&utm_campaign=readme&utm_source=https%3A%2F%2Fgithub.com%2FAgoraIO%2Fagora-agents-go)
 [![Go Reference](https://pkg.go.dev/badge/github.com/AgoraIO/agora-agents-go/v2.svg)](https://pkg.go.dev/github.com/AgoraIO/agora-agents-go/v2)
 [![Go Report Card](https://goreportcard.com/badge/github.com/AgoraIO/agora-agents-go)](https://goreportcard.com/report/github.com/AgoraIO/agora-agents-go)
@@ -19,10 +21,25 @@ go get github.com/AgoraIO/agora-agents-go/v2@latest
 
 - Go 1.21+
 
+## Agent workflows
+
+Use the same immutable `Agent` configuration to start an existing session or save a reusable configuration. See [Configure, run, and save agents](docs/guides/saving-agents.md) for the version-neutral workflow. The [Conversational AI v3 P1 preview guide](docs/guides/v3-preview.md) covers staging-specific details.
+
+## Conversational AI v3 P1 preview
+
+This checkout includes a handwritten client for the Conversational AI API v1 path used by the v3 preview. Install these features with `go get github.com/AgoraIO/agora-agents-go/v2@v2.14.0-alpha.3`; the `@latest` installation command above does not select prereleases. Use `go get github.com/AgoraIO/agora-agents-go/v2@COMMIT` with a commit SHA from `release/v3-platform`. Go resolves it to a pseudo-version. The module path remains `/v2` because that suffix is the Go module's semantic major version, not the REST API version. Use `Agent.CreateSession(...).Start(ctx)` for an explicit unsaved Platform session, or `SavedAgent.CreateSession` for a saved agent. `Agent.Call` and `SavedAgent.Call` configure outbound calls.
+
+- `Agent.Save` creates a stored configuration, and `SavedAgent.Update` updates it with an ETag guarded patch. `WithVariable` adds typed template or extraction variables.
+- `AgoraClient.Secrets` and `AgoraClient.Numbers` provide project setup. `agentkit.SecretRef("set", "key")` stores a `$secrets.set.key` reference in the agent configuration; secret values are write-only.
+- `SavedAgent.AssignNumber`, `UnassignNumber`, and `ListNumbers` manage project-scoped number assignments. E.164 lookup and `ListNumbers` scan project number pages, so the scan cost grows with the project.
+- `c` exposes the 32 operations in the checked-in OpenAPI snapshot. Lists use cursor pagination; resource updates use ETags, and sessions support the documented limited PATCH. AgentKit starts sessions from saved agents or ephemeral configs that use variables, secret references, or inline credentials. Saved-agent BYOK credentials must use secret references. Campaign create accepts up to 50,000 contacts and a data policy; this preview does not provide contacts/events APIs or a dialing state machine.
+
+Campaign create and lifecycle actions accept an optional idempotency key with a 24-hour server window. Agent updates remain conditional merge PATCHes. See the [v3 preview guide](docs/guides/v3-preview.md) for staging setup, examples, and limits.
+
 ## Quick Start
 
 Start with the `Agent` builder: create a client with app credentials, pass it to `NewAgent(client, ...)` (required; `nil` panics), choose your ASR, LLM, and TTS providers, then start a session. Omit vendor API keys for supported Agora-managed global models, or provide keys when you want BYOK.
-Set Agora interaction language with `TurnDetectionConfig.Language`; provider-specific STT language values remain under `asr.params`. Ares uses only the REST `asr.language` value sourced from `TurnDetectionConfig.Language`.
+Set Agora interaction language with `TurnDetectionConfig.Language`; the explicit interaction language takes precedence. The Platform adapter otherwise promotes vendor language to `pipeline.asr.language`, and defaults Ares to `en-US`; legacy session serialization retains its original shape.
 
 ```go
 package main
@@ -80,38 +97,22 @@ func startConversation(ctx context.Context) (string, error) {
     agent := agentkit.NewAgent(client,
         agentkit.WithTurnDetectionConfig(&agentkit.TurnDetectionConfig{
             Language: Agora.AsrLanguageEnUs.Ptr(),
-            Config: &agentkit.TurnDetectionNestedConfig{
-                SpeechThreshold: float64Ptr(0.5),
-                StartOfSpeech: &agentkit.StartOfSpeechConfig{
-                    Mode: agentkit.StartOfSpeechMode("vad"),
-                    VadConfig: &agentkit.StartOfSpeechVadConfig{
-                        InterruptDurationMs: intPtr(160),
-                        PrefixPaddingMs:     intPtr(300),
-                    },
-                },
-                EndOfSpeech: &agentkit.EndOfSpeechConfig{
-                    Mode: agentkit.EndOfSpeechMode("vad").Ptr(),
-                    VadConfig: &agentkit.EndOfSpeechVadConfig{
-                        SilenceDurationMs: intPtr(480),
-                    },
-                },
+            SpeechThreshold: float64Ptr(0.5),
+            StartOfSpeech: &agentkit.StartOfSpeechConfig{
+                Type: agentkit.StartOfSpeechModeVad,
+                InterruptDurationMs: intPtr(160),
+                PrefixPaddingMs: intPtr(300),
             },
-        }),
-        agentkit.WithAdvancedFeatures(&agentkit.AdvancedFeatures{
-            EnableRtm:   boolPtr(true),
-            EnableTools: boolPtr(true),
-        }),
-        agentkit.WithParameters(&agentkit.SessionParams{
-            DataChannel:        agentkit.DataChannelRtm.Ptr(),
-            EnableErrorMessage: boolPtr(true),
+            EndOfSpeech: &agentkit.EndOfSpeechConfig{
+                Type: agentkit.EndOfSpeechModeVad,
+                SilenceDurationMs: intPtr(480),
+            },
         }),
     ).WithStt(vendors.NewDeepgramSTT(vendors.DeepgramSTTOptions{
         Model: "nova-3",
         Language: "en",
-    })).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
+    })).WithGreeting(greeting).WithInstructions(agentPrompt).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
         Model:           "gpt-4o-mini",
-        SystemMessages:  []map[string]interface{}{{"role": "system", "content": agentPrompt}},
-        GreetingMessage: greeting,
         FailureMessage:  "Please wait a moment.",
         MaxHistory:      intPtr(50),
         Params: map[string]interface{}{
@@ -196,12 +197,10 @@ agent := agentkit.NewAgent(client, agentkit.WithTurnDetectionConfig(&agentkit.Tu
     APIKey:   os.Getenv("DEEPGRAM_API_KEY"),
     Model:    "nova-3",
     Language: "en",
-})).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
+})).WithGreeting(greeting).WithInstructions(agentPrompt).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
     APIKey:          os.Getenv("OPENAI_API_KEY"),
     BaseURL:         "https://api.openai.com/v1/chat/completions",
     Model:           "gpt-4o-mini",
-    SystemMessages:  []map[string]interface{}{{"role": "system", "content": agentPrompt}},
-    GreetingMessage: greeting,
     MaxTokens:       intPtr(1024),
     Temperature:     float64Ptr(0.7),
     TopP:            float64Ptr(0.95),
@@ -224,59 +223,32 @@ If you want to bring your own vendor credentials instead of using Agora-managed 
 
 ## MLLM (Realtime / Multimodal)
 
-Use `WithMllm()` for OpenAI Realtime, Gemini Live, Vertex AI, xAI Grok, or a preview speech-to-speech model such as Rime Prism, Soniox Omnio, Fish Audio Realtime, or Gemini Live Duplex (see [Preview providers](#preview-providers)). No STT, LLM, or TTS vendor is needed when MLLM mode is enabled.
+Saved agents and ephemeral sessions support cascaded and BYOK realtime pipelines. Gemini 4 Live and Gemini Live Translate require preview access and RTC.
+
+Use `WithMllm()` for OpenAI Realtime, Gemini Live, Vertex AI, or xAI Grok. No STT, LLM, or TTS vendor is needed when MLLM mode is enabled.
 
 ```go
-agent := agentkit.NewAgent(client).WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{
+agent := agentkit.NewAgent(client).WithGreeting("Hello! Ready to chat.").WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{
     APIKey:          os.Getenv("OPENAI_API_KEY"),
     Model:           "gpt-4o-realtime-preview",
-    GreetingMessage: "Hello! Ready to chat.",
 }))
 ```
 
+For Gemini 3.8 Live Extended Thinking, use the same single `GeminiLive` class as the regular Live model:
+
+```go
+geminiAgent := agentkit.NewAgent(client).WithGreeting("Hello! Ready to chat.").WithMllm(vendors.NewGeminiLive(vendors.GeminiLiveOptions{
+    APIKey:        os.Getenv("GOOGLE_API_KEY"),
+    Model:         "models/gemini-3.8-live-extended-thinking",
+    ThinkingLevel: "medium",
+}))
+```
+
+Use `models/gemini-3.8-live` without `ThinkingLevel` for the lower-latency model. Gemini sessions use the preview gateway and `agora-feature: gemini-live`; the Google key is sent as `mllm.api_key`. See the [Preview Endpoint guide](./docs/guides/preview-endpoint.md).
+
 See the [MLLM Flow guide](./docs/guides/mllm-flow.md) for full examples with Gemini Live, Vertex AI, and xAI Grok.
 
-> Avatars are not supported with MLLM. The avatar publisher requires the cascading ASR + LLM + TTS pipeline; combining `WithMllm()` with `WithAvatar()` returns an error from `Agent.ToProperties()` and `AgentSession.Start()`.
 
-## Preview providers
-
-Some providers are served through Agora's preview endpoint. `AgentSession` detects them from the resolved start request and routes the whole session lifecycle there with the matching `agora-feature` header, so no extra setup is needed. All other vendors use the production endpoint.
-
-| Provider | AgentKit API | Routed to preview when | `agora-feature` |
-|---|---|---|---|
-| Gemini Live preview models | `NewGeminiLive` with `gemini-4-live`, `gemini-4-live-translate`, or `models/gemini-live-1` | `mllm.params.model` is a preview model | `gemini` |
-| Gemini Live Duplex 1 | `NewGeminiLiveDuplex` | `mllm.vendor` is `gemini_duplex` | `gemini` |
-| Gemini ASR preview models | `NewGeminiSTT` with `gemini-transcribe-live-1` or `gemini-transcribe-1` | the ASR model is a preview model | `gemini` |
-| Fish Audio Realtime-1 Mini | `NewFishAudioRealtime` | `mllm.url` is `wss://api.fish.audio/v1/realtime` and the model is `realtime-1-mini` | `fish-audio` |
-| Soniox Omnio | `NewSonioxOmnio` | `mllm.vendor` is `soniox` | `avatar-actions` |
-| Rime Prism | `NewRimePrism` | `mllm.vendor` is `rime` | `avatar-actions` |
-| Gradium two-voice TTS | `NewGradiumTTS` with `Speakers` | `tts.vendor` is `gradium` and `tts.params.speakers` is non-empty | `avatar-actions` |
-
-Rime Prism is a speech-to-speech MLLM. `WithMllmDirectAudio(true)` streams caller audio straight to the model for lower latency. Each Rime API key supports one concurrent session.
-
-```go
-agent := agentkit.NewAgent(client).
-    WithMllm(vendors.NewRimePrism(vendors.RimePrismOptions{
-        APIKey:          os.Getenv("RIME_API_KEY"),
-        Instructions:    "You are a friendly voice assistant.",
-        GreetingMessage: "Hi! How can I help?",
-    })).
-    WithMllmDirectAudio(true)
-```
-
-Gradium two-voice TTS speaks two voices in one reply. Prompt the LLM to write the speaker's name in braces before each speaker's words, such as `{Harper} Hi! {Nolan} Hello.` Single-voice Gradium stays on the production endpoint.
-
-```go
-tts := vendors.NewGradiumTTS(vendors.GradiumTTSOptions{
-    APIKey: os.Getenv("GRADIUM_API_KEY"),
-    Speakers: []vendors.GradiumSpeaker{
-        {Name: "Harper", VoiceID: "<harper-voice-id>"},
-        {Name: "Nolan", VoiceID: "<nolan-voice-id>"},
-    },
-})
-```
-
-See the [Preview Endpoint guide](./docs/guides/preview-endpoint.md) for the full request bodies, validation rules, and how to stop a preview agent by ID.
 
 ## Avatars
 
@@ -291,10 +263,11 @@ See the [Avatar Integration guide](./docs/guides/avatars.md) for sample-rate req
 - [Quick Start](./docs/getting-started/quick-start.md)
 - [CN AgentKit](./docs/guides/cn-agentkit.md)
 - [BYOK Guide](./docs/guides/byok.md)
+- [Configure, run, and save agents](./docs/guides/saving-agents.md)
 - [Regional Routing](./docs/guides/regional-routing.md)
 - [MLLM Flow](./docs/guides/mllm-flow.md)
-- [Preview Endpoint](./docs/guides/preview-endpoint.md)
 - [Low-Level API](./docs/guides/low-level-api.md)
+- [Conversational AI v3 preview](./docs/guides/v3-preview.md)
 
 ## Reference
 
@@ -310,3 +283,5 @@ a proof of concept, but know that we will not be able to merge it as-is. We sugg
 an issue first to discuss with us!
 
 On the other hand, contributions to the README are always very welcome!
+
+REST authentication supports generated ConvoAI Token007 tokens, supplied `Token` values, or a complete `CustomerID` / `CustomerSecret` Basic-auth pair. See [Authentication](docs/getting-started/authentication.md).
