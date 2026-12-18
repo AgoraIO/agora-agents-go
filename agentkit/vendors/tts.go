@@ -1,6 +1,7 @@
 package vendors
 
 import (
+	"fmt"
 	"maps"
 	"net/url"
 	"slices"
@@ -997,12 +998,30 @@ func (m *MurfTTS) ToConfig() map[string]interface{} {
 	return config
 }
 
+// GradiumSpeaker is one voice in a Gradium two-voice configuration.
+//
+// The LLM selects the voice by writing the speaker name in braces before that
+// speaker's words, for example "{Harper} Hi! {Nolan} Hello."
+type GradiumSpeaker struct {
+	// Name is the speaker name the LLM writes in braces. It must be unique
+	// and must not contain "{" or "}".
+	Name string `json:"name"`
+	// VoiceID is the Gradium voice identifier for this speaker.
+	VoiceID string `json:"voice_id"`
+}
+
 // GradiumTTSOptions configures the Gradium text-to-speech provider.
 type GradiumTTSOptions struct {
-	APIKey           string
-	URL              string
-	ModelName        string
-	VoiceID          string
+	APIKey    string
+	URL       string
+	ModelName string
+	// VoiceID selects a single voice. It cannot be combined with Speakers.
+	VoiceID string
+	// Speakers enables two-voice output and is sent in order as
+	// params.speakers. Each reply starts with the first speaker; a {Name} tag
+	// in the LLM output switches voice until the next tag. Confirm multi-speaker
+	// access on the configured gateway. A non-nil empty slice panics.
+	Speakers         []GradiumSpeaker
 	SampleRate       *SampleRate
 	AdditionalParams map[string]interface{}
 	SkipPatterns     []int
@@ -1014,11 +1033,45 @@ type GradiumTTS struct {
 }
 
 // NewGradiumTTS creates a Gradium text-to-speech provider configuration.
+//
+// It panics when APIKey is empty or Speakers is invalid: Speakers, when set,
+// must be non-empty, each Name and VoiceID must be non-blank, names must be
+// unique (case-sensitive) and must not contain "{" or "}", and VoiceID must
+// not also be set.
 func NewGradiumTTS(opts GradiumTTSOptions) *GradiumTTS {
 	if opts.APIKey == "" {
 		panic("GradiumTTS requires APIKey")
 	}
+	if opts.Speakers != nil {
+		validateGradiumSpeakers(opts)
+		opts.Speakers = slices.Clone(opts.Speakers)
+	}
 	return &GradiumTTS{options: opts}
+}
+
+func validateGradiumSpeakers(opts GradiumTTSOptions) {
+	if len(opts.Speakers) == 0 {
+		panic("GradiumTTS Speakers must be non-empty")
+	}
+	if opts.VoiceID != "" {
+		panic("GradiumTTS accepts VoiceID or Speakers, not both")
+	}
+	names := make(map[string]struct{}, len(opts.Speakers))
+	for i, speaker := range opts.Speakers {
+		if strings.TrimSpace(speaker.Name) == "" {
+			panic(fmt.Sprintf("GradiumTTS Speakers[%d] requires Name", i))
+		}
+		if strings.TrimSpace(speaker.VoiceID) == "" {
+			panic(fmt.Sprintf("GradiumTTS Speakers[%d] requires VoiceID", i))
+		}
+		if strings.ContainsAny(speaker.Name, "{}") {
+			panic(fmt.Sprintf("GradiumTTS speaker name %q must not contain { or }", speaker.Name))
+		}
+		if _, exists := names[speaker.Name]; exists {
+			panic(fmt.Sprintf("GradiumTTS speaker name %q is duplicated", speaker.Name))
+		}
+		names[speaker.Name] = struct{}{}
+	}
 }
 
 // GetSampleRate returns the configured Gradium output sample rate.
@@ -1041,6 +1094,13 @@ func (g *GradiumTTS) ToConfig() map[string]interface{} {
 	}
 	if g.options.VoiceID != "" {
 		params["voice_id"] = g.options.VoiceID
+	}
+	if g.options.Speakers != nil {
+		speakers := make([]map[string]interface{}, 0, len(g.options.Speakers))
+		for _, speaker := range g.options.Speakers {
+			speakers = append(speakers, map[string]interface{}{"name": speaker.Name, "voice_id": speaker.VoiceID})
+		}
+		params["speakers"] = speakers
 	}
 	if g.options.SampleRate != nil {
 		params["sample_rate"] = int(*g.options.SampleRate)
