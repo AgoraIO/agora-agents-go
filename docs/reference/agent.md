@@ -91,24 +91,6 @@ func WithTools(enabled bool) AgentOption
 
 Enables or disables MCP and inline REST tool invocation by setting `AdvancedFeatures.EnableTools`.
 
-### WithParameters
-
-<!-- snippet: fragment -->
-```go
-func WithParameters(params *SessionParams) AgentOption
-```
-
-Sets additional session parameters, including `parameters.speak.batch`. Set `Batch` to `false` to skip sentence segmentation for speak requests; omit it or use `true` to preserve segmentation.
-
-<!-- snippet: fragment -->
-```go
-agent := agentkit.NewAgent(client, agentkit.WithParameters(&agentkit.SessionParams{
-    Speak: &agentkit.SpeakConfig{Batch: Agora.Bool(false)},
-}))
-```
-
-The immutable `agent.WithParameters(...)` method accepts the same configuration. `SpeakConfig` and its `ParametersSpeak` alias are also available in `agentkit/cn`.
-
 ### WithFillerWords
 
 <!-- snippet: fragment -->
@@ -237,13 +219,6 @@ func (a *Agent) WithTools(enabled bool) *Agent
 
 Enables or disables MCP and inline REST tool invocation by setting `AdvancedFeatures.EnableTools`.
 
-### WithParameters (method)
-
-<!-- snippet: fragment -->
-```go
-func (a *Agent) WithParameters(params *SessionParams) *Agent
-```
-
 ### WithFillerWords (method)
 
 <!-- snippet: fragment -->
@@ -267,7 +242,6 @@ func (a *Agent) Avatar() map[string]interface{}
 func (a *Agent) TurnDetection() *TurnDetectionConfig
 func (a *Agent) Sal() *SalConfig
 func (a *Agent) AdvancedFeatures() *AdvancedFeatures
-func (a *Agent) Parameters() *SessionParams
 func (a *Agent) FillerWords() *FillerWordsConfig
 ```
 
@@ -373,9 +347,6 @@ type ToPropertiesOptions struct {
 type TurnDetectionConfig = Agora.StartAgentsRequestPropertiesTurnDetection
 type SalConfig = Agora.StartAgentsRequestPropertiesSal
 type AdvancedFeatures = Agora.StartAgentsRequestPropertiesAdvancedFeatures
-type SessionParams = Agora.StartAgentsRequestPropertiesParameters
-type SpeakConfig = Agora.StartAgentsRequestPropertiesParametersSpeak
-type ParametersSpeak = SpeakConfig
 type LlmConfig = Agora.Llm
 type MllmConfig = Agora.Mllm
 type AsrConfig = Agora.Asr

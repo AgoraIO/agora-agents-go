@@ -56,7 +56,6 @@ These are passed to `agentkit.NewAgent(client, opts ...AgentOption)`:
 | `WithTurnDetectionConfig(td *TurnDetectionConfig)` | Turn detection config | Configure `turn_detection.language` and cascading-flow SOS/EOS detection |
 | `WithSalConfig(sal *SalConfig)` | SAL config | Speech analytics configuration |
 | `WithAdvancedFeatures(af *AdvancedFeatures)` | Feature flags | RTM, tools, and other advanced features |
-| `WithParameters(params *SessionParams)` | Session params | Additional session parameters, including `Speak.Batch` |
 | `WithFillerWords(fw *FillerWordsConfig)` | Filler words | Filler words while waiting for LLM |
 
 Set `FillerWordsContent.Mode` to `static` with `Phrases` or `generated` with `Instructions`. See [filler words](../guides/agent-builder-features.md#filler-words).
@@ -99,7 +98,6 @@ agent := agentkit.NewAgent(client).WithInstructions("You are helpful.").WithLlm(
 | `WithGreeting(text string, options ...GreetingOptions)` | String | Text spoken when a participant joins. |
 | `WithSal(sal *SalConfig)` | Pointer to config | Set SAL configuration |
 | `WithAdvancedFeatures(af *AdvancedFeatures)` | Pointer to config | Set advanced features |
-| `WithParameters(params *SessionParams)` | Pointer to config | Set session parameters |
 | `WithFillerWords(fw *FillerWordsConfig)` | Pointer to config | Set filler words configuration |
 
 Use `WithInstructions` to set behavior for any model. Configure failure messages and history limits on the provider.
@@ -124,7 +122,6 @@ agent.Avatar() map[string]interface{}
 agent.TurnDetection() *TurnDetectionConfig
 agent.Sal() *SalConfig
 agent.AdvancedFeatures() *AdvancedFeatures
-agent.Parameters() *SessionParams
 agent.FillerWords() *FillerWordsConfig
 ```
 
@@ -174,7 +171,6 @@ The agentkit package defines convenient type aliases for common Agora types:
 type TurnDetectionConfig = Agora.StartAgentsRequestPropertiesTurnDetection
 type SalConfig = Agora.StartAgentsRequestPropertiesSal
 type AdvancedFeatures = Agora.StartAgentsRequestPropertiesAdvancedFeatures
-type SessionParams = Agora.StartAgentsRequestPropertiesParameters
 type LlmConfig = Agora.Llm
 type MllmConfig = Agora.Mllm
 type AsrConfig = Agora.Asr

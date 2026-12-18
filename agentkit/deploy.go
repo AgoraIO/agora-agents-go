@@ -339,14 +339,6 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 	if b.AdvancedFeatures != nil {
 		unsupported = append(unsupported, "advancedFeatures")
 	}
-	if b.Parameters != nil {
-		m, _ := agentcore.StructToMap(b.Parameters)
-		for k, v := range m {
-			if v != nil {
-				unsupported = append(unsupported, "parameters."+k)
-			}
-		}
-	}
 	for name, def := range b.Variables {
 		if err := validateVariable(name, def); err != nil {
 			unsupported = append(unsupported, fmt.Sprintf("variables.%s (%v)", name, err))

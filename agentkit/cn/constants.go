@@ -7,11 +7,6 @@ var (
 	SalModeRecognition = base.SalModeRecognition
 )
 
-var (
-	DataChannelRtm        = base.DataChannelRtm
-	DataChannelDatastream = base.DataChannelDatastream
-)
-
 const (
 	AudioScenarioChorus   = base.AudioScenarioChorus
 	AudioScenarioAIServer = base.AudioScenarioAIServer

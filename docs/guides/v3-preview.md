@@ -69,6 +69,12 @@ pushToTalk := agent.WithTurnDetection(&agentkit.TurnDetectionConfig{
 
 The platform enables RTM automatically. Omit the v2 fields `advanced_features.enable_rtm` and `parameters.data_channel`. The client still sends `manualSOS` on press and `manualEOS` on release through the client toolkit over RTM. Send only the signal for each boundary configured as manual.
 
+## Migrating agent parameters
+
+Remove `WithParameters()` and the agent-level `parameters` object. V3 manages the data channel automatically. The current contract has no equivalent for `speak.batch`, `enable_metrics`, or `enable_error_message`. Configure graceful stop, retention and RTC audio when creating a session. Configure silence handling on the agent.
+
+Keep provider-specific `params` on the ASR, LLM and TTS stages. Function tools still use `parameters` for their JSON Schema.
+
 ## Graceful stop
 
 Replace the v2 agent parameter `farewell_config` with `GracefulStop` on each AgentKit session or outbound call. Convert timeout values from seconds to milliseconds. This example lets the agent finish speaking for up to 10 seconds after a stop request or idle timeout.
@@ -471,7 +477,7 @@ Campaign contacts are inline at create time (1–50,000 contacts; the create pay
 
 ## Compatibility and limits
 
-`Save` collects unsupported v2 fields into one `ErrUnsupportedField` before HTTP. Current examples are `sal`, `advancedFeatures`, `pipelineId`, unsupported `parameters`, nonempty `template_variables` (v3 variables have no defaults), unverified provider fields, and multipart credentials that cannot map to one API key. Managed credentials omit endpoint URLs from the v3 payload; BYOK credentials retain explicitly configured URLs.
+`Save` collects unsupported v2 fields into one `ErrUnsupportedField` before HTTP. Current examples are `sal`, `advancedFeatures`, `pipelineId`, nonempty `template_variables` (v3 variables have no defaults), unverified provider fields, and multipart credentials that cannot map to one API key. Managed credentials omit endpoint URLs from the v3 payload; BYOK credentials retain explicitly configured URLs.
 
 Provider credentials use `credential.fields` with provider-specific keys. Saved-agent writes accept only `$secrets.<set>.<key>` references; ephemeral inline session configs may use direct values. Secret values are write-only, so GET does not reconstruct credentials. Updates clear stale credential fields with merge-patch nulls alongside readable stale values. Sessions can be started from saved agent IDs or ephemeral inline configs, stopped, retrieved, and updated with the limited token/messages/LLM params patch. Optional typed `Session.Analysis` exposes extraction status, result, error, and completion metadata when returned by the server. Rollout responses may omit analysis. AgentKit exposes these through the same `AgentSession` handle; v3 session IDs remain distinct from v2 agent IDs, so legacy actions, history, turns, and `Raw` clients are unavailable for v3 sessions. Labels are supported on both saved-agent and ephemeral starts. The low-level `Campaigns` resource covers create, list, retrieve, conditional update, delete, pause, resume, and cancel; it does not implement a dialing or retry state machine. Contact ingestion APIs, per-contact results, events, and webhooks are not included. v2 telephony and phone-number clients keep their original semantics; they do not manage v3 project-scoped numbers.
 

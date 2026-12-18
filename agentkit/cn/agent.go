@@ -28,10 +28,6 @@ type (
 	EndOfSpeechConfig               = agentcore.EndOfSpeechConfig
 	EndOfSpeechMode                 = agentcore.EndOfSpeechMode
 	AdvancedFeatures                = agentcore.AdvancedFeatures
-	SessionParams                   = agentcore.SessionParams
-	SessionParamsInput              = agentcore.SessionParamsInput
-	SpeakConfig                     = agentcore.SpeakConfig
-	ParametersSpeak                 = agentcore.ParametersSpeak
 	FillerWordsConfig               = agentcore.FillerWordsConfig
 	FillerWordsTrigger              = agentcore.FillerWordsTrigger
 	FillerWordsContent              = agentcore.FillerWordsContent
@@ -48,7 +44,6 @@ type (
 	McpServersItem                  = agentcore.McpServersItem
 	SilenceConfig                   = agentcore.SilenceConfig
 	SilenceAction                   = agentcore.SilenceAction
-	ParametersDataChannel           = agentcore.ParametersDataChannel
 	LlmConfig                       = agentcore.LlmConfig
 	MllmConfig                      = agentcore.MllmConfig
 	MllmTurnDetectionConfig         = agentcore.MllmTurnDetectionConfig
@@ -133,7 +128,6 @@ func WithAdvancedFeatures(cfg *AdvancedFeatures) AgentOption {
 	return agentcore.WithAdvancedFeatures(cfg)
 }
 func WithTools(enabled bool) AgentOption                 { return agentcore.WithTools(enabled) }
-func WithParameters(cfg *SessionParams) AgentOption      { return agentcore.WithParameters(cfg) }
 func WithFillerWords(cfg *FillerWordsConfig) AgentOption { return agentcore.WithFillerWords(cfg) }
 
 func (a *Agent) BaseAgent() *agentcore.BaseAgent { return a.base }
@@ -231,7 +225,6 @@ func (a *Agent) Avatar() map[string]interface{}      { return a.base.Avatar }
 func (a *Agent) TurnDetection() *TurnDetectionConfig { return a.base.TurnDetection }
 func (a *Agent) Sal() *SalConfig                     { return a.base.Sal }
 func (a *Agent) AdvancedFeatures() *AdvancedFeatures { return a.base.AdvancedFeatures }
-func (a *Agent) Parameters() *SessionParams          { return a.base.Parameters }
 func (a *Agent) FillerWords() *FillerWordsConfig     { return a.base.FillerWords }
 
 func (a *Agent) ToProperties(opts ToPropertiesOptions) (*Agora.StartAgentsRequestProperties, error) {

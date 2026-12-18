@@ -73,7 +73,6 @@ type BaseAgent struct {
 	GreetingOptions          GreetingOptions
 	Sal                      *SalConfig
 	AdvancedFeatures         *AdvancedFeatures
-	Parameters               *SessionParams
 	FillerWords              *FillerWordsConfig
 	Variables                map[string]VariableDefinition
 }
@@ -188,12 +187,6 @@ func WithTools(enabled bool) AgentOption {
 			a.AdvancedFeatures = &AdvancedFeatures{}
 		}
 		a.AdvancedFeatures.EnableTools = &enabled
-	}
-}
-
-func WithParameters(params *SessionParams) AgentOption {
-	return func(a *BaseAgent) {
-		a.Parameters = params
 	}
 }
 

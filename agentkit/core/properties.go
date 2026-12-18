@@ -125,22 +125,6 @@ func BuildPropertiesMap(profile Profile, base *BaseAgent, opts ToPropertiesOptio
 			return nil, err
 		}
 	}
-	if base.Parameters != nil {
-		if err := SetStructMap(propsMap, "parameters", base.Parameters); err != nil {
-			return nil, err
-		}
-	}
-	if base.AdvancedFeatures != nil && base.AdvancedFeatures.EnableRtm != nil && *base.AdvancedFeatures.EnableRtm {
-		parameters, ok := propsMap["parameters"].(map[string]interface{})
-		if !ok || parameters == nil {
-			parameters = map[string]interface{}{}
-			propsMap["parameters"] = parameters
-		}
-		if _, exists := parameters["data_channel"]; !exists {
-			parameters["data_channel"] = "rtm"
-		}
-	}
-
 	if base.MLLM != nil {
 		if base.MLLM["vendor"] == "openai_gpt_live" && base.TurnDetection != nil {
 			message := "GPT Live v3 ignores agent-level turn_detection; endpointing is internal"

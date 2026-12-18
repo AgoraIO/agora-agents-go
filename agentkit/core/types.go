@@ -27,13 +27,6 @@ type SilenceConfig struct {
 }
 type SilenceAction string
 
-type SessionParams struct {
-	Speak              *SpeakConfig           `json:"speak,omitempty"`
-	DataChannel        *ParametersDataChannel `json:"data_channel,omitempty"`
-	EnableMetrics      *bool                  `json:"enable_metrics,omitempty"`
-	EnableErrorMessage *bool                  `json:"enable_error_message,omitempty"`
-}
-
 // TurnDetectionConfig describes v3 speech boundaries. Language sets pipeline.asr.language.
 type TurnDetectionConfig struct {
 	Language        *Agora.AsrLanguage   `json:"language,omitempty"`
@@ -62,20 +55,13 @@ type TurnInterruption struct {
 type StartOfSpeechMode string
 type EndOfSpeechMode string
 type (
-	SalConfig          = Agora.StartAgentsRequestPropertiesSal
-	SalMode            = Agora.StartAgentsRequestPropertiesSalSalMode
-	AdvancedFeatures   = Agora.StartAgentsRequestPropertiesAdvancedFeatures
-	SessionParamsInput = SessionParams
-	SpeakConfig        = Agora.StartAgentsRequestPropertiesParametersSpeak
-	ParametersSpeak    = SpeakConfig
+	SalConfig        = Agora.StartAgentsRequestPropertiesSal
+	SalMode          = Agora.StartAgentsRequestPropertiesSalSalMode
+	AdvancedFeatures = Agora.StartAgentsRequestPropertiesAdvancedFeatures
 )
 
 type (
 	McpServersItem = map[string]interface{}
-)
-
-type (
-	ParametersDataChannel = Agora.StartAgentsRequestPropertiesParametersDataChannel
 )
 
 type (

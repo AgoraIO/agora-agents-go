@@ -29,17 +29,8 @@ var (
 )
 
 // =============================================================================
-// Data channel constants
+// RTC audio scenario constants
 // =============================================================================
-
-var (
-	// DataChannelRtm routes agent data via the RTM (Signaling) service.
-	// Requires enable_rtm: true in AdvancedFeatures.
-	DataChannelRtm = Agora.StartAgentsRequestPropertiesParametersDataChannelRtm
-
-	// DataChannelDatastream routes agent data via the RTC data stream.
-	DataChannelDatastream = Agora.StartAgentsRequestPropertiesParametersDataChannelDatastream
-)
 
 const (
 	// AudioScenarioChorus is optimized for ultra-low-latency chorus use cases.

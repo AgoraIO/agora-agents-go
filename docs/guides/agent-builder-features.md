@@ -1,14 +1,13 @@
 ---
 sidebar_position: 5
 title: Agent Builder Features
-description: Configure SAL, advanced features, parameters, filler words, and more.
+description: Configure SAL, advanced features, filler words, and more.
 ---
 
 # Agent Builder Features
 
 The Agent builder supports many configuration options beyond the core LLM, TTS, and STT vendors. This guide shows how to use each feature.
 
-For string values with a finite set of options (e.g. `data_channel`, `sal_mode`), use the short constant aliases exported from the `agentkit` package (e.g. `agentkit.DataChannelRtm`, `agentkit.SalModeLocking`) instead of the verbose Fern-generated names or raw strings.
 
 ## Overview
 
@@ -18,7 +17,6 @@ For string values with a finite set of options (e.g. `data_channel`, `sal_mode`)
 | `advancedFeatures` | `WithAdvancedFeatures` | Enable MLLM, RTM, SAL, tools |
 | `tools` | `WithTools` | Enable tool invocation for MCP servers and inline LLM tools |
 | `pipeline.silence_config` | `WithSilence` | Prompt the participant after silence |
-| `parameters` | `WithParameters` | Data channel |
 | `failureMessage` | LLM/MLLM vendor option | Message spoken when LLM fails |
 | `MaxHistory` | LLM vendor option | Maximum recent messages in context, excluding agent instructions |
 | `fillerWords` | `WithFillerWords` | Filler words while waiting for LLM |
@@ -80,9 +78,9 @@ agent := agentkit.NewAgent(client,
 
 Note: Use `Agora.Bool(true)` for optional boolean fields — the API expects `*bool`.
 
-## Session Parameters
+## Silence handling
 
-Configure silence handling and the data channel.
+Choose how long the agent waits before prompting the user.
 
 ```go
 agent := agentkit.NewAgent(client,
@@ -90,9 +88,6 @@ agent := agentkit.NewAgent(client,
         TimeoutMs: 10000,
         Action:    agentkit.SilenceActionSpeak,
         Content:   "I'm still here. Take your time.",
-    }),
-    agentkit.WithParameters(&agentkit.SessionParams{
-        DataChannel: agentkit.DataChannelRtm.Ptr(),
     }),
 ).WithLlm(/* ... */).WithTts(/* ... */).WithStt(/* ... */)
 ```
@@ -136,7 +131,6 @@ agent := agentkit.NewAgent(client)
 
 agent.Sal()            // *SalConfig
 agent.AdvancedFeatures()
-agent.Parameters()
 agent.FillerWords()
 ```
 

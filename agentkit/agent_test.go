@@ -1,65 +1,16 @@
 package agentkit
 
 import (
-	"encoding/json"
 	"testing"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func TestSpeakBatchStartRequest(t *testing.T) {
-	t.Parallel()
-	agent := NewAgent(testAgoraClient(), WithParameters(&SessionParams{
-		Speak: &SpeakConfig{Batch: Agora.Bool(false)},
-	})).WithStt(stubASR).WithLlm(stubLLM).WithTts(stubTTS)
-
-	generated, err := agent.ToProperties(basePropertiesOpts())
+func TestAgentDoesNotInjectLegacyParameters(t *testing.T) {
+	agent := NewAgent(testAgoraClient()).WithStt(stubASR).WithLlm(stubLLM).WithTts(stubTTS)
+	props, err := agent.ToPropertiesMap(basePropertiesOpts())
 	require.NoError(t, err)
-	require.NotNil(t, generated.Parameters.Speak)
-	assert.Equal(t, Agora.Bool(false), generated.Parameters.Speak.Batch)
-
-	payload, err := startPresetValidationSession(t, agent, basePipelineSessionOptions())
-	require.NoError(t, err)
-	properties, ok := payload["properties"].(map[string]any)
-	require.True(t, ok)
-	parametersJSON, err := json.Marshal(properties["parameters"])
-	require.NoError(t, err)
-	assert.JSONEq(t, `{
-		"speak":{"batch":false}
-	}`, string(parametersJSON))
-}
-
-func TestSpeakBatchOptionalValues(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name     string
-		speak    *ParametersSpeak
-		expected string
-	}{
-		{name: "omitted speak", expected: `{}`},
-		{name: "omitted batch", speak: &SpeakConfig{}, expected: `{"speak":{}}`},
-		{
-			name: "false", speak: &SpeakConfig{Batch: Agora.Bool(false)},
-			expected: `{"speak":{"batch":false}}`,
-		},
-		{
-			name: "true", speak: &SpeakConfig{Batch: Agora.Bool(true)},
-			expected: `{"speak":{"batch":true}}`,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			agent := NewAgent(testAgoraClient()).WithStt(stubASR).WithLlm(stubLLM).WithTts(stubTTS).
-				WithParameters(&SessionParamsInput{Speak: tt.speak})
-			props, err := agent.ToProperties(basePropertiesOpts())
-			require.NoError(t, err)
-			payload, err := json.Marshal(props.Parameters)
-			require.NoError(t, err)
-			assert.JSONEq(t, tt.expected, string(payload))
-		})
-	}
+	require.NotContains(t, props, "parameters")
 }
 
 func TestNewAgentRequiresClient(t *testing.T) {
