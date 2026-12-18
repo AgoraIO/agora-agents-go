@@ -109,15 +109,6 @@ agent := agentkit.NewAgent(client, agentkit.WithParameters(&agentkit.SessionPara
 
 The immutable `agent.WithParameters(...)` method accepts the same configuration. `SpeakConfig` and its `ParametersSpeak` alias are also available in `agentkit/cn`.
 
-### WithSessionOptOut
-
-<!-- snippet: fragment -->
-```go
-func WithSessionOptOut(optOut bool) AgentOption
-```
-
-Sets `parameters.opt_out` for the session start request.
-
 ### WithFillerWords
 
 <!-- snippet: fragment -->

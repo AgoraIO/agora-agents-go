@@ -38,6 +38,9 @@ func TestCampaignEightOperations(t *testing.T) {
 			if err := json.Unmarshal(data, &body); err != nil {
 				t.Fatal(err)
 			}
+			if _, ok := body["data_policy"]; ok {
+				t.Fatal("unexpected campaign retention override")
+			}
 			if body["name"] != "Outreach" || body["agent_id"] != "agent" || body["idempotency_key"] != nil {
 				t.Fatalf("body %s", data)
 			}

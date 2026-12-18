@@ -203,15 +203,6 @@ func WithFillerWords(fw *FillerWordsConfig) AgentOption {
 	}
 }
 
-func WithSessionOptOut(optOut bool) AgentOption {
-	return func(a *BaseAgent) {
-		if a.Parameters == nil {
-			a.Parameters = &SessionParams{}
-		}
-		a.Parameters.OptOut = &optOut
-	}
-}
-
 func (a *BaseAgent) Clone() *BaseAgent {
 	clone := *a
 	if a.Variables != nil {

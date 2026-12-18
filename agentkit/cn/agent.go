@@ -115,7 +115,6 @@ const (
 func WithGreeting(text string, options ...GreetingOptions) AgentOption {
 	return agentcore.WithGreeting(text, options...)
 }
-func WithSessionOptOut(optOut bool) AgentOption { return agentcore.WithSessionOptOut(optOut) }
 func WithSilence(config SilenceConfig) AgentOption {
 	return agentcore.WithSilence(config)
 }

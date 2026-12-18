@@ -134,7 +134,7 @@ func TestInlineAndSavedSessionsAfterSave(t *testing.T) {
 		t.Fatal(err)
 	}
 	policy := &CallPolicy{EndCall: &EndCallPolicy{OnUserRequest: true}}
-	call := config.Call(CallOptions{CreateSessionOptions: CreateSessionOptions{Labels: Labels{"team": "support"}}, From: "number", To: "+12025550123", CallPolicy: policy})
+	call := config.Call(CallOptions{CreateSessionOptions: CreateSessionOptions{DataPolicy: &SessionDataPolicy{Retention: "none"}, Labels: Labels{"team": "support"}}, From: "number", To: "+12025550123", CallPolicy: policy})
 	policy.EndCall.OnUserRequest = false
 	if _, err := call.Start(context.Background()); err != nil {
 		t.Fatal(err)
@@ -180,6 +180,14 @@ func TestInlineAndSavedSessionsAfterSave(t *testing.T) {
 	}
 	if _, ok := bodies[2]["transport"].(map[string]any)["audio_scenario"]; ok {
 		t.Fatal("unexpected RTC default")
+	}
+	for _, i := range []int{0, 2, 3} {
+		if _, ok := bodies[i]["data_policy"]; ok {
+			t.Fatal("unexpected retention override")
+		}
+	}
+	if bodies[1]["data_policy"].(map[string]any)["retention"] != "none" {
+		t.Fatal("missing explicit retention")
 	}
 	for _, i := range []int{1, 3} {
 		if bodies[i]["labels"].(map[string]any)["team"] != "support" {

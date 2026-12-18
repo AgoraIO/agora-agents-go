@@ -192,25 +192,6 @@ func TestRequestBodyScenario3AgentGreetingFillsIn(t *testing.T) {
 	assert.Equal(t, "agent greeting", llm["greeting_message"])
 }
 
-func TestRequestBodyScenario3SessionOptOut(t *testing.T) {
-	opts := basePropertiesOpts()
-	opts.AllowMissingVendorCategories = []string{"asr", "tts"}
-
-	agent := NewAgent(testAgoraClient()).
-		WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
-			APIKey:  "openai-key",
-			BaseURL: "https://api.openai.com/v1/chat/completions",
-			Model:   "gpt-4o",
-		})).
-		WithSessionOptOut(true)
-
-	props, err := agent.ToPropertiesMap(opts)
-	require.NoError(t, err)
-
-	parameters := props["parameters"].(map[string]interface{})
-	assert.Equal(t, true, parameters["opt_out"])
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Scenario 4 — VertexAI URL construction
 // ─────────────────────────────────────────────────────────────────────────────

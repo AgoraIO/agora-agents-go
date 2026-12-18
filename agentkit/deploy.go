@@ -67,8 +67,7 @@ type Inbound = v3.Inbound
 type InboundCallPolicy = v3.InboundCallPolicy
 type InboundEndCallPolicy = v3.InboundEndCallPolicy
 
-// toV3Session removes legacy agent-level fields that the session API carries
-// in transport, lifecycle, or data_policy instead.
+// toV3Session moves farewell configuration out of the inline agent payload.
 func (a *Agent) toV3Session() (v3.AgentCreate, error) {
 	if a == nil || a.base == nil {
 		return v3.AgentCreate{}, invalidV3("agentkit: agent config is required")
@@ -78,7 +77,6 @@ func (a *Agent) toV3Session() (v3.AgentCreate, error) {
 	if copyBase.Parameters != nil {
 		parameters := *copyBase.Parameters
 		parameters.FarewellConfig = nil
-		parameters.OptOut = nil
 		copyBase.Parameters = &parameters
 	}
 	copyAgent.base = &copyBase

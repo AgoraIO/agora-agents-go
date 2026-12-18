@@ -235,13 +235,6 @@ func newV3AgentSession(agent agentcore.AgentRuntime, client *AgoraClient, opts C
 				}
 				session.gracefulStop = graceful
 			}
-			if session.dataPolicy == nil && base.Parameters.OptOut != nil {
-				retention := "30_days"
-				if *base.Parameters.OptOut {
-					retention = "none"
-				}
-				session.dataPolicy = &v3.DataPolicy{Retention: retention}
-			}
 		}
 	}
 	if client == nil || client.Sessions == nil {

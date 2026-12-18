@@ -33,7 +33,6 @@ type SessionParams struct {
 	DataChannel        *ParametersDataChannel `json:"data_channel,omitempty"`
 	EnableMetrics      *bool                  `json:"enable_metrics,omitempty"`
 	EnableErrorMessage *bool                  `json:"enable_error_message,omitempty"`
-	OptOut             *bool                  `json:"opt_out,omitempty"`
 }
 
 // TurnDetectionConfig describes v3 speech boundaries. Language sets pipeline.asr.language.

@@ -69,6 +69,19 @@ pushToTalk := agent.WithTurnDetection(&agentkit.TurnDetectionConfig{
 
 The platform enables RTM automatically. Omit the v2 fields `advanced_features.enable_rtm` and `parameters.data_channel`. The client still sends `manualSOS` on press and `manualEOS` on release through the client toolkit over RTM. Send only the signal for each boundary configured as manual.
 
+## Data retention
+
+The platform keeps conversation data for **30 days by default**. Omit `DataPolicy` to keep that default. To migrate a v2 agent that used `WithSessionOptOut` with a value of `true`, set retention to `none` on every RTC session or outbound call. This also disables variable extraction.
+
+```go
+session := agent.CreateSession(agentkit.CreateSessionOptions{
+    Channel: "room", RemoteUIDs: []string{"2"},
+    DataPolicy: &agentkit.SessionDataPolicy{Retention: "none"},
+})
+```
+
+The option works the same way for saved and ephemeral agents. Set it at session start. For campaigns, set `DataPolicy` on the campaign creation request to apply the policy to every call.
+
 ## RTC session geofencing
 
 Replace `WithGeofence()` with a geofence on each RTC session. The SDK sends it under `transport.geofence` for both saved and ephemeral agents. Phone calls reject this option.
@@ -443,7 +456,7 @@ Campaign contacts are inline at create time (1–50,000 contacts; the create pay
 
 ## Compatibility and limits
 
-`Save` collects unsupported v2 fields into one `ErrUnsupportedField` before HTTP. Current examples are `sal`, `advancedFeatures`, `pipelineId`, unsupported `parameters`, nonempty `template_variables` (v3 variables have no defaults), unverified provider fields, and multipart credentials that cannot map to one API key. On inline sessions, farewell maps to lifecycle and opt-out maps to data policy. Managed credentials omit endpoint URLs from the v3 payload; BYOK credentials retain explicitly configured URLs.
+`Save` collects unsupported v2 fields into one `ErrUnsupportedField` before HTTP. Current examples are `sal`, `advancedFeatures`, `pipelineId`, unsupported `parameters`, nonempty `template_variables` (v3 variables have no defaults), unverified provider fields, and multipart credentials that cannot map to one API key. On inline sessions, farewell maps to lifecycle. Managed credentials omit endpoint URLs from the v3 payload; BYOK credentials retain explicitly configured URLs.
 
 Provider credentials use `credential.fields` with provider-specific keys. Saved-agent writes accept only `$secrets.<set>.<key>` references; ephemeral inline session configs may use direct values. Secret values are write-only, so GET does not reconstruct credentials. Updates clear stale credential fields with merge-patch nulls alongside readable stale values. Sessions can be started from saved agent IDs or ephemeral inline configs, stopped, retrieved, and updated with the limited token/messages/LLM params patch. Optional typed `Session.Analysis` exposes extraction status, result, error, and completion metadata when returned by the server. Rollout responses may omit analysis. AgentKit exposes these through the same `AgentSession` handle; v3 session IDs remain distinct from v2 agent IDs, so legacy actions, history, turns, and `Raw` clients are unavailable for v3 sessions. Labels are supported on both saved-agent and ephemeral starts. The low-level `Campaigns` resource covers create, list, retrieve, conditional update, delete, pause, resume, and cancel; it does not implement a dialing or retry state machine. Contact ingestion APIs, per-contact results, events, and webhooks are not included. v2 telephony and phone-number clients keep their original semantics; they do not manage v3 project-scoped numbers.
 

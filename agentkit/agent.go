@@ -119,7 +119,6 @@ const (
 func WithGreeting(text string, options ...GreetingOptions) AgentOption {
 	return agentcore.WithGreeting(text, options...)
 }
-func WithSessionOptOut(optOut bool) AgentOption { return agentcore.WithSessionOptOut(optOut) }
 func WithSilence(config SilenceConfig) AgentOption {
 	return agentcore.WithSilence(config)
 }
@@ -250,15 +249,6 @@ func (a *Agent) WithParameters(params *SessionParams) *Agent {
 	return &Agent{base: clone}
 }
 
-func (a *Agent) WithSessionOptOut(optOut bool) *Agent {
-	clone := a.base.Clone()
-	if clone.Parameters == nil {
-		clone.Parameters = &SessionParams{}
-	}
-	clone.Parameters.OptOut = &optOut
-	return &Agent{base: clone}
-}
-
 func (a *Agent) WithFillerWords(fw *FillerWordsConfig) *Agent {
 	clone := a.base.Clone()
 	clone.FillerWords = fw
@@ -321,7 +311,7 @@ type CreateSessionOptions struct {
 	Geofence        *SessionGeofence
 	AudioScenario   string
 	GracefulStop    *GracefulStopOptions
-	DataPolicy      *SessionDataPolicy
+	DataPolicy      *SessionDataPolicy // Omit for 30-day retention.
 	EnableStringUID *bool
 	ExpiresIn       int
 	Preset          []string
