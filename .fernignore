@@ -37,4 +37,5 @@ option/request_option.go
 internal/caller.go
 internal/caller_auth_test.go
 internal/retrier.go
+internal/retrier_cancel_test.go
 agent_session_info.go

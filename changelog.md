@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- Retries now stop waiting as soon as the request context is cancelled or its deadline passes. The retrier previously slept out the full back-off (up to 60 seconds with `Retry-After`) before returning the context error.
 - AgentKit agent updates now send a managed credential as `{"mode":"managed"}`. They previously sent `"fields": null`, which `PATCH /agents/{id}` rejects with `400 InvalidFieldValue`.
 - `AssignNumber` now sends only enabled inbound end-call conditions and supports `OnVoicemail`. It omits the unsupported `on_fax` and `on_conversation_complete` fields.
 - AgentKit turn-detection conversion no longer rejects `end_of_speech.max_wait_ms: -1` (wait with no timeout), which the API accepts.

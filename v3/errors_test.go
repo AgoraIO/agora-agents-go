@@ -483,3 +483,54 @@ func TestCategoryErrorZeroValues(t *testing.T) {
 		}
 	}
 }
+
+// GO-11: IsIdempotencyConflict must be true only for 409 IdempotencyKeyConflict,
+// never for other 409 conflict reasons.
+func TestIsIdempotencyConflictRejectsOtherConflictReasons(t *testing.T) {
+	for _, reason := range []string{"TaskConflict", "ResourceAlreadyExists", "ResourceInUse", ""} {
+		api := &APIError{StatusCode: http.StatusConflict, Reason: reason}
+		if !api.IsConflict() {
+			t.Fatalf("409 %q: IsConflict() = false, want true", reason)
+		}
+		if api.IsIdempotencyConflict() {
+			t.Fatalf("409 %q: IsIdempotencyConflict() = true, want false", reason)
+		}
+	}
+
+	idem := &APIError{StatusCode: http.StatusConflict, Reason: "IdempotencyKeyConflict"}
+	if !idem.IsConflict() || !idem.IsIdempotencyConflict() {
+		t.Fatalf("409 IdempotencyKeyConflict: IsConflict=%v IsIdempotencyConflict=%v, want both true", idem.IsConflict(), idem.IsIdempotencyConflict())
+	}
+
+	// The reason alone is not enough: a non-409 status is never a conflict.
+	notConflict := &APIError{StatusCode: http.StatusBadRequest, Reason: "IdempotencyKeyConflict"}
+	if notConflict.IsConflict() || notConflict.IsIdempotencyConflict() {
+		t.Fatal("400 with IdempotencyKeyConflict reason must not be a conflict")
+	}
+	var nilAPI *APIError
+	if nilAPI.IsConflict() || nilAPI.IsIdempotencyConflict() {
+		t.Fatal("nil *APIError must not report a conflict")
+	}
+}
+
+// GO-11 through the transport: a decoded 409 TaskConflict response is a
+// conflict but not an idempotency conflict.
+func TestTaskConflictResponseIsNotIdempotencyConflict(t *testing.T) {
+	for _, reason := range []string{"TaskConflict", "ResourceAlreadyExists", "ResourceInUse"} {
+		c := NewClient("app", option.WithBaseURL("https://staging.example"), option.WithHTTPClient(httpFunc(func(*http.Request) (*http.Response, error) {
+			return reply(409, `{"detail":"conflict","reason":"`+reason+`"}`, http.Header{"Agora-Request-Id": []string{"req-409"}}), nil
+		})))
+		_, err := c.Sessions.Start(context.Background(), SessionStartRequest{
+			AgentID:   "a1",
+			Transport: SessionTransport{Type: "rtc", Channel: "room", SubscribeUIDs: []string{"2"}},
+		}, SessionWriteOptions{IdempotencyKey: "key-" + reason})
+		assertCategory(t, err, ErrAPI)
+		var api *APIError
+		if !errors.As(err, &api) {
+			t.Fatalf("%s: want *APIError, got %T", reason, err)
+		}
+		if !api.IsConflict() || api.IsIdempotencyConflict() || api.Reason != reason {
+			t.Fatalf("%s: IsConflict=%v IsIdempotencyConflict=%v Reason=%q", reason, api.IsConflict(), api.IsIdempotencyConflict(), api.Reason)
+		}
+	}
+}
