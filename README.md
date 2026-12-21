@@ -9,6 +9,8 @@ The Agora Conversational AI SDK provides convenient access to the Agora Conversa
 enabling you to build voice-powered AI agents with support for both cascading flows (ASR -> LLM -> TTS) 
 and multimodal flows (MLLM) for real-time audio processing.
 
+> This branch maintains v2 of the SDK, which still receives patches. For v3, see [`main`](https://github.com/AgoraIO/agora-agents-go).
+
 ## Install
 
 ```sh
