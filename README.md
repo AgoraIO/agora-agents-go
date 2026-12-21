@@ -149,7 +149,7 @@ func main() {
 
 ### Regional agent builders
 
-All sessions use `https://agents.api.agora.io`, whatever `Area` is set to. Vendor constructors live in `agentkit/vendors` (global/default) and `agentkit/cn/vendors` (mainland China). The Quick Start above uses the global (`option.AreaUS`) pattern. See [Regional Routing](./docs/guides/regional-routing.md) for routing and package layout.
+US, EU and AP clients use `https://agents.api.agora.io`. The v3 API isn't available in mainland China yet, so use SDK v2.21 for the CN region. Vendor constructors live in `agentkit/vendors` (global/default) and `agentkit/cn/vendors` (mainland China). The Quick Start above uses the global (`option.AreaUS`) pattern. See [Regional Routing](./docs/guides/regional-routing.md) for routing and package layout.
 
 ### BYOK version
 

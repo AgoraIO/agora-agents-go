@@ -1,12 +1,14 @@
 ---
 sidebar_position: 5
 title: CN AgentKit
-description: Use the CN AgentKit facade for Chinese mainland API routing.
+description: The CN AgentKit facade and its mainland China vendors.
 ---
 
 # CN AgentKit
 
-Use the CN AgentKit facade when your integration should route to Chinese mainland API endpoints (`option.AreaCN`).
+> **Not available in v3 yet:** the v3 API doesn't cover mainland China. Use SDK v2.21 for the CN region. Without a v3 base URL, every request from a CN client returns a `*platform.ConfigurationError`.
+
+The CN AgentKit facade (`option.AreaCN`) provides the vendors for mainland China.
 
 `NewAgent(client, opts...)` requires a non-nil `*AgoraClient` from `NewAgoraClient`. Passing `nil` panics with `NewAgent requires AgoraClient`.
 
@@ -61,7 +63,7 @@ func main() {
 
 ## Routing Behavior
 
-`agentkit/cn.NewAgoraClient(...)` always uses `option.AreaCN` internally. You do not need to pass an `Area` value.
+`agentkit/cn.NewAgoraClient(...)` always uses `option.AreaCN` internally. You do not need to pass an `Area` value. The v3 API has no mainland China host yet, so requests fail unless you set `ClientOptions.V3.BaseURL` or `AGORA_AGENTS_V3_BASE_URL`.
 
 When `WithStt()` is omitted on `agentkit/cn.Agent`, the request falls back to `asr.vendor = "fengming"` automatically.
 

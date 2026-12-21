@@ -19,7 +19,7 @@ Source: [github.com/AgoraIO/agora-agents-go](https://github.com/AgoraIO/agora-ag
 ## Start here
 
 - Start with [Quick Start](./getting-started/quick-start.md). It shows the baseline app-credentials setup and starts a cascading ASR -> LLM -> TTS agent. For the shared config -> session or saved-agent workflow, see [Configure, run, and save agents](./guides/saving-agents.md).
-- Use [CN AgentKit](./guides/cn-agentkit.md) when you want the mainland China facade (`agentkit/cn`) for `option.AreaCN` routing.
+- For mainland China, use SDK v2.21: the v3 API isn't available there yet. See [CN AgentKit](./guides/cn-agentkit.md).
 - Use [MLLM Flow](./guides/mllm-flow.md) when your agent uses one realtime multimodal model, including Qwen Omni through the CN facade.
 - Use [Cascading Flow](./guides/cascading-flow.md) for more examples of the default ASR -> LLM -> TTS flow, including provider-specific configuration.
 - Coming from v2? See [Upgrade from v2](./guides/v3-preview.md#upgrade-from-v2). The same guide covers saved agents, secrets, numbers, campaigns and sessions.

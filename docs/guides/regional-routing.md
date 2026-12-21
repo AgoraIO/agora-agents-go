@@ -6,7 +6,16 @@ description: How Area affects the Go SDK, and which host v3 requests use.
 
 # Regional Routing
 
-AgentKit sessions, saved agents, calls, numbers and campaigns always use `https://agents.api.agora.io`. `Area` doesn't change that host. It selects the regional domains described below for the older v2 REST clients only.
+AgentKit sessions, saved agents, calls, numbers and campaigns use the v3 host for the client's `Area`:
+
+| Area | v3 host |
+|---|---|
+| `AreaUS` (default), `AreaEU`, `AreaAP` | `https://agents.api.agora.io` |
+| `AreaCN` | None yet |
+
+> **Not available in v3 yet:** the v3 API doesn't cover mainland China. Use SDK v2.21 for the CN region. Without a v3 base URL, every request from a CN client returns a `*platform.ConfigurationError`.
+
+To use another host, set `AgoraClientOptions.V3.BaseURL` or `AGORA_AGENTS_V3_BASE_URL`. `Area` also selects the regional domains described below for the older v2 REST clients.
 
 ```go
 package main
@@ -38,7 +47,7 @@ func main() {
 
 ## AgentKit packages
 
-`Area` controls regional domains for the v2 REST clients only. Vendor constructors are organized in separate packages:
+Vendor constructors are organized in separate packages:
 
 | Package | Description |
 |---|---|
@@ -54,7 +63,7 @@ MLLM constructors follow the same boundary:
 | MLLM | Package | Agora routing |
 |---|---|---|
 | Azure OpenAI Realtime | `agentkit/vendors.NewAzureOpenAIRealtime` | Global `agentkit` client with `AreaUS`, `AreaEU`, or `AreaAP` as appropriate |
-| Qwen Omni | `agentkit/cn/vendors.NewQwenOmni` | Mainland China `agentkit/cn` client, which uses `AreaCN` |
+| Qwen Omni | `agentkit/cn/vendors.NewQwenOmni` | Mainland China `agentkit/cn` client, which uses `AreaCN` (not available in v3 yet) |
 
 The vendor package selects the provider catalog. Do not combine the global Azure constructor with the CN facade or the CN Qwen Omni constructor with the global facade.
 
@@ -88,7 +97,7 @@ func main() {
 
 If you omit `WithStt()` in the global/default facade, AgentKit falls back to `asr.vendor = "ares"`.
 
-CN example:
+CN example. It needs a v3 base URL, because v3 has no mainland China host yet:
 
 ```go
 package main

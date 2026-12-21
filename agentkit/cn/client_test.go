@@ -60,6 +60,7 @@ func TestCNClientAuthenticationParity(t *testing.T) {
 				}
 				return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"data":{"list":[],"count":0},"has_more":false}`))}, nil
 			})}
+			tc.opts.V3 = &agentkit.V3Options{BaseURL: "https://gateway.example.test"}
 			client := NewAgoraClient(tc.opts)
 			if client.AuthMode != tc.mode || client.AppCertificate() != certificate || client.Area != option.AreaCN {
 				t.Fatal("client options not forwarded")

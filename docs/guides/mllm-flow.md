@@ -120,7 +120,7 @@ agent := agentkit.NewAgent(client).WithGreeting("Hey There Sir").WithInstruction
 
 ## Qwen Omni (Mainland China)
 
-Qwen Omni is exposed only by `agentkit/cn/vendors`. `URL` is required and must be the complete realtime WebSocket endpoint. It supports inline `Tools` and typed `McpServers`.
+The v3 API isn't available in mainland China yet, so use SDK v2.21 there. Qwen Omni is exposed only by `agentkit/cn/vendors`. `URL` is required and must be the complete realtime WebSocket endpoint. It supports inline `Tools` and typed `McpServers`.
 
 ```go
 import (

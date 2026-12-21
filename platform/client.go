@@ -21,7 +21,18 @@ import (
 	"github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
-const defaultHost = "https://agents.api.agora.io"
+// Default v3 hosts by region. An empty host means that v3 isn't available there.
+var regionHosts = struct{ global, cn string }{
+	global: "https://agents.api.agora.io",
+	cn:     "",
+}
+
+func defaultHost(area core.Area) string {
+	if area == core.AreaCN {
+		return regionHosts.cn
+	}
+	return regionHosts.global
+}
 
 // The production host serves the API at the root. Other gateways add a prefix.
 const (
@@ -61,33 +72,51 @@ func (t *transport) forLatestRead() *transport {
 
 // ResolveBaseURL returns the v3 API origin to use: explicit when it is nonblank,
 // otherwise AGORA_AGENTS_V3_BASE_URL when it is nonblank, otherwise the
-// production origin. Surrounding whitespace is ignored, so a blank value (for
+// global production origin. Surrounding whitespace is ignored, so a blank value (for
 // example `AGORA_AGENTS_V3_BASE_URL=` in a .env file) means "unset".
 func ResolveBaseURL(explicit string) string {
+	return resolveBaseURL(explicit, core.AreaUnknown)
+}
+
+// resolveBaseURL returns "" when nothing is configured and the area has no v3 host.
+func resolveBaseURL(explicit string, area core.Area) string {
 	if value := strings.TrimSpace(explicit); value != "" {
 		return value
 	}
 	if value := strings.TrimSpace(os.Getenv("AGORA_AGENTS_V3_BASE_URL")); value != "" {
 		return value
 	}
-	return defaultHost
+	return defaultHost(area)
+}
+
+func isProductionHost(hostname string) bool {
+	for _, host := range []string{regionHosts.global, regionHosts.cn} {
+		if host != "" && strings.TrimPrefix(host, "https://") == hostname {
+			return true
+		}
+	}
+	return false
 }
 
 // NewClient takes the project App ID and standard SDK request options.
 // Base URL overrides are origins; the v3 project path is appended by this client.
+// Without one, option.WithArea selects the host. Mainland China has none yet, so
+// every operation returns a ConfigurationError there.
 func NewClient(appID string, opts ...option.RequestOption) *Client {
 	o := core.NewRequestOptions(opts...)
 	if raw, ok := strings.CutPrefix(o.Authorization, "agora token="); ok && raw != "" && !strings.HasPrefix(raw, `"`) {
 		o.Authorization = `agora token="` + raw + `"`
 	}
-	base := strings.TrimRight(ResolveBaseURL(o.BaseURL), "/")
+	base := strings.TrimRight(resolveBaseURL(o.ExplicitBaseURL, o.Area), "/")
 	parsedBase, parseErr := url.Parse(base)
 	var originErr error
-	if parseErr != nil || parsedBase == nil || (parsedBase.Scheme != "http" && parsedBase.Scheme != "https") || parsedBase.Host == "" || (parsedBase.Path != "" && parsedBase.Path != "/") || parsedBase.RawQuery != "" || parsedBase.ForceQuery || parsedBase.Fragment != "" || strings.Contains(base, "#") || parsedBase.User != nil {
+	if base == "" {
+		originErr = &ConfigurationError{Message: "The v3 API isn't available in mainland China yet. Use SDK v2.21 for the CN region, or set a v3 base URL."}
+	} else if parseErr != nil || parsedBase == nil || (parsedBase.Scheme != "http" && parsedBase.Scheme != "https") || parsedBase.Host == "" || (parsedBase.Path != "" && parsedBase.Path != "/") || parsedBase.RawQuery != "" || parsedBase.ForceQuery || parsedBase.Fragment != "" || strings.Contains(base, "#") || parsedBase.User != nil {
 		originErr = &ConfigurationError{Message: "v3: base URL must be an http(s) origin without credentials, path, query, or fragment"}
 	}
 	versionPath := gatewayPath
-	if parsedBase != nil && parsedBase.Hostname() == "agents.api.agora.io" {
+	if parsedBase != nil && isProductionHost(parsedBase.Hostname()) {
 		versionPath = productionPath
 	}
 	t := &transport{versionPath: versionPath, appID: appID, baseURL: base, originErr: originErr, options: o, caller: internal.NewCaller(&internal.CallerParams{Client: o.HTTPClient, MaxAttempts: o.MaxAttempts})}

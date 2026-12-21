@@ -197,6 +197,8 @@ Tavus, Protoface, and LemonSlice use the generic wire configuration with provide
 
 ## CN Vendors (`agentkit/cn/vendors`)
 
+The v3 API isn't available in mainland China yet, so use SDK v2.21 there.
+
 Use with `agentkit/cn.Agent`. CN LLM constructors share `OpenAIOptions` shape and require `APIKey`, `Model`, and `BaseURL`.
 
 ### CN LLM

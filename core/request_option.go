@@ -21,7 +21,11 @@ type RequestOption interface {
 // This type is primarily used by the generated code and is not meant
 // to be used directly; use the option package instead.
 type RequestOptions struct {
-	BaseURL            string
+	BaseURL string
+	// Area and ExplicitBaseURL let the v3 client pick its own regional host:
+	// BaseURL can hold a v2 gateway URL that WithArea chose.
+	Area               Area
+	ExplicitBaseURL    string
 	HTTPClient         HTTPClient
 	HTTPHeader         http.Header
 	BodyProperties     map[string]interface{}
@@ -173,6 +177,7 @@ type BaseURLOption struct {
 
 func (b *BaseURLOption) applyRequestOptions(opts *RequestOptions) {
 	opts.BaseURL = b.BaseURL
+	opts.ExplicitBaseURL = b.BaseURL
 }
 
 // HTTPClientOption implements the RequestOption interface.
