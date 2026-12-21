@@ -157,8 +157,10 @@ func (s *AgentSession) Start(ctx context.Context) (string, error)
 
 Starts the agent session. Returns the agent ID assigned by the API.
 
-- **Valid from:** `idle`, `stopped`, `error`
-- **Transitions to:** `starting` -> `running` (success) or `error` (failure)
+- **Valid from:** `idle`, `stopped`, `error`, `stopping`
+- **After an unconfirmed stop:** retrieves the previous session first. If it has ended, the new start proceeds. If it's still active, `Start` returns an error with its ID. If the lookup fails, RTC sessions start anyway, because the API rejects a second agent on the same channel and UID. Phone calls return an error instead of dialing twice.
+- **After a call attempt that timed out:** returns an error instead of redialing, unless the session has an `IdempotencyKey`
+- **Transitions to:** the status the API returns (success) or `error` (failure). A failed restart keeps the previous session ID, so `Stop` still works.
 - **Emits:** `"started"` on success, `"error"` on failure
 - **Validates:** Avatar config and avatar/TTS sample rate match before making the API call
 - **Sends:** `CreateSessionOptions.Name` as the top-level `/join` `name` field (auto-generated as `agent-<unix_timestamp>` when empty)
@@ -172,11 +174,12 @@ Starts the agent session. Returns the agent ID assigned by the API.
 func (s *AgentSession) Stop(ctx context.Context) error
 ```
 
-Stops the running agent.
+Asks the API to stop the session. Stopping is asynchronous, so the status is usually `stopping` when `Stop` returns. Call `GetInfo` to confirm that it's `stopped`.
 
-- **Valid from:** `running`
-- **Transitions to:** `stopping` -> `stopped` (success) or `error` (failure)
-- **Emits:** `"stopped"` on success, `"error"` on failure
+- **Valid from:** any state with a session that hasn't ended, including `error` after a failed stop. Call it again to retry.
+- **Already ended or already stopping:** returns nil
+- **Transitions to:** `stopping` or `stopped` (success), or `error` (failure)
+- **Emits:** `"stopped"` each time `Stop` succeeds, even if the session is still stopping, or `"error"` on failure
 
 ### Say
 

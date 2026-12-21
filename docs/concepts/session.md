@@ -86,14 +86,16 @@ Low-level `NewAgentSession` accepts the same session fields via `AgentSessionOpt
 | `StatusIdle` | `"idle"` | Initial state, ready to start |
 | `StatusStarting` | `"starting"` | `Start()` called, waiting for API response |
 | `StatusRunning` | `"running"` | Agent is active and processing |
-| `StatusStopping` | `"stopping"` | `Stop()` called, waiting for API response |
+| `StatusStopping` | `"stopping"` | The API accepted the stop, but the session hasn't ended yet |
 | `StatusStopped` | `"stopped"` | Agent has stopped (can restart) |
-| `StatusError` | `"error"` | An error occurred (can restart) |
+| `StatusError` | `"error"` | A start or stop failed, or the session failed |
+
+Statuses this SDK version doesn't know are returned as the API sent them. Such a session counts as active: you can stop it but not restart it.
 
 ### Valid Transitions
 
-- `Start()` is valid from: `idle`, `stopped`, `error`
-- `Stop()` is valid from: `running`
+- `Start()` is valid from: `idle`, `stopped`, `error`, `stopping`. After an unconfirmed stop, it first checks that the previous session has ended.
+- `Stop()` is valid whenever the session hasn't ended, including after a failed stop
 - `Say()`, `Interrupt()`, `Update()` are valid from: `running`
 - `GetHistory()`, `GetInfo()` require a valid agent ID (any state after a successful start)
 
@@ -129,7 +131,7 @@ if err != nil {
 }
 ```
 
-Transitions: `running` -> `stopping` -> `stopped` (or `error`).
+Transitions: `running` -> `stopping` or `stopped` (or `error`). Stopping is asynchronous: call `GetInfo` to confirm that the session has ended. If `Stop` fails, call it again.
 
 ### Say
 
@@ -237,7 +239,7 @@ session.On("error", func(data interface{}) {
 | Event | Data Type | Emitted When |
 |---|---|---|
 | `"started"` | `map[string]string{"agent_id": "..."}` | `Start()` succeeds |
-| `"stopped"` | `map[string]string{"agent_id": "..."}` | `Stop()` succeeds |
+| `"stopped"` | `map[string]string{"agent_id": "..."}` | `Stop()` succeeds, even if the session is still stopping |
 | `"error"` | `error` | Any API call fails during Start or Stop |
 
 Event handlers run synchronously in the calling goroutine. Panics in handlers are recovered and silently discarded. Register handlers before calling `Start()`.

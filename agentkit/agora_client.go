@@ -2,7 +2,6 @@ package agentkit
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strings"
 
@@ -187,8 +186,9 @@ func (c *appCredentialsHTTPClient) Do(req *http.Request) (*http.Response, error)
 // button). Create a client with the same credentials used to start the agent and
 // call this method.
 //
-// If the agent has already stopped (e.g., timed out or crashed), StopAgent
-// returns nil rather than an error.
+// If the agent has already stopped (e.g., timed out or crashed) or is already
+// stopping, StopAgent returns nil rather than an error. Stopping is
+// asynchronous: retrieve the session to confirm that it has ended.
 //
 //	c := agentkit.NewAgoraClient(agentkit.AgoraClientOptions{
 //	    Area:           option.AreaUS,
@@ -201,9 +201,8 @@ func (c *appCredentialsHTTPClient) Do(req *http.Request) (*http.Response, error)
 func (c *AgoraClient) StopAgent(ctx context.Context, agentID string) error {
 	_, err := c.Sessions.Stop(ctx, agentID)
 	if err != nil {
-		var apiErr *core.APIError
-		if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
-			return nil // Agent already stopped — treat as success
+		if _, settled := stopErrorStatus(err); settled {
+			return nil
 		}
 		return err
 	}

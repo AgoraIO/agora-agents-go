@@ -12,7 +12,6 @@ import (
 
 	Agora "github.com/AgoraIO/agora-agents-go/v3"
 	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
-	"github.com/AgoraIO/agora-agents-go/v3/core"
 	"github.com/AgoraIO/agora-agents-go/v3/option"
 	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
@@ -727,7 +726,7 @@ func TestSavedAgentCreateSessionUsesV3SessionLifecycle(t *testing.T) {
 	if err != nil || info.GetAgentSessionID() == nil || *info.GetAgentSessionID() != "sess1" || info.GetAgentID() != nil || info.GetStatus() == nil || string(*info.GetStatus()) != "running" || session.Status() != StatusRunning {
 		t.Fatalf("session info: %#v err=%v", info, err)
 	}
-	if err := session.Stop(context.Background()); err != nil || session.Status() != StatusStopped || calls != 3 {
+	if err := session.Stop(context.Background()); err != nil || session.Status() != StatusStopping || calls != 3 {
 		t.Fatalf("session stop: status=%q err=%v calls=%d", session.Status(), err, calls)
 	}
 	if _, err := session.Start(context.Background()); err == nil || calls != 3 {
@@ -894,34 +893,6 @@ func TestAgentConfigWithSecretRefStartsEphemeralV3Session(t *testing.T) {
 	}
 }
 
-func TestV3SessionCanStopStartingAndPropagatesStopErrors(t *testing.T) {
-	for _, tc := range []struct {
-		code   int
-		reason string
-		status AgentSessionLifecycle
-	}{{404, "TaskNotFound", StatusError}, {409, "TaskNotRunning", StatusStopped}, {409, "TaskConflict", StatusStopping}} {
-		t.Run(tc.reason, func(t *testing.T) {
-			calls := 0
-			c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", V3: &V3Options{BaseURL: "https://stage.example"}, HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
-				calls++
-				if calls == 1 {
-					return v3Reply(200, `{"agent_session_id":"session1","status":"STARTING","create_ts":1}`, ""), nil
-				}
-				return v3Reply(tc.code, `{"detail":"stop rejected","reason":"`+tc.reason+`"}`, ""), nil
-			})})
-			session := (&SavedAgent{ID: "agent1", client: c}).CreateSession(CreateSessionOptions{Channel: "room", AgentUID: "1001", RemoteUIDs: []string{"1002"}})
-			if _, err := session.Start(context.Background()); err != nil || session.Status() != StatusStarting {
-				t.Fatalf("start state: %q %v", session.Status(), err)
-			}
-			err := session.Stop(context.Background())
-			var apiErr *core.APIError
-			if !errors.As(err, &apiErr) || apiErr.StatusCode != tc.code || calls != 2 || session.Status() != tc.status {
-				t.Fatalf("stop error/state: err=%v status=%q calls=%d", err, session.Status(), calls)
-			}
-		})
-	}
-}
-
 func boolPtrTest(v bool) *bool { return &v }
 
 func TestV3SessionSnapshotsOptionsAndRejectsCN(t *testing.T) {
@@ -1067,7 +1038,7 @@ func TestSessionInfoCannotOverwriteCompletedStopOrRestart(t *testing.T) {
 					return v3Reply(200, fmt.Sprintf(`{"agent_session_id":"first","status":%q}`, status), ""), nil
 				}
 				if strings.HasSuffix(r.URL.Path, ":stop") {
-					return v3Reply(200, `{}`, ""), nil
+					return v3Reply(200, `{"agent_session_id":"first","status":"stopped"}`, ""), nil
 				}
 				starts++
 				id := "first"
@@ -1116,7 +1087,7 @@ func TestRestartDoesNotControlPreviousSessionWhileAwaitingIdentity(t *testing.T)
 		}
 		if strings.HasSuffix(r.URL.Path, ":stop") {
 			stops++
-			return v3Reply(200, `{}`, ""), nil
+			return v3Reply(200, `{"agent_session_id":"first","status":"stopped"}`, ""), nil
 		}
 		starts++
 		id := "first"
@@ -1171,7 +1142,7 @@ func TestInfoDuringStopCannotSupersedeWriteAndConflictCanBePolled(t *testing.T) 
 					if conflict {
 						return v3Reply(409, `{"reason":"TaskConflict"}`, ""), nil
 					}
-					return v3Reply(200, `{}`, ""), nil
+					return v3Reply(200, `{"agent_session_id":"s","status":"stopped"}`, ""), nil
 				}
 				return v3Reply(200, `{"agent_session_id":"s","status":"RUNNING","create_ts":1}`, ""), nil
 			})})
@@ -1197,7 +1168,7 @@ func TestInfoDuringStopCannotSupersedeWriteAndConflictCanBePolled(t *testing.T) 
 			close(releaseStop)
 			err := <-stopDone
 			if conflict {
-				if err == nil || session.Status() != StatusStopping {
+				if err != nil || session.Status() != StatusStopping {
 					t.Fatalf("conflict state: %v %s", err, session.Status())
 				}
 			} else if err != nil || session.Status() != StatusStopped {

@@ -343,7 +343,7 @@ func TestUnkeyedPlatformSessionRefreshesGeneratedToken(t *testing.T) {
 	if _, err := session.Start(context.Background()); err != nil || tokens[0] == "old-generated" {
 		t.Fatal(tokens, err)
 	}
-	session.status = StatusStopped
+	session.status, session.v3Ended = StatusStopped, true
 	fail = true
 	if _, err := session.Start(context.Background()); err == nil {
 		t.Fatal("expected failure")
