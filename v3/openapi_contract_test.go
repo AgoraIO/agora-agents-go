@@ -159,6 +159,9 @@ func TestHandwrittenResourcesMatchOpenAPISnapshot(t *testing.T) {
 	if _, nested := mllmProps["turn_detection"]; nested {
 		t.Fatal("Mllm must not nest turn_detection")
 	}
+	if _, hasEnum := mllmProps["vendor"].(map[string]any)["enum"]; hasEnum {
+		t.Fatal("Mllm.vendor must be an extensible string without a closed enum")
+	}
 	if _, ok := mllmProps["headers"]; !ok {
 		t.Fatal("Mllm must declare headers")
 	}

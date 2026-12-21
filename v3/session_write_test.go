@@ -656,3 +656,85 @@ func TestTransportUIDChannelAnd72hLimits(t *testing.T) {
 		t.Fatalf("valid telephony transfer rejected: %v", err)
 	}
 }
+
+func TestMLLMVendorIsExtensibleString(t *testing.T) {
+	calls := 0
+	client := NewClient("app", option.WithBaseURL("https://agents.api.agora.io"), option.WithHTTPClient(httpFunc(func(r *http.Request) (*http.Response, error) {
+		calls++
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		if calls == 1 {
+			mllm := body["agent"].(map[string]any)["pipeline"].(map[string]any)["mllm"].(map[string]any)
+			if mllm["vendor"] != "rime" || mllm["url"] != "wss://prism.api.rime.ai/v1/realtime" {
+				t.Fatalf("unexpected ephemeral mllm: %#v", mllm)
+			}
+			return reply(201, `{"agent_session_id":"s1","status":"running","create_ts":1,"stop_ts":null,"failure":null}`, nil), nil
+		}
+		mllm := body["pipeline"].(map[string]any)["mllm"].(map[string]any)
+		if mllm["vendor"] != "soniox" || mllm["model"] != "omnio-v1" {
+			t.Fatalf("unexpected saved mllm: %#v", mllm)
+		}
+		return reply(201, `{"agent_id":"a1","agent_name":"Soniox Agent","create_ts":1,"update_ts":1,"pipeline":{"mode":"realtime","mllm":{"vendor":"soniox","model":"omnio-v1","credential":{"mode":"byok"}}}}`, http.Header{"ETag": {`"1"`}}), nil
+	})))
+
+	rimePipe, err := RealtimePipeline{
+		MLLM: Mllm{
+			Vendor:     "rime",
+			URL:        "wss://prism.api.rime.ai/v1/realtime",
+			Credential: &Credential{Mode: "byok", Fields: map[string]string{"api_key": "rime-inline-key"}},
+			Params:     map[string]any{"voice": "aurora"},
+		},
+		TurnDetection: RealtimeServerVad{},
+	}.ToPipeline()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instructions := "Help the caller."
+	if _, err := client.Sessions.StartEphemeral(context.Background(), SessionStartEphemeralRequest{
+		Agent:     EphemeralAgent{Instructions: &instructions, Pipeline: rimePipe},
+		Transport: SessionTransport{Type: "rtc", Channel: "support", UID: "1002", SubscribeUIDs: []string{"1001"}},
+	}); err != nil {
+		t.Fatalf("extensible ephemeral mllm vendor rejected: %v", err)
+	}
+
+	sonioxPipe, err := RealtimePipeline{
+		MLLM: Mllm{
+			Vendor:     "soniox",
+			Model:      "omnio-v1",
+			URL:        "wss://interactions-rt.soniox.com/v1/interactions-websocket",
+			Credential: &Credential{Mode: "byok", Fields: map[string]string{"custom_token": "$secrets.prod.soniox"}},
+		},
+	}.ToPipeline()
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err := client.Agents.Create(context.Background(), AgentCreate{AgentName: "Soniox Agent", Pipeline: sonioxPipe})
+	if err != nil {
+		t.Fatalf("extensible saved mllm vendor rejected: %v", err)
+	}
+	var resolvedPipe Pipeline
+	if err := json.Unmarshal(created.Body.Pipeline, &resolvedPipe); err != nil {
+		t.Fatalf("unmarshal resolved pipeline: %v", err)
+	}
+	if resolvedPipe.MLLM["vendor"] != "soniox" {
+		t.Fatalf("unexpected resolved mllm: %#v", resolvedPipe)
+	}
+
+	for _, blank := range []string{"", "   "} {
+		badPipe := &Pipeline{
+			Mode: "realtime",
+			MLLM: map[string]any{
+				"vendor":     blank,
+				"credential": map[string]any{"mode": "byok", "fields": map[string]any{"api_key": "$secrets.prod.key"}},
+			},
+		}
+		if _, err := client.Agents.Create(context.Background(), AgentCreate{AgentName: "Blank", Pipeline: badPipe}); !errors.Is(err, ErrValidation) {
+			t.Fatalf("blank vendor %q should fail validation, got %v", blank, err)
+		}
+	}
+	if calls != 2 {
+		t.Fatalf("expected 2 HTTP calls, got %d", calls)
+	}
+}

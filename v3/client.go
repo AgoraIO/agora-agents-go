@@ -1320,10 +1320,18 @@ func validateCreatePipeline(p *Pipeline, saved bool) error {
 	return nil
 }
 
-func validateMLLMStage(mllm map[string]any, saved bool) error {
-	switch mllm["vendor"] {
+func isKnownGAMLLMVendor(vendor string) bool {
+	switch vendor {
 	case "openai", "azure", "gemini", "vertexai", "openai_gpt_live", "xai":
+		return true
 	default:
+		return false
+	}
+}
+
+func validateMLLMStage(mllm map[string]any, saved bool) error {
+	vendor, ok := mllm["vendor"].(string)
+	if !ok || strings.TrimSpace(vendor) == "" {
 		return invalid("v3: invalid MLLM vendor")
 	}
 	var cred struct {
@@ -1331,8 +1339,19 @@ func validateMLLMStage(mllm map[string]any, saved bool) error {
 		Fields map[string]string
 	}
 	b, err := json.Marshal(mllm["credential"])
-	if err != nil || json.Unmarshal(b, &cred) != nil || cred.Mode != "byok" || len(cred.Fields) != 1 || (cred.Fields["api_key"] == "" && (mllm["vendor"] != "vertexai" || cred.Fields["adc_credentials_string"] == "")) {
+	if err != nil || json.Unmarshal(b, &cred) != nil || cred.Mode != "byok" || len(cred.Fields) == 0 {
 		return invalid("v3: invalid MLLM credential")
+	}
+	if isKnownGAMLLMVendor(vendor) {
+		if len(cred.Fields) != 1 || (cred.Fields["api_key"] == "" && (vendor != "vertexai" || cred.Fields["adc_credentials_string"] == "")) {
+			return invalid("v3: invalid MLLM credential")
+		}
+	} else {
+		for _, v := range cred.Fields {
+			if v == "" {
+				return invalid("v3: invalid MLLM credential")
+			}
+		}
 	}
 	if saved {
 		for _, v := range cred.Fields {
@@ -1342,12 +1361,12 @@ func validateMLLMStage(mllm map[string]any, saved bool) error {
 		}
 	}
 	endpoint, _ := mllm["url"].(string)
-	if endpoint == "" && mllm["vendor"] == "azure" {
+	if endpoint == "" && vendor == "azure" {
 		return invalid("v3: Azure requires a realtime endpoint")
 	}
 	if endpoint != "" {
 		u, err := url.Parse(endpoint)
-		if mllm["vendor"] == "gemini" || mllm["vendor"] == "vertexai" || err != nil || u.Scheme != "wss" || u.Hostname() == "" || u.User != nil || (u.Port() != "" && u.Port() != "443") {
+		if vendor == "gemini" || vendor == "vertexai" || err != nil || u.Scheme != "wss" || u.Hostname() == "" || u.User != nil || (u.Port() != "" && u.Port() != "443") {
 			return invalid("v3: invalid realtime endpoint")
 		}
 	}
