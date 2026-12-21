@@ -22,7 +22,7 @@ Use `NewAgent(client, opts...)` for constructor options, or chain methods on an 
 
 ## Tool configuration
 
-Pass inline function tools and MCP servers to the LLM or realtime vendor. AgentKit sends them with the model. The platform enables client signaling automatically. The v3 API has no selective attention locking (SAL) yet, so an agent that sets it can't be started or saved.
+Pass inline function tools and MCP servers to the LLM or realtime vendor. AgentKit sends them with the model. Function tool names can contain only letters and digits, such as `getWeather`, and each tool needs a description. See the [upgrade guide](./v3-preview.md) for all the rules. The platform enables client signaling automatically. The v3 API has no selective attention locking (SAL) yet, so an agent that sets it can't be started or saved.
 
 ## Silence handling
 

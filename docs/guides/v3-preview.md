@@ -77,7 +77,15 @@ Use `WithMllm` with a single realtime vendor. AgentKit sets `pipeline.mode` to `
 
 Gemini 4 Live and Gemini Live Translate are [early access](./preview-endpoint.md): use them in ephemeral RTC sessions. To use an assigned gateway, set `V3Options.BaseURL` on a separate client or set `AGORA_AGENTS_V3_BASE_URL` for the process. The client option takes precedence. Use an origin without a path. The production origin `https://agents.api.agora.io` uses `/v1/projects/{appid}`. Other origins use the gateway path `/conversational-ai/v1/projects/{appid}`. Selecting a model never changes the gateway.
 
-Define function tools and MCP servers directly on the model. Remove the old advanced-feature and tool switches. A session update can replace `agent.overrides.pipeline.mllm.messages` or `params`. Send the complete replacement for each field. To change model, credentials, endpoint, Vertex project or location, or translation settings, start a new session.
+Define function tools and MCP servers directly on the model. Remove the old advanced-feature and tool switches.
+
+V3 checks function tools more strictly than v2, and rejects the agent or session if one doesn't pass:
+
+- **Name:** letters and digits only, starting with a letter, up to 64 characters. Rename a tool such as `get_weather` to `getWeather`, and update any prompt that mentions the old name. A name can't start with `mcp`.
+- **Description:** required.
+- **Server URL:** must start with `https://`.
+
+A session update can replace `agent.overrides.pipeline.mllm.messages` or `params`. Send the complete replacement for each field. To change model, credentials, endpoint, Vertex project or location, or translation settings, start a new session.
 
 Audit preset and pipeline IDs, speech controls, history and turn retrieval before switching.
 

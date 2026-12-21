@@ -61,7 +61,7 @@ The SDK now uses the Conversational AI v3 API, with saved agents, secrets, phone
 - `WithMllmDirectAudio`, which streamed the caller's audio straight to the speech-to-speech model. The v3 API has no field for it yet.
 - `WithGreetingAudioURL`. Greetings are text only.
 - `WithParameters` and the remaining `SessionParams` options. The data channel is always RTM.
-- `WithAdvancedFeatures` and `WithTools`. Set `Tools` and `McpServers` on the vendor.
+- `WithAdvancedFeatures` and `WithTools`. Set `Tools` and `McpServers` on the vendor. Function tool names now allow only letters and digits (`get_weather` → `getWeather`), and each function tool needs a description and an `https://` URL.
 - Selective attention locking and AI Studio pipelines. `WithSalConfig` and `WithPipelineID` still compile, but starting or saving the agent returns `ErrUnsupportedField`.
 - The accessors and types for removed settings, such as `Agent.Labels()`, `InterruptionConfig` and `GeofenceConfig`.
 - Preview endpoint helpers: `PreviewAPIBaseURL`, `ApplyPreviewShape`, `PreviewFeatureGeminiLive`, `PreviewFeatureLiveModels` and `AgoraClient.PreviewRequestOptions`. Early access providers now use the standard v3 endpoint.
