@@ -15,7 +15,7 @@ import (
 	Agora "github.com/AgoraIO/agora-agents-go/v3"
 	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
 	"github.com/AgoraIO/agora-agents-go/v3/option"
-	"github.com/AgoraIO/agora-agents-go/v3/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 // Wire-shape expectations are copied from the TypeScript suite so the three
@@ -332,7 +332,7 @@ func TestV3SessionPreservesConfiguredHeaders(t *testing.T) {
 	rec := &recordingClient{}
 	custom := make(http.Header)
 	custom.Set("x-custom", "kept")
-	client := v3.NewClient("app", option.WithHTTPClient(rec), option.WithHTTPHeader(custom))
+	client := platform.NewClient("app", option.WithHTTPClient(rec), option.WithHTTPHeader(custom))
 	if _, err := client.Sessions.Stop(context.Background(), "agent-1"); err != nil {
 		t.Fatal(err)
 	}

@@ -6,7 +6,7 @@ changelog.md
 
 # Wrapper layer - custom code that should not be overwritten
 agentkit/
-v3/
+platform/
 client/client.go
 agents/start_map.go
 

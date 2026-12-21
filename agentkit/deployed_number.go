@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/AgoraIO/agora-agents-go/v3/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 type AssignNumberOptions struct {
@@ -19,28 +19,28 @@ type AssignNumberOptions struct {
 	MaxCallDurationSeconds *int
 	MaxSilenceDurationMs   *int
 	TransferEnabled        *bool
-	Transfer               []v3.TransferRule
+	Transfer               []platform.TransferRule
 }
 
 // ListNumbers scans this project's number pages for inbound assignments to d.ID.
 // The v3 list endpoint has no agent filter, so the scan cost grows with the
 // project's total number count. It does not make per-number GET requests.
-func (d *SavedAgent) ListNumbers(ctx context.Context) ([]v3.Number, error) {
+func (d *SavedAgent) ListNumbers(ctx context.Context) ([]platform.Number, error) {
 	if d == nil || d.client == nil || d.ID == "" {
 		return nil, invalidV3("agentkit: saved agent with ID and client is required")
 	}
-	out := []v3.Number{}
+	out := []platform.Number{}
 	cursor := ""
 	seen := map[string]bool{}
 	for {
-		page, err := d.client.Numbers.List(ctx, v3.ListOptions{Limit: 100, Cursor: cursor})
+		page, err := d.client.Numbers.List(ctx, platform.ListOptions{Limit: 100, Cursor: cursor})
 		if err != nil {
 			return nil, err
 		}
 		for _, number := range page.Body.Data.List {
 			assigned, err := inboundAgentID(number.Inbound)
 			if err != nil {
-				return nil, v3.ContractViolation(page, fmt.Errorf("invalid inbound value for number %s: %w", number.NumberID, err))
+				return nil, platform.ContractViolation(page, fmt.Errorf("invalid inbound value for number %s: %w", number.NumberID, err))
 			}
 			if assigned == d.ID {
 				out = append(out, number)
@@ -59,7 +59,7 @@ func (d *SavedAgent) ListNumbers(ctx context.Context) ([]v3.Number, error) {
 
 // AssignNumber resolves either a number ID or its E.164 value in this project,
 // then binds its inbound agent_id with If-Match. A number must already exist.
-func (d *SavedAgent) AssignNumber(ctx context.Context, number any, opts AssignNumberOptions) (*v3.Number, error) {
+func (d *SavedAgent) AssignNumber(ctx context.Context, number any, opts AssignNumberOptions) (*platform.Number, error) {
 	if opts.MaxCallDurationMS != nil && opts.MaxCallDurationSeconds != nil {
 		return nil, invalidV3("agentkit: specify either MaxCallDurationMS or MaxCallDurationSeconds, not both")
 	}
@@ -106,7 +106,7 @@ func (d *SavedAgent) AssignNumber(ctx context.Context, number any, opts AssignNu
 	if enabled, _ := policy["transfer_enabled"].(bool); enabled {
 		var ruleCount int
 		switch rules := policy["transfer"].(type) {
-		case []v3.TransferRule:
+		case []platform.TransferRule:
 			ruleCount = len(rules)
 		case []any:
 			ruleCount = len(rules)
@@ -139,11 +139,11 @@ func inboundAgentID(raw json.RawMessage) (string, error) {
 	return *assigned, nil
 }
 
-func (d *SavedAgent) UnassignNumber(ctx context.Context, number any) (*v3.Number, error) {
+func (d *SavedAgent) UnassignNumber(ctx context.Context, number any) (*platform.Number, error) {
 	return d.setNumber(ctx, number, nil, nil)
 }
 
-func (d *SavedAgent) setNumber(ctx context.Context, number any, agent any, policy map[string]any) (*v3.Number, error) {
+func (d *SavedAgent) setNumber(ctx context.Context, number any, agent any, policy map[string]any) (*platform.Number, error) {
 	current, err := d.resolveNumber(ctx, number)
 	if err != nil {
 		return nil, err
@@ -152,11 +152,11 @@ func (d *SavedAgent) setNumber(ctx context.Context, number any, agent any, polic
 		if agent == nil {
 			assigned, parseErr := inboundAgentID(current.Body.Inbound)
 			if parseErr != nil {
-				return nil, v3.ContractViolation(current, fmt.Errorf("invalid inbound value for number %s: %w", current.Body.NumberID, parseErr))
+				return nil, platform.ContractViolation(current, fmt.Errorf("invalid inbound value for number %s: %w", current.Body.NumberID, parseErr))
 			}
 			if assigned != "" && assigned != d.ID {
-				return nil, errors.Join(ErrPreconditionFailed, &v3.PreconditionFailedError{
-					Cause: &v3.APIError{
+				return nil, errors.Join(ErrPreconditionFailed, &platform.PreconditionFailedError{
+					Cause: &platform.APIError{
 						StatusCode: http.StatusPreconditionFailed,
 						Reason:     "PreconditionFailed",
 						Detail:     fmt.Sprintf("number %s is assigned to agent %s, not %s", current.Body.NumberID, assigned, d.ID),
@@ -169,13 +169,13 @@ func (d *SavedAgent) setNumber(ctx context.Context, number any, agent any, polic
 			inbound["call_policy"] = policy
 		}
 		if strings.TrimSpace(current.ETag) == "" {
-			return nil, v3.ContractViolation(current, errors.New("number response has no ETag"))
+			return nil, platform.ContractViolation(current, errors.New("number response has no ETag"))
 		}
-		r, err := d.client.Numbers.Update(ctx, current.Body.NumberID, current.ETag, v3.NumberPatch{"inbound": inbound})
+		r, err := d.client.Numbers.Update(ctx, current.Body.NumberID, current.ETag, platform.NumberPatch{"inbound": inbound})
 		if err == nil {
 			return &r.Body, nil
 		}
-		var conflict *v3.PreconditionFailedError
+		var conflict *platform.PreconditionFailedError
 		if !errors.As(err, &conflict) || attempt == 1 {
 			return nil, translatePrecondition(err)
 		}
@@ -187,14 +187,14 @@ func (d *SavedAgent) setNumber(ctx context.Context, number any, agent any, polic
 	return nil, errors.New("agentkit: number update failed")
 }
 
-func (d *SavedAgent) resolveNumber(ctx context.Context, number any) (*v3.Response[v3.Number], error) {
+func (d *SavedAgent) resolveNumber(ctx context.Context, number any) (*platform.Response[platform.Number], error) {
 	var input string
 	switch n := number.(type) {
 	case string:
 		input = n
-	case v3.Number:
+	case platform.Number:
 		input = n.NumberID
-	case *v3.Number:
+	case *platform.Number:
 		if n != nil {
 			input = n.NumberID
 		}
@@ -216,7 +216,7 @@ func (d *SavedAgent) resolveNumber(ctx context.Context, number any) (*v3.Respons
 	cursor := ""
 	seen := map[string]bool{}
 	for {
-		page, err := d.client.Numbers.List(ctx, v3.ListOptions{Limit: 100, Cursor: cursor})
+		page, err := d.client.Numbers.List(ctx, platform.ListOptions{Limit: 100, Cursor: cursor})
 		if err != nil {
 			return nil, err
 		}
@@ -248,13 +248,13 @@ func normalizeNumber(s string) string {
 // nextCursorProblem reports a has_more page whose next cursor is missing or
 // already seen: following it would stop early or loop, so it is an API
 // contract violation.
-func nextCursorProblem[T any](page *v3.Response[v3.Page[T]], seen map[string]bool) error {
+func nextCursorProblem[T any](page *platform.Response[platform.Page[T]], seen map[string]bool) error {
 	next := page.Body.NextCursor
 	if next == nil || *next == "" {
-		return v3.ContractViolation(page, errors.New("number page has more results but no next cursor"))
+		return platform.ContractViolation(page, errors.New("number page has more results but no next cursor"))
 	}
 	if seen[*next] {
-		return v3.ContractViolation(page, fmt.Errorf("number page repeated next cursor %q", *next))
+		return platform.ContractViolation(page, fmt.Errorf("number page repeated next cursor %q", *next))
 	}
 	return nil
 }

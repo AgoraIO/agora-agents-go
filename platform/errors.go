@@ -1,4 +1,4 @@
-package v3
+package platform
 
 import (
 	"bytes"
@@ -19,11 +19,11 @@ import (
 // timeout, and ErrPreconditionFailed additionally matches 412 API errors.
 //
 //	switch {
-//	case errors.Is(err, v3.ErrValidation):    // fix the input; nothing was sent
-//	case errors.Is(err, v3.ErrConfiguration): // fix the client setup
-//	case errors.Is(err, v3.ErrTimeout):       // retry with a longer deadline
-//	case errors.Is(err, v3.ErrConnection):    // network failure; maybe retry
-//	case errors.Is(err, v3.ErrAPI):           // inspect *v3.APIError
+//	case errors.Is(err, platform.ErrValidation):    // fix the input; nothing was sent
+//	case errors.Is(err, platform.ErrConfiguration): // fix the client setup
+//	case errors.Is(err, platform.ErrTimeout):       // retry with a longer deadline
+//	case errors.Is(err, platform.ErrConnection):    // network failure; maybe retry
+//	case errors.Is(err, platform.ErrAPI):           // inspect *platform.APIError
 //	}
 var (
 	// ErrValidation matches input rejected locally before any HTTP request.
@@ -46,7 +46,7 @@ var (
 )
 
 // Error is implemented by every categorized error returned by v3 operations
-// and by AgentKit paths that call v3. Use errors.As with a v3.Error target to
+// and by AgentKit paths that call v3. Use errors.As with a platform.Error target to
 // catch any of them.
 type Error interface {
 	error
@@ -290,7 +290,7 @@ func (e *APIError) IsHistoryDisabled() bool {
 }
 
 // PreconditionFailedError reports a 412 response. Cause is the *APIError, so
-// errors.As matches *v3.APIError and *core.APIError through it. Conditional
+// errors.As matches *platform.APIError and *core.APIError through it. Conditional
 // writes can reload the current resource with Latest. It matches
 // ErrPreconditionFailed and ErrAPI.
 type PreconditionFailedError struct {

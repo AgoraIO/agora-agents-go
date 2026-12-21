@@ -14,7 +14,7 @@ import (
 	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
 	"github.com/AgoraIO/agora-agents-go/v3/core"
 	"github.com/AgoraIO/agora-agents-go/v3/option"
-	"github.com/AgoraIO/agora-agents-go/v3/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 type v3HTTPFunc func(*http.Request) (*http.Response, error)
@@ -127,7 +127,7 @@ func TestAssignUnassignNumberRetriesOneConflict(t *testing.T) {
 	if _, err := d.AssignNumber(context.Background(), "+1 (202) 555-0123", AssignNumberOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.UnassignNumber(context.Background(), v3.Number{NumberID: "n1"}); err != nil {
+	if _, err := d.UnassignNumber(context.Background(), platform.Number{NumberID: "n1"}); err != nil {
 		t.Fatal(err)
 	}
 	if calls != 7 {
@@ -375,7 +375,7 @@ func TestSaveUnicodeDescriptionsAndEmptyMessages(t *testing.T) {
 				calls++
 				var body struct {
 					Instructions *string                       `json:"instructions"`
-					Messages     []v3.Message                  `json:"messages"`
+					Messages     []platform.Message            `json:"messages"`
 					Variables    map[string]VariableDefinition `json:"variables"`
 				}
 				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -447,15 +447,15 @@ func TestManagedProviderOmitsURLsButBYOKRetainsThem(t *testing.T) {
 
 func TestSavedAgentDataIsDetached(t *testing.T) {
 	instructions := "Support"
-	agent := v3.Agent{
+	agent := platform.Agent{
 		Instructions: &instructions,
-		Messages:     []v3.Message{{Role: "user", Content: "Hi"}},
+		Messages:     []platform.Message{{Role: "user", Content: "Hi"}},
 		Pipeline:     json.RawMessage(`{"mode":"cascaded"}`),
 		Greeting:     json.RawMessage(`{"text":"Hello"}`),
 		FillerWords:  json.RawMessage(`{"enabled":false}`),
-		Variables:    map[string]v3.VariableDefinition{"priority": {Type: "str", Options: []any{"low", "high"}}},
+		Variables:    map[string]platform.VariableDefinition{"priority": {Type: "str", Options: []any{"low", "high"}}},
 	}
-	saved := newSavedAgent(&AgoraClient{}, &v3.Response[v3.Agent]{Body: agent})
+	saved := newSavedAgent(&AgoraClient{}, &platform.Response[platform.Agent]{Body: agent})
 	data := saved.Data()
 	*data.Instructions = "Changed"
 	data.Messages[0].Content = "Changed"
@@ -748,7 +748,7 @@ func TestAgentSessionUpdateUsesLimitedV3Patch(t *testing.T) {
 		if r.Method != http.MethodPatch || !strings.HasSuffix(r.URL.Path, "/sessions/0123456789abcdef0123456789abcdef") {
 			t.Fatalf("update: %s %s", r.Method, r.URL.Path)
 		}
-		var body v3.SessionPatch
+		var body platform.SessionPatch
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Fatal(err)
 		}
@@ -1271,7 +1271,7 @@ func TestAppCredentialsSignSessionsAndAgentsAndPreserveExplicitTokens(t *testing
 	if _, err := client.Sessions.Get(context.Background(), "running"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := client.Sessions.Start(context.Background(), v3.SessionStartRequest{AgentID: "saved", Transport: v3.SessionTransport{Type: "rtc", Channel: "room", SubscribeUIDs: []string{"2"}}}, v3.SessionWriteOptions{ConvoAIToken: "per-call-token"}); err != nil {
+	if _, err := client.Sessions.Start(context.Background(), platform.SessionStartRequest{AgentID: "saved", Transport: platform.SessionTransport{Type: "rtc", Channel: "room", SubscribeUIDs: []string{"2"}}}, platform.SessionWriteOptions{ConvoAIToken: "per-call-token"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := client.Agents.Get(context.Background(), "saved"); err != nil {
@@ -1292,7 +1292,7 @@ func TestTokenOnlyPublicClientRejectsOtherSchemesAcrossResources(t *testing.T) {
 	} {
 		calls := 0
 		transport := v3HTTPFunc(func(*http.Request) (*http.Response, error) { calls++; return v3Reply(200, `{}`, ""), nil })
-		preview := v3.NewClient("app", append(opts, option.WithHTTPClient(transport))...)
+		preview := platform.NewClient("app", append(opts, option.WithHTTPClient(transport))...)
 		if _, err := preview.Agents.Get(context.Background(), "id"); err == nil {
 			t.Error("preview resource accepted non-Agora auth")
 		}
@@ -1377,7 +1377,7 @@ func TestBlankV3BaseURLUsesV3OriginNotAreaGateway(t *testing.T) {
 				host = r.URL.Host
 				return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"data":{"count":0,"list":[]},"has_more":false}`))}, nil
 			})})
-			if _, err := c.Agents.List(context.Background(), v3.ListOptions{}); err != nil {
+			if _, err := c.Agents.List(context.Background(), platform.ListOptions{}); err != nil {
 				t.Fatal(err)
 			}
 			if host != tc.wantHost {
@@ -1430,12 +1430,12 @@ func TestAssignNumberMaxCallDurationMSConversionAndTransfer(t *testing.T) {
 	if _, err := saved.AssignNumber(context.Background(), "n1", AssignNumberOptions{
 		MaxCallDurationMS:      Int(10000),
 		MaxCallDurationSeconds: Int(10),
-	}); !errors.Is(err, v3.ErrValidation) {
+	}); !errors.Is(err, platform.ErrValidation) {
 		t.Fatalf("conflicting duration units should fail locally: %v", err)
 	}
 	if _, err := saved.AssignNumber(context.Background(), "n1", AssignNumberOptions{
 		TransferEnabled: Bool(true),
-	}); !errors.Is(err, v3.ErrValidation) {
+	}); !errors.Is(err, platform.ErrValidation) {
 		t.Fatalf("transfer_enabled without rules should fail locally: %v", err)
 	}
 }

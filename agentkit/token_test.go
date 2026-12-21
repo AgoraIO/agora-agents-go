@@ -13,7 +13,7 @@ import (
 	Agora "github.com/AgoraIO/agora-agents-go/v3"
 	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
 	"github.com/AgoraIO/agora-agents-go/v3/option"
-	"github.com/AgoraIO/agora-agents-go/v3/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 func assertConvoAIToken(t *testing.T, value, appID, certificate, channel, account string, tokenTTL, privilegeTTL uint32) {
@@ -92,7 +92,7 @@ func TestPlatformSessionAuthorizationContainsConvoAIService(t *testing.T) {
 		}
 		token := strings.TrimSuffix(strings.TrimPrefix(auth, `agora token="`), `"`)
 		if r.Method == http.MethodPost && !strings.HasSuffix(r.URL.Path, ":stop") {
-			var body v3.SessionStartRequest
+			var body platform.SessionStartRequest
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Transport.Token != token {
 				t.Fatal("expected the combined token")
 			}
@@ -106,7 +106,7 @@ func TestPlatformSessionAuthorizationContainsConvoAIService(t *testing.T) {
 		return v3Reply(200, `{"agent_session_id":"session","status":"RUNNING"}`, ""), nil
 	})})
 	ctx := context.Background()
-	if _, err := client.Sessions.List(ctx, v3.SessionListOptions{}); err != nil {
+	if _, err := client.Sessions.List(ctx, platform.SessionListOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	saved := (&SavedAgent{ID: "saved", client: client}).CreateSession(CreateSessionOptions{Channel: "room", AgentUID: "1", RemoteUIDs: []string{"2"}})
@@ -140,7 +140,7 @@ func TestPlatformPrebuiltAuthorizationIsPreserved(t *testing.T) {
 		}
 		return v3Reply(200, `{"data":{"list":[],"count":0},"has_more":false}`, ""), nil
 	})})
-	if _, err := client.Sessions.List(context.Background(), v3.SessionListOptions{}); err != nil {
+	if _, err := client.Sessions.List(context.Background(), platform.SessionListOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if requests != 1 {

@@ -266,11 +266,11 @@ Use `session.GetInfo(ctx)` to refresh status and `session.Update(ctx, properties
 
 ## Read conversation history
 
-`session.History(ctx)` calls `GET /sessions/{agent_session_id}/history` for a started v3 session and returns a `*v3.SessionHistory`. Without AgentKit, call `c.Sessions.History(ctx, sessionID)`. Each read returns the current window, oldest message first: replace the previous view instead of appending, because the runtime can merge entries and omit older turns. `Items` is empty, never nil, before the first committed message.
+`session.History(ctx)` calls `GET /sessions/{agent_session_id}/history` for a started v3 session and returns a `*platform.SessionHistory`. Without AgentKit, call `c.Sessions.History(ctx, sessionID)`. Each read returns the current window, oldest message first: replace the previous view instead of appending, because the runtime can merge entries and omit older turns. `Items` is empty, never nil, before the first committed message.
 
 ```go
 history, err := session.History(ctx)
-var apiErr *v3.APIError
+var apiErr *platform.APIError
 switch {
 case errors.As(err, &apiErr) && apiErr.IsHistoryDisabled():
     // the session was started with data_policy.retention "none"
@@ -313,7 +313,7 @@ import (
 
     "github.com/AgoraIO/agora-agents-go/v3/agentkit"
     "github.com/AgoraIO/agora-agents-go/v3/option"
-    "github.com/AgoraIO/agora-agents-go/v3/v3"
+    "github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 func main() {
@@ -323,7 +323,7 @@ func main() {
         Token: os.Getenv("AGORA_REST_TOKEN"),
         V3: &agentkit.V3Options{BaseURL: os.Getenv("AGORA_AGENTS_V3_BASE_URL")},
     })
-    page, err := c.Agents.List(context.Background(), v3.ListOptions{Limit: 10})
+    page, err := c.Agents.List(context.Background(), platform.ListOptions{Limit: 10})
     if err != nil { log.Fatal(err) }
     fmt.Printf("count=%d next=%v request=%s\n", page.Body.Data.Count,
         page.Body.NextCursor, page.RequestID)
@@ -359,9 +359,9 @@ saved, err = saved.Update(ctx, updatedAgentConfig)
 if err != nil { return err }
 ```
 
-`WithVariable` also exists as `agent.WithVariable(name, def)`, returning a new immutable builder. Names match `^[a-z][a-z0-9_]{0,63}$`; types are `str`, `int`, `float`, `bool`, `date`, and `datetime`. `Options`, when provided, must contain 1–100 unique JSON scalar values. Descriptions are limited to 2000 Unicode characters; `Extract: true` requires a nonempty description. The no-error builder methods panic for invalid definitions. `agentkit.GetSavedAgent(ctx, c, id)` loads a handle; `saved.Delete(ctx)` deletes it. `saved.Update(ctx, config)` reuses its ID and name and returns a handle with the fresh ETag. Handles expose `ID`, `Name`, `ETag`, and `Raw` (`*v3.AgentsClient`). Agent creation is not an upsert yet: repeated POSTs can create distinct agents. Agent PATCH uses JSON merge patch with conditional ETags.
+`WithVariable` also exists as `agent.WithVariable(name, def)`, returning a new immutable builder. Names match `^[a-z][a-z0-9_]{0,63}$`; types are `str`, `int`, `float`, `bool`, `date`, and `datetime`. `Options`, when provided, must contain 1–100 unique JSON scalar values. Descriptions are limited to 2000 Unicode characters; `Extract: true` requires a nonempty description. The no-error builder methods panic for invalid definitions. `agentkit.GetSavedAgent(ctx, c, id)` loads a handle; `saved.Delete(ctx)` deletes it. `saved.Update(ctx, config)` reuses its ID and name and returns a handle with the fresh ETag. Handles expose `ID`, `Name`, `ETag`, and `Raw` (`*platform.AgentsClient`). Agent creation is not an upsert yet: repeated POSTs can create distinct agents. Agent PATCH uses JSON merge patch with conditional ETags.
 
-`Save` without an ID POSTs a new agent. Save its returned ID: names are not unique upsert keys and agent POST has no supported idempotency key. `SavedAgent.Update` GETs the current ETag, then PATCHes. It sends recursive `null`s to clear readable stale fields, omitting server-owned IDs, timestamps, and resolved credential metadata. A 412 becomes `ErrPreconditionFailed` joined with the underlying `*v3.PreconditionFailedError`, so `errors.Is(err, v3.ErrPreconditionFailed)` and `errors.As(err, &apiErr)` also match; save does not retry the conflict automatically. See [Errors](#errors).
+`Save` without an ID POSTs a new agent. Save its returned ID: names are not unique upsert keys and agent POST has no supported idempotency key. `SavedAgent.Update` GETs the current ETag, then PATCHes. It sends recursive `null`s to clear readable stale fields, omitting server-owned IDs, timestamps, and resolved credential metadata. A 412 becomes `ErrPreconditionFailed` joined with the underlying `*platform.PreconditionFailedError`, so `errors.Is(err, platform.ErrPreconditionFailed)` and `errors.As(err, &apiErr)` also match; save does not retry the conflict automatically. See [Errors](#errors).
 
 For cascaded saves, an explicit `TurnDetection.Language` is preserved as `pipeline.asr.language`, taking precedence over the ASR vendor language as on v2. Otherwise the ASR vendor language is promoted to the block-level field, and Ares defaults to `en-US`. Without an explicit STT vendor, it uses the existing global `ares` default with managed credentials; endpoint availability remains a backend concern.
 
@@ -400,59 +400,59 @@ Assignment accepts `number_id`, `agentkit.Number`, `*agentkit.Number`, or a form
 
 ## Low-level reference: all 36 operations
 
-Import `github.com/AgoraIO/agora-agents-go/v3/v3`. `agentkit.AgoraClient` already has the App ID. The root `client.NewClient(...)` has no App ID option: use `api.ForAppID(appID)` before calling its resources, or construct `v3.NewClient(appID, opts...)` directly. An empty App ID or resource ID fails locally before HTTP.
+Import `github.com/AgoraIO/agora-agents-go/v3/platform`. `agentkit.AgoraClient` already has the App ID. The root `client.NewClient(...)` has no App ID option: use `api.ForAppID(appID)` before calling its resources, or construct `platform.NewClient(appID, opts...)` directly. An empty App ID or resource ID fails locally before HTTP.
 
-Every method takes `ctx context.Context` first and returns `(*v3.Response[T], error)`. Below are its **exact remaining arguments**, response body `T`, and relevant headers. A `Response[T]` contains `Body`, a detached `Header http.Header` with all response headers, raw `ETag`, `RequestID` (from `Agora-Request-Id`), and `StatusCode`. Use `response.Header.Get("Location")` or `response.Header.Get("Idempotent-Replayed")` to inspect those headers. `ifMatch` must be the literal ETag, including quotes if the server sent them. `""` omits optional header arguments.
+Every method takes `ctx context.Context` first and returns `(*platform.Response[T], error)`. Below are its **exact remaining arguments**, response body `T`, and relevant headers. A `Response[T]` contains `Body`, a detached `Header http.Header` with all response headers, raw `ETag`, `RequestID` (from `Agora-Request-Id`), and `StatusCode`. Use `response.Header.Get("Location")` or `response.Header.Get("Idempotent-Replayed")` to inspect those headers. `ifMatch` must be the literal ETag, including quotes if the server sent them. `""` omits optional header arguments.
 
 | Method after `c` | Arguments after `ctx` | Body `T` | Header/filter note |
 |---|---|---|---|
-| `Agents.Create` | `body v3.AgentCreate` | `v3.Agent` | No idempotency key |
-| `Agents.List` | `opts v3.ListOptions` | `v3.Page[v3.AgentListItem]` | limit, cursor, order |
-| `Agents.Get` | `id string` | `v3.Agent` | `agent_id` |
-| `Agents.Update` | `id, ifMatch string, patch v3.AgentPatch` | `v3.Agent` | Required `If-Match` |
-| `Agents.Delete` | `id string` | `v3.Deleted` | `agent_id` |
-| `Secrets.Create` | `body v3.SecretCreate, idempotencyKey string` | `v3.SecretSet` | Optional `Idempotency-Key` (`""` omits it) |
-| `Secrets.List` | `opts v3.ListOptions` | `v3.Page[v3.SecretSet]` | limit, cursor, order |
-| `Secrets.Get` | `name string` | `v3.SecretSet` | Secret set name |
-| `Secrets.Update` | `name, ifMatch string, body v3.SecretUpdate` | `v3.SecretSet` | Optional `If-Match`; nil values delete keys |
-| `Secrets.Replace` | `name, ifMatch string, body v3.SecretReplace` | `v3.SecretSet` | Required `If-Match` |
-| `Secrets.Delete` | `name, ifMatch string` | `v3.Deleted` | Required `If-Match` |
-| `Secrets.SetKey` | `name, key string, body v3.SecretKeyWrite, opts v3.SecretKeyOptions` | `v3.SecretKey` | Optional `If-Match` and `If-None-Match` |
-| `Secrets.DeleteKey` | `name, key, ifMatch string` | `v3.Deleted` | Optional `If-Match` |
-| `Numbers.Create` | `body v3.NumberCreate, idempotencyKey string` | `v3.Number` | Pass `""`; a nonempty key is rejected |
-| `Numbers.List` | `opts v3.ListOptions` | `v3.Page[v3.NumberListItem]` | limit, cursor, order |
-| `Numbers.Get` | `id string` | `v3.Number` | `number_id` |
-| `Numbers.Update` | `id, ifMatch string, patch v3.NumberPatch` | `v3.Number` | Required `If-Match` |
-| `Numbers.Delete` | `id string` | `v3.Deleted` | `number_id` |
-| `Sessions.Start` | `body v3.SessionStartRequest, opts ...v3.SessionWriteOptions` | `v3.Session` | Saved `agent_id`, values, labels, RTC transport, lifecycle, data policy, optional idempotency key |
-| `Sessions.StartEphemeral` | `body v3.SessionStartEphemeralRequest, opts ...v3.SessionWriteOptions` | `v3.Session` | Inline agent config, values, labels, transport, lifecycle, data policy, optional idempotency key |
-| `Sessions.Stop` | `id string` | `v3.Session` | Bodyless `POST /sessions/{agent_session_id}:stop`. Preserve 404 and 409 errors. |
-| `Sessions.Speak` | `id string, body v3.SpeakActionRequest` | `v3.SessionActionReceipt` | Speak literal text (`if_busy`, `interruption`); not supported for realtime pipelines |
-| `Sessions.Inject` | `id string, body v3.InjectActionRequest` | `v3.SessionActionReceipt` | Inject one user message (`if_busy` string or per-state policy, `interruption`) |
-| `Sessions.Interrupt` | `id string` | `v3.SessionActionReceipt` | Bodyless `POST /sessions/{agent_session_id}:interrupt` |
-| `Sessions.History` | `id string` | `v3.SessionHistory` | `GET /sessions/{agent_session_id}/history`, no query parameters; replace the previous view on each read. 403 `HistoryDisabled` (retention `none`), 404 `TaskNotFound`, 409 `TaskNotRunning` |
-| `Sessions.List` | `opts v3.SessionListOptions` | `v3.Page[v3.Session]` | channel, comma-separated status (`Status` or `Statuses`), started_after/before, limit, cursor (no `order`) |
-| `Sessions.Get` | `id string` | `v3.Session` | `agent_session_id` |
-| `Sessions.Update` | `id string, patch v3.SessionPatch` | `v3.Session` | Optional RTC token and message/LLM params overrides only |
-| `Campaigns.Create` | `body v3.CampaignCreate, opts ...v3.CampaignWriteOptions` | `v3.Campaign` | Optional `Idempotency-Key` |
-| `Campaigns.List` | `opts v3.CampaignListOptions` | `v3.Page[v3.Campaign]` | status, limit, cursor, order |
-| `Campaigns.Get` | `id string` | `v3.Campaign` | `campaign_id` |
-| `Campaigns.Update` | `id, ifMatch string, body v3.CampaignPatch` | `v3.Campaign` | Required `If-Match`; 412 exposes `Latest(ctx)` |
-| `Campaigns.Delete` | `id string` | `v3.CampaignDeleteResponse` | Only final campaigns can be deleted |
-| `Campaigns.Pause` | `id string, opts ...v3.CampaignWriteOptions` | `v3.Campaign` | Optional `Idempotency-Key` |
-| `Campaigns.Resume` | `id string, opts ...v3.CampaignWriteOptions` | `v3.Campaign` | Optional `Idempotency-Key` |
-| `Campaigns.Cancel` | `id string, opts ...v3.CampaignWriteOptions` | `v3.Campaign` | Optional `Idempotency-Key` |
+| `Agents.Create` | `body platform.AgentCreate` | `platform.Agent` | No idempotency key |
+| `Agents.List` | `opts platform.ListOptions` | `platform.Page[platform.AgentListItem]` | limit, cursor, order |
+| `Agents.Get` | `id string` | `platform.Agent` | `agent_id` |
+| `Agents.Update` | `id, ifMatch string, patch platform.AgentPatch` | `platform.Agent` | Required `If-Match` |
+| `Agents.Delete` | `id string` | `platform.Deleted` | `agent_id` |
+| `Secrets.Create` | `body platform.SecretCreate, idempotencyKey string` | `platform.SecretSet` | Optional `Idempotency-Key` (`""` omits it) |
+| `Secrets.List` | `opts platform.ListOptions` | `platform.Page[platform.SecretSet]` | limit, cursor, order |
+| `Secrets.Get` | `name string` | `platform.SecretSet` | Secret set name |
+| `Secrets.Update` | `name, ifMatch string, body platform.SecretUpdate` | `platform.SecretSet` | Optional `If-Match`; nil values delete keys |
+| `Secrets.Replace` | `name, ifMatch string, body platform.SecretReplace` | `platform.SecretSet` | Required `If-Match` |
+| `Secrets.Delete` | `name, ifMatch string` | `platform.Deleted` | Required `If-Match` |
+| `Secrets.SetKey` | `name, key string, body platform.SecretKeyWrite, opts platform.SecretKeyOptions` | `platform.SecretKey` | Optional `If-Match` and `If-None-Match` |
+| `Secrets.DeleteKey` | `name, key, ifMatch string` | `platform.Deleted` | Optional `If-Match` |
+| `Numbers.Create` | `body platform.NumberCreate, idempotencyKey string` | `platform.Number` | Pass `""`; a nonempty key is rejected |
+| `Numbers.List` | `opts platform.ListOptions` | `platform.Page[platform.NumberListItem]` | limit, cursor, order |
+| `Numbers.Get` | `id string` | `platform.Number` | `number_id` |
+| `Numbers.Update` | `id, ifMatch string, patch platform.NumberPatch` | `platform.Number` | Required `If-Match` |
+| `Numbers.Delete` | `id string` | `platform.Deleted` | `number_id` |
+| `Sessions.Start` | `body platform.SessionStartRequest, opts ...v3.SessionWriteOptions` | `platform.Session` | Saved `agent_id`, values, labels, RTC transport, lifecycle, data policy, optional idempotency key |
+| `Sessions.StartEphemeral` | `body platform.SessionStartEphemeralRequest, opts ...v3.SessionWriteOptions` | `platform.Session` | Inline agent config, values, labels, transport, lifecycle, data policy, optional idempotency key |
+| `Sessions.Stop` | `id string` | `platform.Session` | Bodyless `POST /sessions/{agent_session_id}:stop`. Preserve 404 and 409 errors. |
+| `Sessions.Speak` | `id string, body platform.SpeakActionRequest` | `platform.SessionActionReceipt` | Speak literal text (`if_busy`, `interruption`); not supported for realtime pipelines |
+| `Sessions.Inject` | `id string, body platform.InjectActionRequest` | `platform.SessionActionReceipt` | Inject one user message (`if_busy` string or per-state policy, `interruption`) |
+| `Sessions.Interrupt` | `id string` | `platform.SessionActionReceipt` | Bodyless `POST /sessions/{agent_session_id}:interrupt` |
+| `Sessions.History` | `id string` | `platform.SessionHistory` | `GET /sessions/{agent_session_id}/history`, no query parameters; replace the previous view on each read. 403 `HistoryDisabled` (retention `none`), 404 `TaskNotFound`, 409 `TaskNotRunning` |
+| `Sessions.List` | `opts platform.SessionListOptions` | `platform.Page[platform.Session]` | channel, comma-separated status (`Status` or `Statuses`), started_after/before, limit, cursor (no `order`) |
+| `Sessions.Get` | `id string` | `platform.Session` | `agent_session_id` |
+| `Sessions.Update` | `id string, patch platform.SessionPatch` | `platform.Session` | Optional RTC token and message/LLM params overrides only |
+| `Campaigns.Create` | `body platform.CampaignCreate, opts ...v3.CampaignWriteOptions` | `platform.Campaign` | Optional `Idempotency-Key` |
+| `Campaigns.List` | `opts platform.CampaignListOptions` | `platform.Page[platform.Campaign]` | status, limit, cursor, order |
+| `Campaigns.Get` | `id string` | `platform.Campaign` | `campaign_id` |
+| `Campaigns.Update` | `id, ifMatch string, body platform.CampaignPatch` | `platform.Campaign` | Required `If-Match`; 412 exposes `Latest(ctx)` |
+| `Campaigns.Delete` | `id string` | `platform.CampaignDeleteResponse` | Only final campaigns can be deleted |
+| `Campaigns.Pause` | `id string, opts ...v3.CampaignWriteOptions` | `platform.Campaign` | Optional `Idempotency-Key` |
+| `Campaigns.Resume` | `id string, opts ...v3.CampaignWriteOptions` | `platform.Campaign` | Optional `Idempotency-Key` |
+| `Campaigns.Cancel` | `id string, opts ...v3.CampaignWriteOptions` | `platform.Campaign` | Optional `Idempotency-Key` |
 
 Stop is asynchronous. Use the runtime `agent_session_id` directly, including after a restart. The returned session can still be `stopping`. Retrieve it again to confirm it has stopped.
 
-`v3.ListOptions` has `Limit int`, `Cursor string`, and `Order string`. `v3.SessionListOptions` embeds it and adds `Channel`, `Status`, `Statuses`, `StartedAfter *int64`, and `StartedBefore *int64`; session list rejects a non-empty `Order` locally and never sends `order`. Each page has `Data.Count`, `Data.List`, `HasMore`, and `NextCursor`. `Count` is the page count, not a promised project total. A cursor loop:
+`platform.ListOptions` has `Limit int`, `Cursor string`, and `Order string`. `platform.SessionListOptions` embeds it and adds `Channel`, `Status`, `Statuses`, `StartedAfter *int64`, and `StartedBefore *int64`; session list rejects a non-empty `Order` locally and never sends `order`. Each page has `Data.Count`, `Data.List`, `HasMore`, and `NextCursor`. `Count` is the page count, not a promised project total. A cursor loop:
 
 Resource list defaults and limits: agents, secrets, numbers, campaigns, and sessions default to 50 items and allow 1–200. Agents, secrets, numbers, and campaigns default to `create_ts.desc` order. Leaving `SessionListOptions.Status` / `Statuses` empty sends no filter, so the server defaults to **`running`**, not all sessions. Use comma-separated lowercase status values such as `running,stopped,failed` (or `Statuses: []string{"running", "stopped", "failed"}`) to filter by multiple states; pagination cursors apply to the combined result.
 
 ```go
 cursor := ""
 for {
-    page, err := c.Agents.List(ctx, v3.ListOptions{Limit: 100, Cursor: cursor})
+    page, err := c.Agents.List(ctx, platform.ListOptions{Limit: 100, Cursor: cursor})
     if err != nil { return err }
     for _, item := range page.Body.Data.List { fmt.Println(item.AgentID, item.AgentName) }
     if !page.Body.HasMore || page.Body.NextCursor == nil || *page.Body.NextCursor == "" { break }
@@ -460,14 +460,14 @@ for {
 }
 ```
 
-Conditional writes use ETags from GET responses. A stale tag returns `*v3.PreconditionFailedError`. `Latest(ctx)` performs a **new GET only when called** and returns `(any, string, error)` for latest body and ETag; the body is a `v3.Agent`, `v3.SecretSet`, or `v3.Number` depending on the resource. For example:
+Conditional writes use ETags from GET responses. A stale tag returns `*platform.PreconditionFailedError`. `Latest(ctx)` performs a **new GET only when called** and returns `(any, string, error)` for latest body and ETag; the body is a `platform.Agent`, `platform.SecretSet`, or `platform.Number` depending on the resource. For example:
 
 ```go
 current, err := c.Agents.Get(ctx, agentID)
 if err != nil { return err }
 _, err = c.Agents.Update(ctx, agentID, current.ETag,
-    v3.AgentPatch{"instructions": "Updated instructions"})
-var stale *v3.PreconditionFailedError
+    platform.AgentPatch{"instructions": "Updated instructions"})
+var stale *platform.PreconditionFailedError
 if errors.As(err, &stale) {
     latest, tag, readErr := stale.Latest(ctx)
     if readErr != nil { return readErr }
@@ -480,41 +480,41 @@ return err
 
 ### Errors
 
-Every error from a `v3` operation, and from AgentKit paths that call v3, belongs to exactly one category. Match categories with `errors.Is` and inspect details with `errors.As`; every categorized error also implements the `v3.Error` interface, whose `Category()` returns the most specific sentinel.
+Every error from a `v3` operation, and from AgentKit paths that call v3, belongs to exactly one category. Match categories with `errors.Is` and inspect details with `errors.As`; every categorized error also implements the `platform.Error` interface, whose `Category()` returns the most specific sentinel.
 
 | Category | Sentinel (`errors.Is`) | Type (`errors.As`) | Meaning |
 |---|---|---|---|
-| Validation | `v3.ErrValidation` | `*v3.ValidationError` | Input rejected locally; no HTTP request was sent. |
-| Configuration | `v3.ErrConfiguration` | `*v3.ConfigurationError` | The client is misconfigured: invalid base URL, missing App ID, or missing, invalid, or conflicting credentials. |
-| Connection | `v3.ErrConnection` | `*v3.ConnectionError` | The request could not complete: DNS, refused or reset connections, TLS, cancellation, or a response body that could not be read. |
-| Timeout (connection subtype) | `v3.ErrTimeout` (also `v3.ErrConnection`) | `*v3.ConnectionError` with `Timeout() == true` | A context deadline or HTTP client timeout expired. |
-| API | `v3.ErrAPI` | `*v3.APIError` | Non-2xx responses and 2xx responses that violate the API contract: an undecodable or missing body, a missing required ETag or `agent_session_id`, an unusable pagination cursor, or an invalid number `inbound` value. |
-| Precondition failed (API subtype) | `v3.ErrPreconditionFailed` (also `v3.ErrAPI`) | `*v3.PreconditionFailedError` (also `*v3.APIError`) | The server returned 412; ETag-guarded writes can reload with `Latest(ctx)`. |
+| Validation | `platform.ErrValidation` | `*platform.ValidationError` | Input rejected locally; no HTTP request was sent. |
+| Configuration | `platform.ErrConfiguration` | `*platform.ConfigurationError` | The client is misconfigured: invalid base URL, missing App ID, or missing, invalid, or conflicting credentials. |
+| Connection | `platform.ErrConnection` | `*platform.ConnectionError` | The request could not complete: DNS, refused or reset connections, TLS, cancellation, or a response body that could not be read. |
+| Timeout (connection subtype) | `platform.ErrTimeout` (also `platform.ErrConnection`) | `*platform.ConnectionError` with `Timeout() == true` | A context deadline or HTTP client timeout expired. |
+| API | `platform.ErrAPI` | `*platform.APIError` | Non-2xx responses and 2xx responses that violate the API contract: an undecodable or missing body, a missing required ETag or `agent_session_id`, an unusable pagination cursor, or an invalid number `inbound` value. |
+| Precondition failed (API subtype) | `platform.ErrPreconditionFailed` (also `platform.ErrAPI`) | `*platform.PreconditionFailedError` (also `*platform.APIError`) | The server returned 412; ETag-guarded writes can reload with `Latest(ctx)`. |
 
-`*v3.APIError` exposes `StatusCode`, `Header`, raw `Body []byte`, `ParsedBody` (decoded JSON, or `nil`), the body's `Detail` and `Reason` strings, and `RequestID` from `Agora-Request-Id`. For a 2xx contract violation these fields describe the real 2xx response and `Err` describes the violation (`v3: API error: status 200 (request ID ...): response has no ETag`); `v3.ContractViolation(resp, cause)` builds one from a `*v3.Response[T]`. `*v3.ConnectionError` unwraps to the transport error, so `errors.As(err, &netErr)` with a `net.Error` target and `errors.Is(err, context.DeadlineExceeded)` or `errors.Is(err, context.Canceled)` keep working. Validation and configuration errors carry the complete message in `Message` and any underlying cause in `Err`. Messages keep the `v3: ` (or `agentkit: `) prefix and never include credentials.
+`*platform.APIError` exposes `StatusCode`, `Header`, raw `Body []byte`, `ParsedBody` (decoded JSON, or `nil`), the body's `Detail` and `Reason` strings, and `RequestID` from `Agora-Request-Id`. For a 2xx contract violation these fields describe the real 2xx response and `Err` describes the violation (`v3: API error: status 200 (request ID ...): response has no ETag`); `platform.ContractViolation(resp, cause)` builds one from a `*platform.Response[T]`. `*platform.ConnectionError` unwraps to the transport error, so `errors.As(err, &netErr)` with a `net.Error` target and `errors.Is(err, context.DeadlineExceeded)` or `errors.Is(err, context.Canceled)` keep working. Validation and configuration errors carry the complete message in `Message` and any underlying cause in `Err`. Messages keep the `v3: ` (or `agentkit: `) prefix and never include credentials.
 
 ```go
 _, err := c.Agents.Get(ctx, agentID)
-var apiErr *v3.APIError
+var apiErr *platform.APIError
 switch {
 case err == nil:
-case errors.Is(err, v3.ErrValidation), errors.Is(err, v3.ErrConfiguration):
+case errors.Is(err, platform.ErrValidation), errors.Is(err, platform.ErrConfiguration):
     return err // fix the input or the client setup; retrying will not help
-case errors.Is(err, v3.ErrTimeout):
+case errors.Is(err, platform.ErrTimeout):
     // retry with a longer deadline
-case errors.Is(err, v3.ErrConnection):
+case errors.Is(err, platform.ErrConnection):
     // network failure; retry reads, and writes only when that is safe
 case errors.As(err, &apiErr):
     log.Printf("v3 %d %s (request %s): %s", apiErr.StatusCode, apiErr.Reason, apiErr.RequestID, apiErr.Detail)
 }
 ```
 
-Existing checks keep working: for non-2xx responses `*v3.APIError` and `*v3.PreconditionFailedError` unwrap to the shared `*core.APIError`, so `errors.As(err, &coreErr)` still matches with the same `StatusCode` and `Header`. AgentKit's `ErrUnsupportedField`, `ErrNumberNotFound`, `ErrSecretRefNotSupported`, and `ErrUnsupportedSessionOperation` keep their identity and messages and also match `v3.ErrValidation`. AgentKit's `ErrPreconditionFailed` is joined with the underlying `*v3.PreconditionFailedError`, so `v3.ErrPreconditionFailed` and `*v3.APIError` also match.
+Existing checks keep working: for non-2xx responses `*platform.APIError` and `*platform.PreconditionFailedError` unwrap to the shared `*core.APIError`, so `errors.As(err, &coreErr)` still matches with the same `StatusCode` and `Header`. AgentKit's `ErrUnsupportedField`, `ErrNumberNotFound`, `ErrSecretRefNotSupported`, and `ErrUnsupportedSessionOperation` keep their identity and messages and also match `platform.ErrValidation`. AgentKit's `ErrPreconditionFailed` is joined with the underlying `*platform.PreconditionFailedError`, so `platform.ErrPreconditionFailed` and `*platform.APIError` also match.
 
 ## Session options and campaign limits
 
 
-`AgentSession.Update(ctx, *Agora.UpdateAgentsRequestProperties)` keeps the same call shape on v2 and v3. For v3 sessions, only token, LLM system messages, and complete LLM params replacements are sent; other legacy update fields are rejected. The versioned low-level client accepts `v3.SessionPatch` directly.
+`AgentSession.Update(ctx, *Agora.UpdateAgentsRequestProperties)` keeps the same call shape on v2 and v3. For v3 sessions, only token, LLM system messages, and complete LLM params replacements are sent; other legacy update fields are rejected. The versioned low-level client accepts `platform.SessionPatch` directly.
 
 `IdleTimeout` and `MaxDuration` are public seconds and serialize to milliseconds. Idle timeout accepts 0–3600 seconds; max duration accepts 1–3600 seconds. `GracefulStop.TimeoutMS` already uses wire milliseconds (0–120000). RTC subscriber UID is required; agent UID may be omitted for server assignment. When both are explicit, their UID types must match. Numeric IDs may be digits; string UIDs are also accepted. Response statuses normalize to uppercase; start accepts both current `200/create_ts` and rollout-era `201/created_at` responses.
 

@@ -6,12 +6,12 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/AgoraIO/agora-agents-go/v3/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 // ErrSecretRefNotSupported prevents v3 secret references from reaching v2 join.
-// It also matches v3.ErrValidation.
-var ErrSecretRefNotSupported error = &v3.ValidationError{Message: "use secret references with Save or an ephemeral session"}
+// It also matches platform.ErrValidation.
+var ErrSecretRefNotSupported error = &platform.ValidationError{Message: "use secret references with Save or an ephemeral session"}
 
 func hasSecretRef(v any) bool {
 	if v == nil {
@@ -252,7 +252,7 @@ func buildMllmConfigMap(base *BaseAgent) map[string]interface{} {
 	return mllmConfig
 }
 
-func historyMaps(messages []v3.Message) []map[string]interface{} {
+func historyMaps(messages []platform.Message) []map[string]interface{} {
 	var history []map[string]interface{}
 	for _, m := range messages {
 		history = append(history, map[string]any{"role": m.Role, "content": m.Content})

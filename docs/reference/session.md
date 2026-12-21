@@ -230,12 +230,12 @@ Retrieves conversation history from the v2 API. v3 sessions return `ErrUnsupport
 
 <!-- snippet: fragment -->
 ```go
-func (s *AgentSession) History(ctx context.Context) (*v3.SessionHistory, error)
+func (s *AgentSession) History(ctx context.Context) (*platform.SessionHistory, error)
 ```
 
-Reads the v3 conversation history via `GET /sessions/{agent_session_id}/history`. Replace any previous view with each result. A session started with retention `none` returns a 403 `HistoryDisabled` `*v3.APIError` (`IsHistoryDisabled()`); a session that is not running returns 409 `TaskNotRunning`.
+Reads the v3 conversation history via `GET /sessions/{agent_session_id}/history`. Replace any previous view with each result. A session started with retention `none` returns a 403 `HistoryDisabled` `*platform.APIError` (`IsHistoryDisabled()`); a session that is not running returns 409 `TaskNotRunning`.
 
-- **Requires:** A started v3 session; returns a `v3.ErrValidation` error before `Start` or on v2 sessions
+- **Requires:** A started v3 session; returns a `platform.ErrValidation` error before `Start` or on v2 sessions
 
 ### GetInfo
 

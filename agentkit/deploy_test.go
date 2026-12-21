@@ -12,7 +12,7 @@ import (
 	Agora "github.com/AgoraIO/agora-agents-go/v3"
 	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
 	"github.com/AgoraIO/agora-agents-go/v3/option"
-	"github.com/AgoraIO/agora-agents-go/v3/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 func TestV3ReplaceInitialMessages(t *testing.T) {
@@ -34,7 +34,7 @@ func TestV3ReplaceInitialMessages(t *testing.T) {
 	if err != nil || cleared.Instructions == nil || *cleared.Instructions != "Help" {
 		t.Fatal(cleared, err)
 	}
-	patch, err := savePatch(v3.Agent{Messages: history}, cleared)
+	patch, err := savePatch(platform.Agent{Messages: history}, cleared)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,8 +177,8 @@ func TestAmazonBedrockV3MappingUsesAmazonCredentialsAndRegionParam(t *testing.T)
 }
 
 func TestUpdateClearsOnlyOldVendorCredentialFields(t *testing.T) {
-	old := v3.Agent{AgentID: "id", AgentName: "Old", Pipeline: []byte(`{"mode":"cascaded","llm":{"vendor":"openai","credential":{"mode":"byok"}}}`)}
-	next := v3.AgentCreate{AgentName: "New", Pipeline: &v3.Pipeline{Mode: "cascaded", LLM: map[string]any{"vendor": "amazon", "credential": map[string]any{"mode": "byok", "fields": map[string]string{"access_key": "$secrets.prod.access", "secret_key": "$secrets.prod.secret"}}}}}
+	old := platform.Agent{AgentID: "id", AgentName: "Old", Pipeline: []byte(`{"mode":"cascaded","llm":{"vendor":"openai","credential":{"mode":"byok"}}}`)}
+	next := platform.AgentCreate{AgentName: "New", Pipeline: &platform.Pipeline{Mode: "cascaded", LLM: map[string]any{"vendor": "amazon", "credential": map[string]any{"mode": "byok", "fields": map[string]string{"access_key": "$secrets.prod.access", "secret_key": "$secrets.prod.secret"}}}}}
 	patch, err := savePatch(old, next)
 	if err != nil {
 		t.Fatal(err)
@@ -223,9 +223,9 @@ func TestCredentialMergePatchBYOKClearsStaleVendorFields(t *testing.T) {
 }
 
 func TestSavePatchManagedASRLLMTTSWire(t *testing.T) {
-	old := v3.Agent{AgentID: "id", AgentName: "Old", Pipeline: []byte(`{"mode":"cascaded","asr":{"vendor":"deepgram","credential":{"mode":"byok"}},"llm":{"vendor":"openai","credential":{"mode":"managed"}},"tts":{"vendor":"minimax","credential":{"mode":"managed"}}}`)}
+	old := platform.Agent{AgentID: "id", AgentName: "Old", Pipeline: []byte(`{"mode":"cascaded","asr":{"vendor":"deepgram","credential":{"mode":"byok"}},"llm":{"vendor":"openai","credential":{"mode":"managed"}},"tts":{"vendor":"minimax","credential":{"mode":"managed"}}}`)}
 	managed := map[string]any{"mode": "managed"}
-	next := v3.AgentCreate{AgentName: "Old", Pipeline: &v3.Pipeline{Mode: "cascaded",
+	next := platform.AgentCreate{AgentName: "Old", Pipeline: &platform.Pipeline{Mode: "cascaded",
 		ASR: map[string]any{"vendor": "deepgram", "credential": managed},
 		LLM: map[string]any{"vendor": "openai", "credential": map[string]any{"mode": "managed"}},
 		TTS: map[string]any{"vendor": "minimax", "credential": map[string]any{"mode": "managed"}}}}
@@ -243,8 +243,8 @@ func TestSavePatchManagedASRLLMTTSWire(t *testing.T) {
 }
 
 func TestUpdateClearsNestedStaleFieldsAndKeepsMetadataOut(t *testing.T) {
-	old := v3.Agent{AgentID: "id", AgentName: "Old", Pipeline: []byte(`{"mode":"cascaded","llm":{"vendor":"openai","params":{"old":1,"keep":2},"credential":{"mode":"byok","resolved_key_id":"server"}}}`)}
-	next := v3.AgentCreate{AgentName: "New", Pipeline: &v3.Pipeline{Mode: "cascaded", LLM: map[string]any{"vendor": "openai", "params": map[string]any{"keep": 2}, "credential": map[string]any{"mode": "managed"}}}}
+	old := platform.Agent{AgentID: "id", AgentName: "Old", Pipeline: []byte(`{"mode":"cascaded","llm":{"vendor":"openai","params":{"old":1,"keep":2},"credential":{"mode":"byok","resolved_key_id":"server"}}}`)}
+	next := platform.AgentCreate{AgentName: "New", Pipeline: &platform.Pipeline{Mode: "cascaded", LLM: map[string]any{"vendor": "openai", "params": map[string]any{"keep": 2}, "credential": map[string]any{"mode": "managed"}}}}
 	patch, err := savePatch(old, next)
 	if err != nil {
 		t.Fatal(err)
@@ -445,7 +445,7 @@ func TestV3SilenceLimits(t *testing.T) {
 }
 
 func TestV3SwitchFillerMode(t *testing.T) {
-	old := v3.Agent{FillerWords: []byte(`{"enabled":true,"content":{"mode":"static","phrases":["Wait"],"selection_rule":"round_robin"}}`)}
+	old := platform.Agent{FillerWords: []byte(`{"enabled":true,"content":{"mode":"static","phrases":["Wait"],"selection_rule":"round_robin"}}`)}
 	next, err := NewAgent(testAgoraClient()).WithFillerWords(&FillerWordsConfig{
 		Enabled: Agora.Bool(false), Content: &FillerWordsContent{Mode: "generated", Instructions: "Be brief."},
 	}).toV3("Test")

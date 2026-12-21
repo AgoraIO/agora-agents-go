@@ -10,7 +10,7 @@ import (
 
 	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
 	"github.com/AgoraIO/agora-agents-go/v3/option"
-	"github.com/AgoraIO/agora-agents-go/v3/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 func TestBasicAuthSessionPathsAndIndependentRTCToken(t *testing.T) {
@@ -43,7 +43,7 @@ func TestBasicAuthSessionPathsAndIndependentRTCToken(t *testing.T) {
 				t.Fatal("wrong auth mode")
 			}
 			ctx := context.Background()
-			if _, err := client.Sessions.List(ctx, v3.SessionListOptions{}); err != nil {
+			if _, err := client.Sessions.List(ctx, platform.SessionListOptions{}); err != nil {
 				t.Fatal(err)
 			}
 			saved := (&SavedAgent{ID: "saved", client: client}).CreateSession(CreateSessionOptions{Channel: "room", AgentUID: "1", RemoteUIDs: []string{"2"}})

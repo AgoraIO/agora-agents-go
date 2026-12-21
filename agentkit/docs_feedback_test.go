@@ -9,7 +9,7 @@ import (
 
 	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
 	"github.com/AgoraIO/agora-agents-go/v3/option"
-	"github.com/AgoraIO/agora-agents-go/v3/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 func TestPlatformProviderMappingsFromDocs(t *testing.T) {
@@ -283,14 +283,14 @@ func TestInboundEndCallPolicy(t *testing.T) {
 }
 
 func TestSessionAnalysisAndSecretKeyMetadata(t *testing.T) {
-	var response v3.Session
+	var response platform.Session
 	if err := json.Unmarshal([]byte(`{"agent_session_id":"s","analysis":{"status":"completed","result":{"resolved":true},"complete_ts":123}}`), &response); err != nil {
 		t.Fatal(err)
 	}
 	if response.Analysis == nil || response.Analysis.Result["resolved"] != true {
 		t.Fatal(response)
 	}
-	var secret v3.SecretSet
+	var secret platform.SecretSet
 	if err := json.Unmarshal([]byte(`{"name":"prod","keys":["old",{"key":"new","create_ts":1,"update_ts":2}]}`), &secret); err != nil {
 		t.Fatal(err)
 	}

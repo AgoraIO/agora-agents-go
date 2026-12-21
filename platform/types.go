@@ -1,8 +1,8 @@
-// Package v3 exposes the hand-maintained Conversational AI Platform REST API resources.
+// Package platform exposes the hand-maintained Conversational AI Platform REST API resources.
 // Its wire contract is checked against the repository-root openapi.json snapshot;
 // it is not produced by the Fern generator. The module's /v2 suffix is the Go
 // module major version, not the REST API version.
-package v3
+package platform
 
 import (
 	"encoding/json"

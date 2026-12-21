@@ -13,7 +13,7 @@ import (
 	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
 	"github.com/AgoraIO/agora-agents-go/v3/core"
 	"github.com/AgoraIO/agora-agents-go/v3/option"
-	"github.com/AgoraIO/agora-agents-go/v3/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 func TestAgentKitV3SentinelsFoldIntoValidation(t *testing.T) {
@@ -29,12 +29,12 @@ func TestAgentKitV3SentinelsFoldIntoValidation(t *testing.T) {
 		if tc.err.Error() != tc.message {
 			t.Errorf("message changed: %q", tc.err.Error())
 		}
-		var validation *v3.ValidationError
-		var base v3.Error
-		if !errors.Is(tc.err, v3.ErrValidation) || !errors.As(tc.err, &validation) || !errors.As(tc.err, &base) {
+		var validation *platform.ValidationError
+		var base platform.Error
+		if !errors.Is(tc.err, platform.ErrValidation) || !errors.As(tc.err, &validation) || !errors.As(tc.err, &base) {
 			t.Errorf("%q is not a v3 validation error", tc.message)
 		}
-		if errors.Is(tc.err, v3.ErrConfiguration) || errors.Is(tc.err, v3.ErrAPI) || errors.Is(tc.err, v3.ErrConnection) {
+		if errors.Is(tc.err, platform.ErrConfiguration) || errors.Is(tc.err, platform.ErrAPI) || errors.Is(tc.err, platform.ErrConnection) {
 			t.Errorf("%q matched another category", tc.message)
 		}
 	}
@@ -43,7 +43,7 @@ func TestAgentKitV3SentinelsFoldIntoValidation(t *testing.T) {
 	}
 	// Wrapped sentinels still match both the AgentKit and the v3 category.
 	wrapped := errors.Join(errors.New("context"), ErrUnsupportedSessionOperation)
-	if !errors.Is(wrapped, ErrUnsupportedSessionOperation) || !errors.Is(wrapped, v3.ErrValidation) {
+	if !errors.Is(wrapped, ErrUnsupportedSessionOperation) || !errors.Is(wrapped, platform.ErrValidation) {
 		t.Fatal("wrapped sentinel lost its identity")
 	}
 }
@@ -57,21 +57,21 @@ func TestAgentKitV3PathsReturnCategorizedErrors(t *testing.T) {
 	})})
 
 	_, err := NewAgent(c).WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{APIKey: "key"})).WithTurnDetection(&TurnDetectionConfig{}).Save(ctx, SaveOptions{Name: "rt"})
-	if !errors.Is(err, ErrUnsupportedField) || !errors.Is(err, v3.ErrValidation) || !strings.Contains(err.Error(), "MLLM") {
+	if !errors.Is(err, ErrUnsupportedField) || !errors.Is(err, platform.ErrValidation) || !strings.Contains(err.Error(), "MLLM") {
 		t.Fatalf("unsupported field: %v", err)
 	}
 
 	saved := &SavedAgent{ID: "saved1", Name: "Support", client: c}
 	_, err = saved.CreateSession(CreateSessionOptions{Channel: "c", AgentUID: "1", ExpiresIn: 60}).Start(ctx)
-	if !errors.Is(err, v3.ErrValidation) || err.Error() != "agentkit: v3 sessions do not support ExpiresIn" {
+	if !errors.Is(err, platform.ErrValidation) || err.Error() != "agentkit: v3 sessions do not support ExpiresIn" {
 		t.Fatalf("session option: %v", err)
 	}
 
-	if _, err = saved.AssignNumber(ctx, 42, AssignNumberOptions{}); !errors.Is(err, ErrNumberNotFound) || !errors.Is(err, v3.ErrValidation) {
+	if _, err = saved.AssignNumber(ctx, 42, AssignNumberOptions{}); !errors.Is(err, ErrNumberNotFound) || !errors.Is(err, platform.ErrValidation) {
 		t.Fatalf("invalid number: %v", err)
 	}
 
-	if _, err = GetSavedAgent(ctx, nil, "id"); !errors.Is(err, v3.ErrConfiguration) {
+	if _, err = GetSavedAgent(ctx, nil, "id"); !errors.Is(err, platform.ErrConfiguration) {
 		t.Fatalf("missing client: %v", err)
 	}
 
@@ -81,8 +81,8 @@ func TestAgentKitV3PathsReturnCategorizedErrors(t *testing.T) {
 
 	// Transport failures from the low-level client surface unchanged.
 	_, err = GetSavedAgent(ctx, c, "id")
-	var conn *v3.ConnectionError
-	if !errors.Is(err, v3.ErrConnection) || !errors.As(err, &conn) {
+	var conn *platform.ConnectionError
+	if !errors.Is(err, platform.ErrConnection) || !errors.As(err, &conn) {
 		t.Fatalf("connection: %v", err)
 	}
 }
@@ -90,10 +90,10 @@ func TestAgentKitV3PathsReturnCategorizedErrors(t *testing.T) {
 func TestAgentKitV3SessionUpdateValidation(t *testing.T) {
 	c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", V3: &V3Options{BaseURL: "https://stage.example"}})
 	session := (&SavedAgent{ID: "saved1", client: c}).CreateSession(CreateSessionOptions{Channel: "c"})
-	if err := session.Update(context.Background(), nil); !errors.Is(err, v3.ErrValidation) {
+	if err := session.Update(context.Background(), nil); !errors.Is(err, platform.ErrValidation) {
 		t.Fatalf("nil properties: %v", err)
 	}
-	if err := session.Update(context.Background(), &Agora.UpdateAgentsRequestProperties{}); !errors.Is(err, v3.ErrValidation) {
+	if err := session.Update(context.Background(), &Agora.UpdateAgentsRequestProperties{}); !errors.Is(err, platform.ErrValidation) {
 		t.Fatalf("idle session: %v", err)
 	}
 }
@@ -108,10 +108,10 @@ func TestAgentKitPreconditionMatchesV3Taxonomy(t *testing.T) {
 		return v3Reply(412, `{"detail":"stale","reason":"PreconditionFailed"}`, ""), nil
 	})})
 	_, err := NewAgent(c).Save(context.Background(), SaveOptions{Name: "New", AgentID: "id"})
-	var stale *v3.PreconditionFailedError
-	var api *v3.APIError
+	var stale *platform.PreconditionFailedError
+	var api *platform.APIError
 	var legacy *core.APIError
-	if !errors.Is(err, ErrPreconditionFailed) || !errors.Is(err, v3.ErrPreconditionFailed) || !errors.Is(err, v3.ErrAPI) ||
+	if !errors.Is(err, ErrPreconditionFailed) || !errors.Is(err, platform.ErrPreconditionFailed) || !errors.Is(err, platform.ErrAPI) ||
 		!errors.As(err, &stale) || !errors.As(err, &api) || !errors.As(err, &legacy) {
 		t.Fatalf("412 chain: %#v", err)
 	}
@@ -120,10 +120,10 @@ func TestAgentKitPreconditionMatchesV3Taxonomy(t *testing.T) {
 	}
 }
 
-func assertContractViolation(t *testing.T, err error, status int, problem string) *v3.APIError {
+func assertContractViolation(t *testing.T, err error, status int, problem string) *platform.APIError {
 	t.Helper()
-	var api *v3.APIError
-	if !errors.Is(err, v3.ErrAPI) || !errors.As(err, &api) || errors.Is(err, v3.ErrConnection) || errors.Is(err, v3.ErrValidation) {
+	var api *platform.APIError
+	if !errors.Is(err, platform.ErrAPI) || !errors.As(err, &api) || errors.Is(err, platform.ErrConnection) || errors.Is(err, platform.ErrValidation) {
 		t.Fatalf("expected API contract violation, got %#v", err)
 	}
 	if api.StatusCode != status || !strings.HasPrefix(err.Error(), "v3: API error: ") || !strings.Contains(err.Error(), problem) {

@@ -8,7 +8,7 @@ import (
 
 	"github.com/AgoraIO/agora-agents-go/v3/core"
 	"github.com/AgoraIO/agora-agents-go/v3/option"
-	"github.com/AgoraIO/agora-agents-go/v3/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 // AuthMode represents the authentication mode for the Agora client.
@@ -52,11 +52,11 @@ type V3Options struct {
 // AgoraClient exposes the five project resources and shared authentication.
 type AgoraClient struct {
 	Area           option.Area
-	Agents         *v3.AgentsClient
-	Sessions       *v3.SessionsClient
-	Secrets        *v3.SecretsClient
-	Numbers        *v3.NumbersClient
-	Campaigns      *v3.CampaignsClient
+	Agents         *platform.AgentsClient
+	Sessions       *platform.SessionsClient
+	Secrets        *platform.SecretsClient
+	Numbers        *platform.NumbersClient
+	Campaigns      *platform.CampaignsClient
 	appID          string
 	appCertificate string
 	AuthMode       AuthMode
@@ -136,8 +136,8 @@ func NewAgoraClient(opts AgoraClientOptions) *AgoraClient {
 	}
 	// Area options set the legacy v2 gateway URL, so always pass the v3 origin
 	// explicitly: the configured value, the environment override, or the default.
-	v3Opts = append(v3Opts, option.WithBaseURL(v3.ResolveBaseURL(explicitV3BaseURL)))
-	v3Client := v3.NewClient(opts.AppID, v3Opts...)
+	v3Opts = append(v3Opts, option.WithBaseURL(platform.ResolveBaseURL(explicitV3BaseURL)))
+	v3Client := platform.NewClient(opts.AppID, v3Opts...)
 	return &AgoraClient{
 		Area:           opts.Area,
 		Agents:         v3Client.Agents,

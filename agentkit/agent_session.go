@@ -19,7 +19,7 @@ import (
 	"github.com/AgoraIO/agora-agents-go/v3/agents"
 	"github.com/AgoraIO/agora-agents-go/v3/core"
 	"github.com/AgoraIO/agora-agents-go/v3/option"
-	"github.com/AgoraIO/agora-agents-go/v3/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 // AgentSessionLifecycle is the local client lifecycle state for AgentSession.
@@ -62,8 +62,8 @@ const (
 
 // ErrUnsupportedSessionOperation identifies lifecycle actions that the
 // current v3 session contract does not expose.
-// It also matches v3.ErrValidation.
-var ErrUnsupportedSessionOperation error = &v3.ValidationError{Message: "agentkit: operation is not supported for v3 sessions"}
+// It also matches platform.ErrValidation.
+var ErrUnsupportedSessionOperation error = &platform.ValidationError{Message: "agentkit: operation is not supported for v3 sessions"}
 
 type AgentSession struct {
 	client            *agents.Client
@@ -83,11 +83,11 @@ type AgentSession struct {
 	labels            map[string]string
 	values            map[string]any
 	idempotencyKey    string
-	encryption        *v3.RTCEncryption
-	geofence          *v3.Geofence
+	encryption        *platform.RTCEncryption
+	geofence          *platform.Geofence
 	audioScenario     string
-	gracefulStop      *v3.GracefulStop
-	dataPolicy        *v3.DataPolicy
+	gracefulStop      *platform.GracefulStop
+	dataPolicy        *platform.DataPolicy
 	enableStringUID   *bool
 	expiresIn         int  // Token lifetime in seconds (0 = use DefaultExpirySeconds)
 	useAppCredsREST   bool // When true, generate ConvoAI token per request for REST API auth
@@ -96,9 +96,9 @@ type AgentSession struct {
 	debug             bool
 	warn              func(string)
 	backend           sessionBackend
-	v3Sessions        *v3.SessionsClient
+	v3Sessions        *platform.SessionsClient
 	savedAgentID      string
-	telephony         *v3.SessionTransport
+	telephony         *platform.SessionTransport
 	generatedRTCToken bool
 	refreshRTCToken   bool
 	initErr           error
@@ -133,11 +133,11 @@ type AgentSessionOptions struct {
 	Labels          map[string]string
 	Values          map[string]any
 	IdempotencyKey  string
-	Encryption      *v3.RTCEncryption
-	Geofence        *v3.Geofence
+	Encryption      *platform.RTCEncryption
+	Geofence        *platform.Geofence
 	AudioScenario   string
 	GracefulStop    *GracefulStopOptions
-	DataPolicy      *v3.DataPolicy
+	DataPolicy      *platform.DataPolicy
 	EnableStringUID *bool
 	// ExpiresIn is the token lifetime in seconds (default: 86400 = 24 hours, Agora maximum).
 	// Only applies when the SDK auto-generates a token. Valid range: 1–86400.
@@ -269,7 +269,7 @@ func cloneAnyMap(source map[string]any) map[string]any {
 	return cloned
 }
 
-func cloneRTCEncryption(source *v3.RTCEncryption) *v3.RTCEncryption {
+func cloneRTCEncryption(source *platform.RTCEncryption) *platform.RTCEncryption {
 	if source == nil {
 		return nil
 	}
@@ -277,17 +277,17 @@ func cloneRTCEncryption(source *v3.RTCEncryption) *v3.RTCEncryption {
 	return &cloned
 }
 
-func resolveGracefulStop(source *GracefulStopOptions) *v3.GracefulStop {
+func resolveGracefulStop(source *GracefulStopOptions) *platform.GracefulStop {
 	if source == nil {
 		return nil
 	}
-	return &v3.GracefulStop{
+	return &platform.GracefulStop{
 		Enabled:   source.Enabled == nil || *source.Enabled,
 		TimeoutMS: cloneIntPointer(source.TimeoutMS),
 	}
 }
 
-func cloneDataPolicy(source *v3.DataPolicy) *v3.DataPolicy {
+func cloneDataPolicy(source *platform.DataPolicy) *platform.DataPolicy {
 	if source == nil {
 		return nil
 	}
@@ -295,7 +295,7 @@ func cloneDataPolicy(source *v3.DataPolicy) *v3.DataPolicy {
 	return &cloned
 }
 
-func cloneGeofence(source *v3.Geofence) *v3.Geofence {
+func cloneGeofence(source *platform.Geofence) *platform.Geofence {
 	if source == nil {
 		return nil
 	}
@@ -303,23 +303,23 @@ func cloneGeofence(source *v3.Geofence) *v3.Geofence {
 	return &cloned
 }
 
-func (s *AgentSession) v3StartRequestParts() (v3.SessionTransport, *v3.SessionLifecycle, *v3.DataPolicy, error) {
+func (s *AgentSession) v3StartRequestParts() (platform.SessionTransport, *platform.SessionLifecycle, *platform.DataPolicy, error) {
 	if s.initErr != nil {
-		return v3.SessionTransport{}, nil, nil, s.initErr
+		return platform.SessionTransport{}, nil, nil, s.initErr
 	}
 	if s.telephony == nil && strings.TrimSpace(s.channel) == "" {
-		return v3.SessionTransport{}, nil, nil, invalidV3("agentkit: v3 session channel is required")
+		return platform.SessionTransport{}, nil, nil, invalidV3("agentkit: v3 session channel is required")
 	}
 	if s.expiresIn != 0 {
-		return v3.SessionTransport{}, nil, nil, invalidV3("agentkit: v3 sessions do not support ExpiresIn")
+		return platform.SessionTransport{}, nil, nil, invalidV3("agentkit: v3 sessions do not support ExpiresIn")
 	}
 	if len(s.preset) > 0 {
-		return v3.SessionTransport{}, nil, nil, invalidV3("agentkit: v3 sessions do not support presets")
+		return platform.SessionTransport{}, nil, nil, invalidV3("agentkit: v3 sessions do not support presets")
 	}
 	if s.pipelineID != "" {
-		return v3.SessionTransport{}, nil, nil, invalidV3("agentkit: v3 sessions do not support PipelineID overrides")
+		return platform.SessionTransport{}, nil, nil, invalidV3("agentkit: v3 sessions do not support PipelineID overrides")
 	}
-	transport := v3.SessionTransport{
+	transport := platform.SessionTransport{
 		Type: "rtc", Channel: s.channel, Token: s.token, UID: s.agentUID,
 		SubscribeUIDs: append([]string(nil), s.remoteUIDs...),
 		Encryption:    cloneRTCEncryption(s.encryption), AudioScenario: s.audioScenario,
@@ -331,7 +331,7 @@ func (s *AgentSession) v3StartRequestParts() (v3.SessionTransport, *v3.SessionLi
 		if uid, err := strconv.ParseUint(transport.UID, 10, 64); err == nil && uid != 0 && uid <= 2147483647 {
 			token, err := GenerateConvoAIToken(GenerateConvoAITokenOptions{AppID: s.appID, AppCertificate: s.appCertificate, ChannelName: transport.Channel, UID: int(uid)})
 			if err != nil {
-				return v3.SessionTransport{}, nil, nil, err
+				return platform.SessionTransport{}, nil, nil, err
 			}
 			transport.Token = token
 			s.mu.Lock()
@@ -343,7 +343,7 @@ func (s *AgentSession) v3StartRequestParts() (v3.SessionTransport, *v3.SessionLi
 			// UIDs: RTM is the session's only data channel.
 			token, err := generateConvoAITokenForAccount(GenerateConvoAITokenOptions{AppID: s.appID, AppCertificate: s.appCertificate, ChannelName: transport.Channel}, transport.UID)
 			if err != nil {
-				return v3.SessionTransport{}, nil, nil, err
+				return platform.SessionTransport{}, nil, nil, err
 			}
 			transport.Token = token
 			s.mu.Lock()
@@ -352,19 +352,19 @@ func (s *AgentSession) v3StartRequestParts() (v3.SessionTransport, *v3.SessionLi
 			s.mu.Unlock()
 		}
 	}
-	var lifecycle *v3.SessionLifecycle
+	var lifecycle *platform.SessionLifecycle
 	if s.idleTimeout != nil || s.maxDuration != nil || s.gracefulStop != nil {
-		lifecycle = &v3.SessionLifecycle{}
+		lifecycle = &platform.SessionLifecycle{}
 		if s.idleTimeout != nil {
 			if *s.idleTimeout < 0 || *s.idleTimeout > 259200 {
-				return v3.SessionTransport{}, nil, nil, invalidV3("agentkit: IdleTimeout must be between 0 and 259200 seconds")
+				return platform.SessionTransport{}, nil, nil, invalidV3("agentkit: IdleTimeout must be between 0 and 259200 seconds")
 			}
 			milliseconds := *s.idleTimeout * 1000
 			lifecycle.IdleTimeoutMS = &milliseconds
 		}
 		if s.maxDuration != nil {
 			if *s.maxDuration < 1 || *s.maxDuration > 259200 {
-				return v3.SessionTransport{}, nil, nil, invalidV3("agentkit: MaxDuration must be between 1 and 259200 seconds")
+				return platform.SessionTransport{}, nil, nil, invalidV3("agentkit: MaxDuration must be between 1 and 259200 seconds")
 			}
 			milliseconds := *s.maxDuration * 1000
 			lifecycle.MaxDurationMS = &milliseconds
@@ -372,7 +372,7 @@ func (s *AgentSession) v3StartRequestParts() (v3.SessionTransport, *v3.SessionLi
 		lifecycle.GracefulStop = s.gracefulStop
 	}
 	if s.audioScenario != "" && s.audioScenario != "aiserver" && s.audioScenario != "chorus" {
-		return v3.SessionTransport{}, nil, nil, invalidV3("agentkit: AudioScenario must be aiserver or chorus")
+		return platform.SessionTransport{}, nil, nil, invalidV3("agentkit: AudioScenario must be aiserver or chorus")
 	}
 	return transport, lifecycle, cloneDataPolicy(s.dataPolicy), nil
 }
@@ -407,13 +407,13 @@ func (s *AgentSession) startV3(ctx context.Context) (string, error) {
 		s.setV3StartFailure(err)
 		return "", err
 	}
-	writeOptions := v3.SessionWriteOptions{IdempotencyKey: s.idempotencyKey}
+	writeOptions := platform.SessionWriteOptions{IdempotencyKey: s.idempotencyKey}
 	if s.generatedRTCToken {
 		writeOptions.ConvoAIToken = transport.Token
 	}
-	var response *v3.Response[v3.Session]
+	var response *platform.Response[platform.Session]
 	if s.backend == sessionBackendV3Saved {
-		response, err = s.v3Sessions.Start(ctx, v3.SessionStartRequest{
+		response, err = s.v3Sessions.Start(ctx, platform.SessionStartRequest{
 			AgentID: s.savedAgentID, Values: cloneAnyMap(s.values), Labels: cloneStringMap(s.labels),
 			Transport: transport, Lifecycle: lifecycle, DataPolicy: dataPolicy,
 		}, writeOptions)
@@ -428,9 +428,9 @@ func (s *AgentSession) startV3(ctx context.Context) (string, error) {
 			if mapErr != nil {
 				err = mapErr
 			} else {
-				response, err = s.v3Sessions.StartEphemeral(ctx, v3.SessionStartEphemeralRequest{
+				response, err = s.v3Sessions.StartEphemeral(ctx, platform.SessionStartEphemeralRequest{
 					Labels: cloneStringMap(s.labels), Values: cloneAnyMap(s.values),
-					Agent: v3.EphemeralAgent{
+					Agent: platform.EphemeralAgent{
 						Instructions: storedShape.Instructions,
 						Messages:     storedShape.Messages,
 						Greeting:     storedShape.Greeting,
@@ -448,7 +448,7 @@ func (s *AgentSession) startV3(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if response == nil || response.Body.AgentSessionID == "" {
-		err = v3.ContractViolation(response, errors.New("session response has no agent_session_id"))
+		err = platform.ContractViolation(response, errors.New("session response has no agent_session_id"))
 		s.setV3StartFailure(err)
 		return "", err
 	}
@@ -936,7 +936,7 @@ func (s *AgentSession) stopV3(ctx context.Context) error {
 }
 
 func sessionStatusAfterStopError(err error) AgentSessionLifecycle {
-	var v3API *v3.APIError
+	var v3API *platform.APIError
 	if errors.As(err, &v3API) {
 		if v3API.StatusCode != http.StatusConflict {
 			return StatusError
@@ -971,7 +971,7 @@ func sessionStatusAfterStopError(err error) AgentSessionLifecycle {
 }
 
 // Speak dispatches literal text for a running v3 session via POST .../sessions/{id}:speak.
-func (s *AgentSession) Speak(ctx context.Context, req v3.SpeakActionRequest) (*v3.SessionActionReceipt, error) {
+func (s *AgentSession) Speak(ctx context.Context, req platform.SpeakActionRequest) (*platform.SessionActionReceipt, error) {
 	if s.backend == sessionBackendV2 {
 		return nil, invalidV3("agentkit: Speak requires a v3 session")
 	}
@@ -992,7 +992,7 @@ func (s *AgentSession) Speak(ctx context.Context, req v3.SpeakActionRequest) (*v
 }
 
 // Inject submits one user message to a running v3 session via POST .../sessions/{id}:inject.
-func (s *AgentSession) Inject(ctx context.Context, req v3.InjectActionRequest) (*v3.SessionActionReceipt, error) {
+func (s *AgentSession) Inject(ctx context.Context, req platform.InjectActionRequest) (*platform.SessionActionReceipt, error) {
 	if s.backend == sessionBackendV2 {
 		return nil, invalidV3("agentkit: Inject requires a v3 session")
 	}
@@ -1013,7 +1013,7 @@ func (s *AgentSession) Inject(ctx context.Context, req v3.InjectActionRequest) (
 }
 
 // InterruptWithReceipt interrupts a running v3 session and returns its dispatch receipt.
-func (s *AgentSession) InterruptWithReceipt(ctx context.Context) (*v3.SessionActionReceipt, error) {
+func (s *AgentSession) InterruptWithReceipt(ctx context.Context) (*platform.SessionActionReceipt, error) {
 	if s.backend == sessionBackendV2 {
 		return nil, invalidV3("agentkit: InterruptWithReceipt requires a v3 session")
 	}
@@ -1036,9 +1036,9 @@ func (s *AgentSession) InterruptWithReceipt(ctx context.Context) (*v3.SessionAct
 // History reads the conversation history of a started v3 session via
 // GET .../sessions/{id}/history. The server decides whether history is
 // available: a session that is no longer running returns a 409 TaskNotRunning
-// *v3.APIError, and one started with data_policy.retention "none" returns 403
+// *platform.APIError, and one started with data_policy.retention "none" returns 403
 // HistoryDisabled. Replace any previous view with each result.
-func (s *AgentSession) History(ctx context.Context) (*v3.SessionHistory, error) {
+func (s *AgentSession) History(ctx context.Context) (*platform.SessionHistory, error) {
 	if s.backend == sessionBackendV2 {
 		return nil, invalidV3("agentkit: History requires a v3 session; use GetHistory for v2 sessions")
 	}
@@ -1072,25 +1072,25 @@ type SayOptions struct {
 
 func (s *AgentSession) SayWithOptions(ctx context.Context, text string, opts *SayOptions) error {
 	if s.backend != sessionBackendV2 {
-		req := v3.SpeakActionRequest{Text: text}
+		req := platform.SpeakActionRequest{Text: text}
 		if opts != nil {
 			if opts.Priority != nil {
 				switch *opts.Priority {
 				case Agora.SpeakAgentsRequestPriorityInterrupt:
-					req.IfBusy = v3.ActionIfBusyInterrupt
+					req.IfBusy = platform.ActionIfBusyInterrupt
 				case Agora.SpeakAgentsRequestPriorityAppend:
-					req.IfBusy = v3.ActionIfBusyQueue
+					req.IfBusy = platform.ActionIfBusyQueue
 				case Agora.SpeakAgentsRequestPriorityIgnore:
-					req.IfBusy = v3.ActionIfBusyDrop
+					req.IfBusy = platform.ActionIfBusyDrop
 				default:
 					return invalidV3f("agentkit: unsupported speak priority %q", *opts.Priority)
 				}
 			}
 			if opts.Interruptable != nil {
 				if *opts.Interruptable {
-					req.Interruption = v3.ActionInterruptionInherit
+					req.Interruption = platform.ActionInterruptionInherit
 				} else {
-					req.Interruption = v3.ActionInterruptionOff
+					req.Interruption = platform.ActionInterruptionOff
 				}
 			}
 		}
@@ -1258,11 +1258,11 @@ func (s *AgentSession) Update(ctx context.Context, properties *Agora.UpdateAgent
 }
 
 // UpdateRealtime replaces the supplied realtime messages or provider parameters.
-func (s *AgentSession) UpdateRealtime(ctx context.Context, changes v3.SessionRealtimePatch) error {
-	return s.updatePlatform(ctx, v3.SessionPatch{Agent: &v3.SessionAgentPatch{Overrides: &v3.SessionAgentOverridesPatch{Pipeline: &v3.SessionPipelinePatch{MLLM: &changes}}}})
+func (s *AgentSession) UpdateRealtime(ctx context.Context, changes platform.SessionRealtimePatch) error {
+	return s.updatePlatform(ctx, platform.SessionPatch{Agent: &platform.SessionAgentPatch{Overrides: &platform.SessionAgentOverridesPatch{Pipeline: &platform.SessionPipelinePatch{MLLM: &changes}}}})
 }
 
-func (s *AgentSession) updatePlatform(ctx context.Context, patch v3.SessionPatch) error {
+func (s *AgentSession) updatePlatform(ctx context.Context, patch platform.SessionPatch) error {
 	s.mu.RLock()
 	id, status := s.agentID, s.status
 	s.mu.RUnlock()
@@ -1276,21 +1276,21 @@ func (s *AgentSession) updatePlatform(ctx context.Context, patch v3.SessionPatch
 	return err
 }
 
-func sessionPatchFromLegacyProperties(properties *Agora.UpdateAgentsRequestProperties) (v3.SessionPatch, error) {
-	var patch v3.SessionPatch
+func sessionPatchFromLegacyProperties(properties *Agora.UpdateAgentsRequestProperties) (platform.SessionPatch, error) {
+	var patch platform.SessionPatch
 	if len(properties.GetExtraProperties()) > 0 {
 		return patch, invalidV3("agentkit: v3 session Update does not support extra properties")
 	}
 	if token := properties.GetToken(); token != nil {
-		patch.Transport = &v3.SessionTransportPatch{Token: *token}
+		patch.Transport = &platform.SessionTransportPatch{Token: *token}
 	}
 	if llm := properties.GetLlm(); llm != nil {
 		if len(llm.GetExtraProperties()) > 0 {
 			return patch, invalidV3("agentkit: v3 session Update does not support extra LLM properties")
 		}
-		overrides := &v3.SessionAgentOverridesPatch{}
+		overrides := &platform.SessionAgentOverridesPatch{}
 		if messages := llm.GetSystemMessages(); messages != nil {
-			converted := make([]v3.Message, 0, len(messages))
+			converted := make([]platform.Message, 0, len(messages))
 			for i, message := range messages {
 				for key := range message {
 					if key != "role" && key != "content" {
@@ -1302,15 +1302,15 @@ func sessionPatchFromLegacyProperties(properties *Agora.UpdateAgentsRequestPrope
 				if !roleOK || !contentOK || (role != "system" && role != "user" && role != "assistant") {
 					return patch, invalidV3f("agentkit: v3 session Update message %d requires a supported role and string content", i)
 				}
-				converted = append(converted, v3.Message{Role: role, Content: content})
+				converted = append(converted, platform.Message{Role: role, Content: content})
 			}
 			overrides.Messages = &converted
 		}
 		if params := llm.GetParams(); params != nil {
-			overrides.Pipeline = &v3.SessionPipelinePatch{LLM: &v3.SessionModulePatch{Params: params}}
+			overrides.Pipeline = &platform.SessionPipelinePatch{LLM: &platform.SessionModulePatch{Params: params}}
 		}
 		if overrides.Messages != nil || overrides.Pipeline != nil {
-			patch.Agent = &v3.SessionAgentPatch{Overrides: overrides}
+			patch.Agent = &platform.SessionAgentPatch{Overrides: overrides}
 		}
 	}
 	if m := properties.GetMllm(); m != nil {
@@ -1318,7 +1318,7 @@ func sessionPatchFromLegacyProperties(properties *Agora.UpdateAgentsRequestPrope
 			return patch, invalidV3("choose either llm or mllm")
 		}
 		if params := m.GetParams(); params != nil {
-			patch.Agent = &v3.SessionAgentPatch{Overrides: &v3.SessionAgentOverridesPatch{Pipeline: &v3.SessionPipelinePatch{MLLM: &v3.SessionRealtimePatch{Params: &params}}}}
+			patch.Agent = &platform.SessionAgentPatch{Overrides: &platform.SessionAgentOverridesPatch{Pipeline: &platform.SessionPipelinePatch{MLLM: &platform.SessionRealtimePatch{Params: &params}}}}
 		}
 	}
 	return patch, nil

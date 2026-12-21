@@ -19,4 +19,4 @@ For an unknown ID, narrow the list by channel, status and start time and follow 
 
 Keep labels on the session or individual call. Set audio scenario, encryption and geofence only on RTC. Pass exactly one subscriber. AgentKit idle and maximum durations are seconds. The wire uses milliseconds. Graceful stop is off when omitted. Supplying options enables it by default. Preserve explicit false and zero milliseconds. Omit retention to keep 30 days. Explicit `none` disables extraction.
 
-See the [stop request test](../../../v3/session_write_test.go), [history test](../../../v3/session_history_test.go) and [retrieval test](../../../agentkit/session_retrieval_test.go).
+See the [stop request test](../../../platform/session_write_test.go), [history test](../../../platform/session_history_test.go) and [retrieval test](../../../agentkit/session_retrieval_test.go).
