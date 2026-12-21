@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	Agora "github.com/AgoraIO/agora-agents-go/v2"
 	agentcore "github.com/AgoraIO/agora-agents-go/v2/agentkit/core"
 	"github.com/AgoraIO/agora-agents-go/v2/core"
 	"github.com/AgoraIO/agora-agents-go/v2/v3"
@@ -543,6 +544,130 @@ func convertFillerWords(f *FillerWordsConfig) (map[string]any, []string) {
 	return out, bad
 }
 
+func convertMcpServers(raw any) ([]map[string]any, bool) {
+	mapTyped := func(s *Agora.McpServer) (map[string]any, bool) {
+		if s == nil {
+			return nil, true
+		}
+		entry := map[string]any{
+			"name":     s.Name,
+			"endpoint": s.Endpoint,
+		}
+		if s.Transport != nil && strings.TrimSpace(*s.Transport) != "" {
+			entry["transport"] = *s.Transport
+		} else {
+			entry["transport"] = "streamable_http"
+		}
+		if len(s.Headers) > 0 {
+			headers := make(map[string]string, len(s.Headers))
+			maps.Copy(headers, s.Headers)
+			entry["headers"] = headers
+		}
+		// Distinguish nil (omit -> allow all tools) from non-nil empty []string{} (serialize [] -> allow no tools).
+		if s.AllowedTools != nil {
+			tools := make([]string, len(s.AllowedTools))
+			copy(tools, s.AllowedTools)
+			entry["allowed_tools"] = tools
+		}
+		if s.TimeoutMs != nil {
+			entry["timeout_ms"] = *s.TimeoutMs
+		}
+		return entry, false
+	}
+	mapGeneric := func(m map[string]any) (map[string]any, bool) {
+		if m == nil {
+			return nil, true
+		}
+		cloned, _ := agentcore.CloneValue(m).(map[string]any)
+		if cloned == nil {
+			return nil, true
+		}
+		transport, _ := cloned["transport"].(string)
+		if strings.TrimSpace(transport) == "" {
+			cloned["transport"] = "streamable_http"
+		}
+		return cloned, false
+	}
+
+	switch servers := raw.(type) {
+	case []*Agora.McpServer:
+		out := make([]map[string]any, 0, len(servers))
+		for _, s := range servers {
+			entry, bad := mapTyped(s)
+			if bad {
+				return nil, true
+			}
+			out = append(out, entry)
+		}
+		return out, false
+	case []Agora.McpServer:
+		out := make([]map[string]any, 0, len(servers))
+		for i := range servers {
+			entry, bad := mapTyped(&servers[i])
+			if bad {
+				return nil, true
+			}
+			out = append(out, entry)
+		}
+		return out, false
+	case []map[string]any:
+		out := make([]map[string]any, 0, len(servers))
+		for _, m := range servers {
+			entry, bad := mapGeneric(m)
+			if bad {
+				return nil, true
+			}
+			out = append(out, entry)
+		}
+		return out, false
+	case []any:
+		out := make([]map[string]any, 0, len(servers))
+		for _, item := range servers {
+			switch s := item.(type) {
+			case *Agora.McpServer:
+				entry, bad := mapTyped(s)
+				if bad {
+					return nil, true
+				}
+				out = append(out, entry)
+			case Agora.McpServer:
+				entry, bad := mapTyped(&s)
+				if bad {
+					return nil, true
+				}
+				out = append(out, entry)
+			case map[string]any:
+				entry, bad := mapGeneric(s)
+				if bad {
+					return nil, true
+				}
+				out = append(out, entry)
+			default:
+				return nil, true
+			}
+		}
+		return out, false
+	default:
+		data, err := json.Marshal(raw)
+		if err != nil {
+			return nil, true
+		}
+		var decoded []map[string]any
+		if err := json.Unmarshal(data, &decoded); err != nil {
+			return nil, true
+		}
+		out := make([]map[string]any, 0, len(decoded))
+		for _, m := range decoded {
+			entry, bad := mapGeneric(m)
+			if bad {
+				return nil, true
+			}
+			out = append(out, entry)
+		}
+		return out, false
+	}
+}
+
 func convertModule(name string, input map[string]interface{}) (map[string]any, []string) {
 	bedrockStyle := name == "llm" && input["style"] == "bedrock"
 	allowed := map[string]bool{"vendor": true, "params": true, "url": true}
@@ -586,6 +711,14 @@ func convertModule(name string, input map[string]interface{}) (map[string]any, [
 			}
 		}
 		out["tools"] = normalized
+	}
+	if mcpServers, ok := out["mcp_servers"]; ok && mcpServers != nil {
+		normalized, mcpErr := convertMcpServers(mcpServers)
+		if mcpErr {
+			bad = append(bad, name+".mcp_servers")
+		} else {
+			out["mcp_servers"] = normalized
+		}
 	}
 	params, _ := out["params"].(map[string]interface{})
 	if params == nil {

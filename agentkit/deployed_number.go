@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"unicode"
 
@@ -37,21 +38,11 @@ func (d *SavedAgent) ListNumbers(ctx context.Context) ([]v3.Number, error) {
 			return nil, err
 		}
 		for _, number := range page.Body.Data.List {
-			if len(number.Inbound) == 0 || string(number.Inbound) == "null" {
-				continue
-			}
-			var inbound struct {
-				AgentID *string `json:"agent_id"`
-				Agent   *string `json:"agent"`
-			}
-			if err := json.Unmarshal(number.Inbound, &inbound); err != nil {
+			assigned, err := inboundAgentID(number.Inbound)
+			if err != nil {
 				return nil, v3.ContractViolation(page, fmt.Errorf("invalid inbound value for number %s: %w", number.NumberID, err))
 			}
-			assigned := inbound.AgentID
-			if assigned == nil {
-				assigned = inbound.Agent
-			}
-			if assigned != nil && *assigned == d.ID {
+			if assigned == d.ID {
 				out = append(out, number)
 			}
 		}
@@ -127,6 +118,27 @@ func (d *SavedAgent) AssignNumber(ctx context.Context, number any, opts AssignNu
 	return d.setNumber(ctx, number, d.ID, policy)
 }
 
+func inboundAgentID(raw json.RawMessage) (string, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return "", nil
+	}
+	var inbound struct {
+		AgentID *string `json:"agent_id"`
+		Agent   *string `json:"agent"`
+	}
+	if err := json.Unmarshal(raw, &inbound); err != nil {
+		return "", err
+	}
+	assigned := inbound.AgentID
+	if assigned == nil {
+		assigned = inbound.Agent
+	}
+	if assigned == nil {
+		return "", nil
+	}
+	return *assigned, nil
+}
+
 func (d *SavedAgent) UnassignNumber(ctx context.Context, number any) (*v3.Number, error) {
 	return d.setNumber(ctx, number, nil, nil)
 }
@@ -137,6 +149,21 @@ func (d *SavedAgent) setNumber(ctx context.Context, number any, agent any, polic
 		return nil, err
 	}
 	for attempt := 0; attempt < 2; attempt++ {
+		if agent == nil {
+			assigned, parseErr := inboundAgentID(current.Body.Inbound)
+			if parseErr != nil {
+				return nil, v3.ContractViolation(current, fmt.Errorf("invalid inbound value for number %s: %w", current.Body.NumberID, parseErr))
+			}
+			if assigned != "" && assigned != d.ID {
+				return nil, errors.Join(ErrPreconditionFailed, &v3.PreconditionFailedError{
+					Cause: &v3.APIError{
+						StatusCode: http.StatusPreconditionFailed,
+						Reason:     "PreconditionFailed",
+						Detail:     fmt.Sprintf("number %s is assigned to agent %s, not %s", current.Body.NumberID, assigned, d.ID),
+					},
+				})
+			}
+		}
 		inbound := map[string]any{"agent_id": agent}
 		if policy != nil {
 			inbound["call_policy"] = policy

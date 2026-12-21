@@ -558,7 +558,7 @@ func TestGPTLiveV3SessionLifecycleUsesProductionRouting(t *testing.T) {
 		mllm["tools"],
 		`[{"type":"function","execution":{"mode":"sync"},"name":"lookup","description":"Lookup a product","parameters":{"type":"object","properties":{}},"server":{"method":"POST","url":"https://tools.example.com/lookup"}}]`,
 	)
-	assertJSONEqual(t, mllm["mcp_servers"], `[{"name":"catalog","endpoint":"https://mcp.example.com"}]`)
+	assertJSONEqual(t, mllm["mcp_servers"], `[{"name":"catalog","endpoint":"https://mcp.example.com","transport":"streamable_http"}]`)
 }
 
 func TestGeminiLiveStartRequestUsesProduction(t *testing.T) {
