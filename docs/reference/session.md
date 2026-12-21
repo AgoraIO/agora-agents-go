@@ -58,7 +58,7 @@ type CreateSessionOptions struct {
 | `GracefulStop` | `*GracefulStopOptions` | No | Let the agent finish speaking before it stops |
 | `DataPolicy` | `*SessionDataPolicy` | No | Data retention. The default is 30 days. |
 
-`Preset`, `PipelineID`, `ExpiresIn` and `ClientReference` return an error. `EnableStringUID` and `Debug` have no effect.
+`Preset`, `PipelineID`, `ExpiresIn` and `ClientReference` return an error. `EnableStringUID` has no effect. `Debug: true` prints each API call the session makes, with credentials and the App ID redacted. Use it for local development.
 
 ## NewAgentSession
 

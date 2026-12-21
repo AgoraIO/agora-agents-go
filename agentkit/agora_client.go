@@ -62,6 +62,8 @@ type AgoraClient struct {
 	appCertificate string
 	AuthMode       AuthMode
 	httpClient     core.HTTPClient
+	// debugSessions returns a sessions client that prints each request.
+	debugSessions func() *platform.SessionsClient
 }
 
 func (c *AgoraClient) AppID() string {
@@ -103,9 +105,6 @@ func NewAgoraClient(opts AgoraClientOptions) *AgoraClient {
 		opts.Area = option.AreaUS
 	}
 	reqOpts := []option.RequestOption{option.WithArea(opts.Area)}
-	if opts.HTTPClient != nil {
-		reqOpts = append(reqOpts, option.WithHTTPClient(opts.HTTPClient))
-	}
 
 	if (opts.CustomerID != "" || opts.CustomerSecret != "") && (strings.TrimSpace(opts.CustomerID) == "" || strings.TrimSpace(opts.CustomerSecret) == "") {
 		panic("CustomerID and CustomerSecret must both be supplied")
@@ -126,21 +125,26 @@ func NewAgoraClient(opts AgoraClientOptions) *AgoraClient {
 		reqOpts = append(reqOpts, option.WithToken(opts.Token))
 	}
 
-	if authMode == AuthModeAppCredentials && opts.AppCertificate != "" {
-		transport := opts.HTTPClient
-		if transport == nil {
-			transport = http.DefaultClient
-		}
-		reqOpts = append(reqOpts, option.WithHTTPClient(&appCredentialsHTTPClient{transport: transport, appID: opts.AppID, appCertificate: opts.AppCertificate}))
-	}
-	v3Opts := append([]option.RequestOption(nil), reqOpts...)
 	explicitV3BaseURL := ""
 	if opts.V3 != nil {
 		explicitV3BaseURL = opts.V3.BaseURL
 	}
 	// A blank value falls back to the environment override, then to the area's host.
-	v3Opts = append(v3Opts, option.WithBaseURL(explicitV3BaseURL))
-	v3Client := platform.NewClient(opts.AppID, v3Opts...)
+	reqOpts = append(reqOpts, option.WithBaseURL(explicitV3BaseURL))
+	newV3Client := func(httpClient core.HTTPClient) *platform.Client {
+		v3Opts := append([]option.RequestOption(nil), reqOpts...)
+		if authMode == AuthModeAppCredentials && opts.AppCertificate != "" {
+			if httpClient == nil {
+				httpClient = http.DefaultClient
+			}
+			httpClient = &appCredentialsHTTPClient{transport: httpClient, appID: opts.AppID, appCertificate: opts.AppCertificate}
+		}
+		if httpClient != nil {
+			v3Opts = append(v3Opts, option.WithHTTPClient(httpClient))
+		}
+		return platform.NewClient(opts.AppID, v3Opts...)
+	}
+	v3Client := newV3Client(opts.HTTPClient)
 	return &AgoraClient{
 		Area:           opts.Area,
 		Agents:         v3Client.Agents,
@@ -152,6 +156,13 @@ func NewAgoraClient(opts AgoraClientOptions) *AgoraClient {
 		appCertificate: opts.AppCertificate,
 		AuthMode:       authMode,
 		httpClient:     opts.HTTPClient,
+		debugSessions: func() *platform.SessionsClient {
+			httpClient := opts.HTTPClient
+			if httpClient == nil {
+				httpClient = http.DefaultClient
+			}
+			return newV3Client(&debugHTTPClient{inner: httpClient}).Sessions
+		},
 	}
 }
 

@@ -230,6 +230,9 @@ func newV3AgentSession(agent agentcore.AgentRuntime, client *AgoraClient, opts C
 		return session
 	}
 	session.v3Sessions = client.Sessions
+	if opts.Debug && client.debugSessions != nil {
+		session.v3Sessions = client.debugSessions()
+	}
 	if opts.ClientReference != "" {
 		session.initErr = invalidV3("agentkit: ClientReference was removed from the v3 session contract")
 	}

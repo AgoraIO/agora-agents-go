@@ -33,7 +33,7 @@ The SDK now uses the Conversational AI v3 API, with saved agents, secrets, phone
 - **Think:** `Think` and `ThinkWithOptions` → `Inject`.
 - **Turns and raw clients:** `GetTurns`, `GetAllTurns`, `Raw` and `RawAgentManagement` don't work with v3 sessions.
 - **Session updates:** `Update` accepts only the token, LLM messages and LLM or realtime `params`.
-- **Removed session options:** `Preset`, `PipelineID` and `ExpiresIn` return an error. `EnableStringUID` and `Debug` have no effect.
+- **Removed session options:** `Preset`, `PipelineID` and `ExpiresIn` return an error. `EnableStringUID` has no effect.
 - **Errors:** AgentKit returns typed `platform` errors, such as `*platform.ValidationError` and `*platform.APIError`. For failed responses, `errors.As` with `*core.APIError` still works.
 
 **Settings that moved**
@@ -90,6 +90,7 @@ The SDK now uses the Conversational AI v3 API, with saved agents, secrets, phone
 - User IDs are sent as strings. Numeric IDs such as `"1002"` still join as numeric RTC users.
 - Agents with a string UID get a token that covers RTC, RTM and the Conversational AI API.
 - The generated v2 packages, such as `agents` and `telephony`, are still importable, but no client in this module exposes them.
+- **Debug output:** `Debug: true` prints each API call a session makes, including the method, URL, headers and body. It masks all provider credentials, secrets and custom headers.
 
 ### Fixed
 
