@@ -492,3 +492,34 @@ func TestRealtimeVendorProfiles(t *testing.T) {
 		t.Fatal(patch)
 	}
 }
+
+func TestSavePatchClearsUnsetHeaders(t *testing.T) {
+	stage := func(headers map[string]any) map[string]any {
+		s := map[string]any{"vendor": "openai", "credential": map[string]any{"mode": "managed"}}
+		if headers != nil {
+			s["headers"] = headers
+		}
+		return s
+	}
+	old := platform.Agent{AgentID: "id", AgentName: "Agent", Pipeline: []byte(`{"mode":"cascaded","llm":{"vendor":"openai"},"tts":{"vendor":"openai"}}`)}
+	patch, err := savePatch(old, platform.AgentCreate{AgentName: "Agent", Pipeline: &platform.Pipeline{Mode: "cascaded", LLM: stage(nil), TTS: stage(map[string]any{"X-Team": "voice"})}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pipeline := patch["pipeline"].(map[string]any)
+	if headers, sent := pipeline["llm"].(map[string]any)["headers"]; !sent || headers != nil {
+		t.Fatalf("llm = %v", pipeline["llm"])
+	}
+	if headers, _ := pipeline["tts"].(map[string]any)["headers"].(map[string]any); headers["X-Team"] != "voice" {
+		t.Fatalf("tts = %v", pipeline["tts"])
+	}
+	// Switching modes doesn't touch the stages being left.
+	patch, err = savePatch(old, platform.AgentCreate{AgentName: "Agent", Pipeline: &platform.Pipeline{Mode: "realtime", MLLM: stage(nil)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pipeline = patch["pipeline"].(map[string]any)
+	if _, sent := pipeline["mllm"].(map[string]any)["headers"]; !sent || pipeline["llm"] != nil || pipeline["tts"] != nil {
+		t.Fatalf("pipeline = %v", pipeline)
+	}
+}

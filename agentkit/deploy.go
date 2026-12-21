@@ -1166,7 +1166,24 @@ func savePatch(old platform.Agent, new platform.AgentCreate) (platform.AgentPatc
 			}
 		}
 	}
-	return clearMissing(oldMap, fresh, ""), nil
+	patch := clearMissing(oldMap, fresh, "")
+	clearUnsetHeaders(patch)
+	return patch, nil
+}
+
+// clearUnsetHeaders removes saved provider headers that the new config doesn't
+// set. The API never returns headers, so the old snapshot can't show them.
+func clearUnsetHeaders(patch map[string]any) {
+	pipeline, _ := patch["pipeline"].(map[string]any)
+	for _, name := range []string{"llm", "tts", "mllm"} {
+		stage, ok := pipeline[name].(map[string]any)
+		if !ok {
+			continue
+		}
+		if _, set := stage["headers"]; !set {
+			stage["headers"] = nil
+		}
+	}
 }
 
 func clearMissing(old, new map[string]any, path string) map[string]any {
