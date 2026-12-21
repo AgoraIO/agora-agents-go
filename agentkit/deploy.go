@@ -844,8 +844,15 @@ func convertModule(name string, input map[string]interface{}) (map[string]any, [
 		if vendor == "azure" && out["url"] == nil {
 			bad = append(bad, "mllm.url")
 		}
-		if len(fields) != 1 || (fields["api_key"] == "" && (vendor != "vertexai" || fields["adc_credentials_string"] == "")) {
-			bad = append(bad, "mllm.credential")
+		switch vendor {
+		case "openai", "azure", "gemini", "vertexai", "openai_gpt_live", "xai":
+			if len(fields) != 1 || (fields["api_key"] == "" && (vendor != "vertexai" || fields["adc_credentials_string"] == "")) {
+				bad = append(bad, "mllm.credential")
+			}
+		default:
+			if len(fields) == 0 {
+				bad = append(bad, "mllm.credential")
+			}
 		}
 		if rawMaxHistory, ok := out["max_history"]; ok && rawMaxHistory != nil {
 			switch n := rawMaxHistory.(type) {

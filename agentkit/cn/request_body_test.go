@@ -2,7 +2,7 @@ package cn
 
 import (
 	"context"
-
+	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -27,9 +27,9 @@ func (c *captureQwenStartHTTPClient) Do(req *http.Request) (*http.Response, erro
 	c.body = body
 
 	return &http.Response{
-		StatusCode: http.StatusOK,
+		StatusCode: http.StatusCreated,
 		Header:     make(http.Header),
-		Body:       io.NopCloser(strings.NewReader(`{"agent_id":"agent_123","status":"RUNNING"}`)),
+		Body:       io.NopCloser(strings.NewReader(`{"agent_session_id":"agent_123","status":"running","create_ts":1}`)),
 	}, nil
 }
 
@@ -98,7 +98,7 @@ func TestQwenOmniMLLMProperties(t *testing.T) {
 	assert.NotContains(t, props, "tts")
 }
 
-func TestQwenOmniRejectedBeforeV3Request(t *testing.T) {
+func TestQwenOmniSendsV3EphemeralRequest(t *testing.T) {
 	httpClient := &captureQwenStartHTTPClient{}
 	rawClient := platform.NewClient("app",
 		option.WithBaseURL("https://api.example.test"),
@@ -125,7 +125,22 @@ func TestQwenOmniRejectedBeforeV3Request(t *testing.T) {
 		RemoteUIDs: []string{"100"},
 	})
 
-	_, err := session.Start(context.Background())
-	require.ErrorContains(t, err, "invalid MLLM vendor")
-	require.Empty(t, httpClient.body)
+	sessionID, err := session.Start(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, "agent_123", sessionID)
+
+	var payload map[string]any
+	require.NoError(t, json.Unmarshal(httpClient.body, &payload))
+	agentPayload := payload["agent"].(map[string]any)
+	pipeline := agentPayload["pipeline"].(map[string]any)
+	assert.Equal(t, "realtime", pipeline["mode"])
+	assert.Equal(t, map[string]any{
+		"vendor": "qwen_omni",
+		"model":  "qwen3.5-omni-plus-realtime",
+		"url":    "wss://dashscope.aliyuncs.com/api-ws/v1/realtime",
+		"credential": map[string]any{
+			"mode":   "byok",
+			"fields": map[string]any{"api_key": "dashscope-key"},
+		},
+	}, pipeline["mllm"])
 }
