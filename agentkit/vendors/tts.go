@@ -1019,8 +1019,8 @@ type GradiumTTSOptions struct {
 	VoiceID string
 	// Speakers enables two-voice output and is sent in order as
 	// params.speakers. Each reply starts with the first speaker; a {Name} tag
-	// in the LLM output switches voice until the next tag. Confirm multi-speaker
-	// access on the configured gateway. A non-nil empty slice panics.
+	// in the LLM output switches voice until the next tag. Speakers is early
+	// access, for ephemeral RTC sessions. A non-nil empty slice panics.
 	Speakers         []GradiumSpeaker
 	SampleRate       *SampleRate
 	AdditionalParams map[string]interface{}

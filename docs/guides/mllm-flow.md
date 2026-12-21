@@ -6,7 +6,7 @@ description: Use multimodal models (OpenAI Realtime, Gemini Live) for real-time 
 
 # MLLM Flow (Multimodal)
 
-For v3, use OpenAI Realtime, Azure OpenAI, Gemini Live, Vertex AI, OpenAI GPT Live or xAI. Qwen Omni is outside this platform contract. Gemini 4 Live and Gemini Live Translate require RTC and preview access.
+For v3, use OpenAI Realtime, Azure OpenAI, Gemini Live, Vertex AI, OpenAI GPT Live or xAI. Mainland China projects can use Qwen Omni. Rime Prism, Soniox Omnio, Gemini Live Duplex, Fish Audio Realtime-1 Mini, Gemini 4 Live and Gemini Live Translate are [early access](./preview-endpoint.md): use them in ephemeral RTC sessions.
 
 The MLLM flow uses a single multimodal model to process audio input and generate audio output directly, bypassing the ASR -> LLM -> TTS chain. This provides lower latency and more natural conversational behavior.
 
@@ -79,7 +79,7 @@ func main() {
 
 ## Gemini Live Example
 
-Use `NewGeminiLive` for existing Gemini Live models and both Gemini 3.8 models. All model IDs use production routing; Extended Thinking also accepts `ThinkingLevel`. The former preview exports remain available for source compatibility only. See the [Preview Endpoint guide](./preview-endpoint.md).
+Use `NewGeminiLive` for existing Gemini Live models and both Gemini 3.8 models. Extended Thinking also accepts `ThinkingLevel`. For Gemini 4 Live and Live Translate, see [Early Access Providers](./preview-endpoint.md).
 
 ```go
 agent := agentkit.NewAgent(client).WithInstructions("You are a helpful assistant.").WithMllm(

@@ -152,7 +152,7 @@ stt := vendors.NewDeepgramSTT(vendors.DeepgramSTTOptions{
 agent = agent.WithStt(stt)
 ```
 
-> **Gemini Live routing** — All Gemini Live model IDs use the production gateway. `GeminiLivePreviewURL` remains exported for source compatibility, but does not opt requests into preview routing. See [Preview Endpoint](../guides/preview-endpoint.md).
+> **Early access** — Rime Prism, Soniox Omnio, Gemini Live Duplex, Fish Audio Realtime-1 Mini, some Gemini models and Gradium speaker lists work in ephemeral sessions only. The SDK handles their routing. See [Early Access Providers](../guides/preview-endpoint.md).
 
 ## MLLM Vendors
 

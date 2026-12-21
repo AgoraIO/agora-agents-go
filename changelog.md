@@ -17,6 +17,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ### Added
 
 - The SDK now includes an MIT license.
+- **Early access providers** — Rime Prism, Soniox Omnio, Gemini Live Duplex, Fish Audio Realtime-1 Mini, Gemini 4 Live, Gemini Live Translate, Gemini Live 1, the Gemini transcription preview models and Gradium speaker lists now work in ephemeral sessions. The SDK detects them, including in low-level requests, and adds the `agora-feature` header to the start request. Saving an agent that uses one returns a validation error. See [Early Access Providers](docs/guides/preview-endpoint.md).
+- `NewRimePrism`, `NewSonioxOmnio`, `NewGeminiLiveDuplex` and `NewFishAudioRealtime`, plus `TranslateTo` and `EchoTargetLanguage` on `GeminiLiveOptions`, carry over from v2.21. Set instructions, messages and the greeting on the agent.
+
+### Removed
+
+- `PreviewAPIBaseURL`, `ApplyPreviewShape`, `PreviewFeatureGeminiLive`, `PreviewFeatureLiveModels` and `AgoraClient.PreviewRequestOptions`. Early access sessions now use the standard v3 endpoint. `WithMllmDirectAudio` has no v3 equivalent yet.
 - `platform.SessionsClient.History` and `agentkit.AgentSession.History` read conversation history via `GET /sessions/{agent_session_id}/history`, returning `platform.SessionHistory` with `platform.HistoryMessage` items. `Status` accepts every session status for forward compatibility, `Items` is never nil, and optional timing fields are pointers. `*platform.APIError.IsHistoryDisabled()` detects the 403 `HistoryDisabled` response for sessions started with retention `none`; 404 `TaskNotFound` and 409 `TaskNotRunning` surface as `*platform.APIError` with their reason and request ID. The `openapi.json` / `openapi.yaml` snapshots add the operation, the `SessionHistory` and `HistoryMessage` schemas, and the `Cache-Control` response header.
 - Synced the v3 OpenAPI snapshot (`openapi.json` / `openapi.yaml`) with the 2026-11-27 preview API: semantic `pipeline.turn_detection.start_of_speech` now accepts `interrupt_duration_ms` (120–1200, default 160; shorter speech is ignored) and `prefix_padding_ms` (0–5000, default 800; audio kept from before the detected start), matching VAD. `platform.Pipeline.TurnDetection` is an open map, so these fields pass through without a type change.
 

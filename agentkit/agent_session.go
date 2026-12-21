@@ -18,6 +18,7 @@ import (
 	"github.com/AgoraIO/agora-agents-go/v3/agentmanagement"
 	"github.com/AgoraIO/agora-agents-go/v3/agents"
 	"github.com/AgoraIO/agora-agents-go/v3/core"
+	"github.com/AgoraIO/agora-agents-go/v3/internal/preview"
 	"github.com/AgoraIO/agora-agents-go/v3/option"
 	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
@@ -668,14 +669,23 @@ func (s *AgentSession) Start(ctx context.Context) (string, error) {
 		s.emit("error", err)
 		return "", err
 	}
-	ApplyPreviewShape(resolvedProperties)
-
-	previewFeatures := RequiredPreviewFeatures(resolvedProperties)
-	s.mu.Lock()
-	s.routingOpts = previewRequestOptions(previewFeatures, s.httpClient, s.debug)
-	s.mu.Unlock()
+	if required := preview.Requirements(resolvedProperties); len(required) > 0 {
+		err := invalidV3f("agentkit: %s requires a session created with agent.CreateSession(...)", required[0].Name)
+		s.mu.Lock()
+		s.status = StatusError
+		s.mu.Unlock()
+		s.emit("error", err)
+		return "", err
+	}
 
 	if s.debug {
+		httpClient := s.httpClient
+		if httpClient == nil {
+			httpClient = http.DefaultClient
+		}
+		s.mu.Lock()
+		s.routingOpts = []option.RequestOption{option.WithHTTPClient(&debugHTTPClient{inner: httpClient})}
+		s.mu.Unlock()
 		debugPayload := map[string]interface{}{
 			"name":       s.name,
 			"properties": RedactSecrets(resolvedProperties),
