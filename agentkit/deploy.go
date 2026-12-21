@@ -213,7 +213,8 @@ func (a *Agent) save(ctx context.Context, name, id string) (*SavedAgent, error) 
 	if !ok || c == nil {
 		return nil, misconfiguredV3("agentkit: save requires AgoraClient")
 	}
-	if name == "" {
+	named := name != ""
+	if !named {
 		name = fmt.Sprintf("agent-%d", time.Now().Unix())
 	}
 	body, err := a.toV3(name)
@@ -236,6 +237,10 @@ func (a *Agent) save(ctx context.Context, name, id string) (*SavedAgent, error) 
 	}
 	if strings.TrimSpace(current.ETag) == "" {
 		return nil, platform.ContractViolation(current, errors.New("agent response has no ETag"))
+	}
+	if !named {
+		// Saving by ID without a name keeps the stored name instead of a generated one.
+		body.AgentName = current.Body.AgentName
 	}
 	patch, err := savePatch(current.Body, body)
 	if err != nil {
