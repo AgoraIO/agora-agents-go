@@ -33,7 +33,7 @@ Use `WithMllm` with a single realtime vendor. AgentKit sets `pipeline.mode` to `
 
 The contract lists `openai`, `azure`, `gemini`, `vertexai`, `openai_gpt_live` and `xai`. Supply a secret reference for a saved agent. An ephemeral session also accepts a direct provider credential. Vertex AI takes either an API key or an ADC credential string. Azure requires a `wss://` resource URL. Gemini and Vertex AI use provider-managed endpoints.
 
-Gemini 4 Live and Gemini Live Translate require preview access and RTC. Check model access with your project administrator. For an assigned gateway, set `V3Options.BaseURL` on a separate client or set `AGORA_AGENTS_V3_BASE_URL` for the process. The client option takes precedence. Use an origin without a path. The global and Japan origins `https://agents.api.agora.io` and `https://jp.agents.api.agora.io` use `/v1/projects/{appid}`. Other origins use the preview path `/conversational-ai/v1/projects/{appid}`. Selecting a model never changes the gateway or adds a feature header.
+Gemini 4 Live and Gemini Live Translate require preview access and RTC. Check model access with your project administrator. For an assigned gateway, set `V3Options.BaseURL` on a separate client or set `AGORA_AGENTS_V3_BASE_URL` for the process. The client option takes precedence. Use an origin without a path. The production origin `https://agents.api.agora.io` uses `/v1/projects/{appid}`. Other origins use the gateway path `/conversational-ai/v1/projects/{appid}`. Selecting a model never changes the gateway or adds a feature header.
 
 Define function tools and MCP servers directly on the model. Remove the old advanced-feature and tool switches. A session update can replace `agent.overrides.pipeline.mllm.messages` or `params`. Send the complete replacement for each field. To change model, credentials, endpoint, Vertex project or location, or translation settings, start a new session.
 
@@ -291,13 +291,13 @@ A retrieved handle controls only that run. It cannot start another session or re
 
 ## Quickstart
 
-Set the project App ID and a REST token. The default API origin is `https://preview.ai.agora.io`; the SDK appends `/conversational-ai/v1/projects/{appid}`. `V3Options.BaseURL` can override the origin for local gateways.
+Set the project App ID and a REST token. The default API origin is `https://agents.api.agora.io`; the SDK appends `/v1/projects/{appid}`. `V3Options.BaseURL` can override the origin for a preview or local gateway.
 
 ```sh
 export AGORA_APP_ID='your-project-app-id'
 export AGORA_REST_TOKEN='your-rest-token'
-# Optional origin override; omit to use https://preview.ai.agora.io
-export AGORA_AGENTS_V3_BASE_URL='https://preview.ai.agora.io'
+# Optional: use the preview gateway instead of production
+# export AGORA_AGENTS_V3_BASE_URL='https://preview.ai.agora.io'
 ```
 
 Save as `main.go` and run `go run main.go`. This makes a read-only list request:

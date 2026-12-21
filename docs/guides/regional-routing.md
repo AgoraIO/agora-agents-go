@@ -1,12 +1,12 @@
 ---
 sidebar_position: 4
 title: Regional Routing
-description: Configure the Go SDK to route requests to the nearest Agora region.
+description: How Area affects the Go SDK, and which host v3 requests use.
 ---
 
 # Regional Routing
 
-Use `Area` on `agentkit.NewAgoraClient` to route session requests to the desired Agora region while keeping the app-credentials auth path.
+AgentKit sessions, saved agents, calls, numbers and campaigns always use `https://agents.api.agora.io`. `Area` doesn't change that host. It selects the regional domains described below for the older v2 REST clients only.
 
 ```go
 package main
@@ -38,7 +38,7 @@ func main() {
 
 ## AgentKit packages
 
-`Area` on `agentkit.NewAgoraClient` controls regional API routing (domain pool and path). Vendor constructors are organized in separate packages:
+`Area` controls regional domains for the v2 REST clients only. Vendor constructors are organized in separate packages:
 
 | Package | Description |
 |---|---|
@@ -56,7 +56,7 @@ MLLM constructors follow the same boundary:
 | Azure OpenAI Realtime | `agentkit/vendors.NewAzureOpenAIRealtime` | Global `agentkit` client with `AreaUS`, `AreaEU`, or `AreaAP` as appropriate |
 | Qwen Omni | `agentkit/cn/vendors.NewQwenOmni` | Mainland China `agentkit/cn` client, which uses `AreaCN` |
 
-`Area` selects the Agora control-plane route. The vendor package selects the provider catalog for that route, so do not combine the global Azure constructor with the CN facade or the CN Qwen Omni constructor with the global facade.
+The vendor package selects the provider catalog. Do not combine the global Azure constructor with the CN facade or the CN Qwen Omni constructor with the global facade.
 
 Global/default example:
 
@@ -147,4 +147,4 @@ Note: `option.AreaCN` uses `sd-rtn.com` as the primary suffix and the `/cn/api/c
 
 ## When to override lower-level routing
 
-The generated `client` and `option` packages also expose lower-level routing primitives such as `option.WithBaseURL`, `option.WithPool`, and `core.NewPool`. Use those only when you are building direct generated-client integrations. For realtime agent sessions, prefer `AgoraClientOptions.Area` so auth, token generation, and regional routing stay together in AgentKit.
+The generated `client` and `option` packages also expose lower-level routing primitives such as `option.WithBaseURL`, `option.WithPool`, and `core.NewPool`. Use those only when you are building direct generated-client integrations. AgentKit sessions ignore these settings. To send them to another gateway, set `AgoraClientOptions.V3.BaseURL`.

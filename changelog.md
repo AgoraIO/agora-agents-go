@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - **Go module path** — The module is now `github.com/AgoraIO/agora-agents-go/v3`. Replace `/v2` with `/v3` in every import path and run `go mod tidy`. The `/v2` module remains available for v2 maintenance releases, and both can be imported in one program during a migration. This line now uses standard `v3.x.y` tags, replacing the earlier `v2.14.0-alpha` compatibility versions.
 - **Platform package** — The low-level Platform client moved from the `v3` package to `platform`: import `github.com/AgoraIO/agora-agents-go/v3/platform` and replace `v3.` with `platform.`.
+- **Production by default** — Platform requests now go to `https://agents.api.agora.io`. Earlier previews used `https://preview.ai.agora.io`. Set `V3Options.BaseURL` or `AGORA_AGENTS_V3_BASE_URL` to use another gateway.
 
 ### Added
 
@@ -18,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- Saving an agent by ID without a name keeps its stored name. It was previously renamed to `agent-<timestamp>`.
+- The README quick start passes the end user's UID and no longer sets options that v3 sessions reject.
 - Retries now stop waiting as soon as the request context is cancelled or its deadline passes. The retrier previously slept out the full back-off (up to 60 seconds with `Retry-After`) before returning the context error.
 - AgentKit agent updates now send a managed credential as `{"mode":"managed"}`. They previously sent `"fields": null`, which `PATCH /agents/{id}` rejects with `400 InvalidFieldValue`.
 - `AssignNumber` now sends only enabled inbound end-call conditions and supports `OnVoicemail`. It omits the unsupported `on_fax` and `on_conversation_complete` fields.

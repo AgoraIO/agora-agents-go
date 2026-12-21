@@ -990,7 +990,7 @@ func TestAvatarOnlySecretReferenceSelectsEphemeralSession(t *testing.T) {
 	calls := 0
 	client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
 		calls++
-		if r.URL.Path != "/conversational-ai/v1/projects/app/sessions/ephemeral" {
+		if r.URL.Path != "/v1/projects/app/sessions/ephemeral" {
 			t.Fatalf("avatar reference routed to %s", r.URL.Path)
 		}
 		var body struct {
@@ -1366,8 +1366,8 @@ func TestRealtimeSavedAndInline(t *testing.T) {
 
 func TestBlankV3BaseURLUsesV3OriginNotAreaGateway(t *testing.T) {
 	for _, tc := range []struct{ name, option, env, wantHost string }{
-		{"blank option and env", "", "", "preview.ai.agora.io"},
-		{"whitespace option and env", "  ", " ", "preview.ai.agora.io"},
+		{"blank option and env", "", "", "agents.api.agora.io"},
+		{"whitespace option and env", "  ", " ", "agents.api.agora.io"},
 		{"blank option with env override", " ", "https://env.example", "env.example"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1471,5 +1471,29 @@ func TestCustomLLMGenericTTSAresSarvamAndMiniMaxV3Mapping(t *testing.T) {
 	minimaxCreated, err := minimaxAgent.toV3("MiniMax")
 	if err != nil || minimaxCreated.Pipeline.TTS["params"].(map[string]any)["voice_setting"].(map[string]any)["speed"] != 1.15 {
 		t.Fatalf("minimax tts: %#v err=%v", minimaxCreated.Pipeline, err)
+	}
+}
+
+func TestSaveByIDWithoutNameKeepsStoredName(t *testing.T) {
+	for _, tt := range []struct{ name, want string }{{"", ""}, {"Renamed", "Renamed"}} {
+		var patch map[string]any
+		client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
+			if r.Method == http.MethodPatch {
+				if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
+					t.Fatal(err)
+				}
+			}
+			return v3Reply(200, `{"agent_id":"id","agent_name":"Support","instructions":"Old","create_ts":1,"update_ts":1}`, `"1"`), nil
+		})})
+		if _, err := NewAgent(client).WithInstructions("New").Save(context.Background(), SaveOptions{AgentID: "id", Name: tt.name}); err != nil {
+			t.Fatal(err)
+		}
+		if patch["instructions"] != "New" {
+			t.Fatalf("patch = %v", patch)
+		}
+		got, sent := patch["agent_name"]
+		if tt.want == "" && sent && got != "Support" || tt.want != "" && got != tt.want {
+			t.Fatalf("name %q: agent_name = %v", tt.name, got)
+		}
 	}
 }

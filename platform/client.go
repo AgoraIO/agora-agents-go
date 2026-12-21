@@ -20,8 +20,13 @@ import (
 	"github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
-const defaultHost = "https://preview.ai.agora.io"
-const apiVersionPath = "/conversational-ai/v1/projects/"
+const defaultHost = "https://agents.api.agora.io"
+
+// The production host serves the API at the root. Other gateways add a prefix.
+const (
+	productionPath = "/v1/projects/"
+	gatewayPath    = "/conversational-ai/v1/projects/"
+)
 
 type Client struct {
 	Agents    *AgentsClient
@@ -54,8 +59,8 @@ func (t *transport) forLatestRead() *transport {
 }
 
 // ResolveBaseURL returns the v3 API origin to use: explicit when it is nonblank,
-// otherwise AGORA_AGENTS_V3_BASE_URL when it is nonblank, otherwise the public
-// preview origin. Surrounding whitespace is ignored, so a blank value (for
+// otherwise AGORA_AGENTS_V3_BASE_URL when it is nonblank, otherwise the
+// production origin. Surrounding whitespace is ignored, so a blank value (for
 // example `AGORA_AGENTS_V3_BASE_URL=` in a .env file) means "unset".
 func ResolveBaseURL(explicit string) string {
 	if value := strings.TrimSpace(explicit); value != "" {
@@ -80,9 +85,9 @@ func NewClient(appID string, opts ...option.RequestOption) *Client {
 	if parseErr != nil || parsedBase == nil || (parsedBase.Scheme != "http" && parsedBase.Scheme != "https") || parsedBase.Host == "" || (parsedBase.Path != "" && parsedBase.Path != "/") || parsedBase.RawQuery != "" || parsedBase.ForceQuery || parsedBase.Fragment != "" || strings.Contains(base, "#") || parsedBase.User != nil {
 		originErr = &ConfigurationError{Message: "v3: base URL must be an http(s) origin without credentials, path, query, or fragment"}
 	}
-	versionPath := apiVersionPath
-	if parsedBase != nil && (parsedBase.Hostname() == "agents.api.agora.io" || parsedBase.Hostname() == "jp.agents.api.agora.io") {
-		versionPath = "/v1/projects/"
+	versionPath := gatewayPath
+	if parsedBase != nil && parsedBase.Hostname() == "agents.api.agora.io" {
+		versionPath = productionPath
 	}
 	t := &transport{versionPath: versionPath, appID: appID, baseURL: base, originErr: originErr, options: o, caller: internal.NewCaller(&internal.CallerParams{Client: o.HTTPClient, MaxAttempts: o.MaxAttempts})}
 	return &Client{Agents: &AgentsClient{t}, Secrets: &SecretsClient{t}, Numbers: &NumbersClient{t}, Sessions: &SessionsClient{t}, Campaigns: &CampaignsClient{t}, shared: t}

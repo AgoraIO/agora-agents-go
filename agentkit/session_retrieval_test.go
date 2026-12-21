@@ -42,7 +42,7 @@ func TestGetAgentSession(t *testing.T) {
 			}
 			token := "renewed"
 			patch := &Agora.UpdateAgentsRequestProperties{Token: &token}
-			path := "/conversational-ai/v1/projects/app/sessions/run"
+			path := "/v1/projects/app/sessions/run"
 			if expected == StatusRunning {
 				if err := s.Update(ctx, patch); err != nil {
 					t.Fatal(err)
