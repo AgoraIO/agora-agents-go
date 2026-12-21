@@ -195,7 +195,7 @@ func TestSavePreservesCascadedInteractionLanguage(t *testing.T) {
 				return v3Reply(201, `{"agent_id":"id","agent_name":"French","create_ts":1,"update_ts":1}`, "e1"), nil
 			})})
 			language := Agora.AsrLanguage("fr-FR")
-			a := NewAgent(c).WithTurnDetection(&TurnDetectionConfig{Language: &language})
+			a := NewAgent(c).WithTurnDetection(&TurnDetectionConfig{Language: &language}).WithLlm(managedLLM()).WithTts(managedTTS())
 			if withVendor {
 				a = a.WithStt(vendors.NewDeepgramSTT(vendors.DeepgramSTTOptions{APIKey: SecretRef("prod", "asr"), Model: "nova-3"}))
 			}
@@ -260,7 +260,7 @@ func TestV3ManualSpeechBoundaries(t *testing.T) {
 			}
 			return v3Reply(201, `{"agent_id":"id","agent_name":"Manual","create_ts":1,"update_ts":1}`, "e1"), nil
 		})})
-	a := NewAgent(c).WithTurnDetection(&TurnDetectionConfig{
+	a := NewAgent(c).WithLlm(managedLLM()).WithTts(managedTTS()).WithTurnDetection(&TurnDetectionConfig{
 		StartOfSpeech: &StartOfSpeechConfig{Type: StartOfSpeechModeManual},
 		EndOfSpeech:   &EndOfSpeechConfig{Type: EndOfSpeechModeManual},
 		Interruption:  &TurnInterruption{Mode: "start_of_speech"},
@@ -290,7 +290,7 @@ func TestSaveVendorHistoryAndFailureMessage(t *testing.T) {
 		}
 		return v3Reply(201, `{"agent_id":"id","agent_name":"Support","create_ts":1,"update_ts":1}`, "e1"), nil
 	})})
-	agent := NewAgent(c).WithLlm(vendors.NewSpekoLLM(vendors.SpekoLLMOptions{APIKey: SecretRef("prod", "speko"), MaxHistory: Agora.Int(12), FailureMessage: "Please try again."}))
+	agent := NewAgent(c).WithLlm(vendors.NewSpekoLLM(vendors.SpekoLLMOptions{APIKey: SecretRef("prod", "speko"), MaxHistory: Agora.Int(12), FailureMessage: "Please try again."})).WithTts(managedTTS())
 	if _, err := agent.Save(context.Background(), SaveOptions{Name: "Support"}); err != nil {
 		t.Fatal(err)
 	}
@@ -352,7 +352,7 @@ func TestSaveGreetingOptions(t *testing.T) {
 				}
 				return v3Reply(201, `{"agent_id":"id","agent_name":"Greeting","create_ts":1,"update_ts":1}`, "e1"), nil
 			})})
-			a := NewAgent(c).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{APIKey: SecretRef("prod", "openai"), BaseURL: "https://api.openai.com/v1/chat/completions", Model: "gpt-4o-mini"})).WithGreeting("Hello", tc.config)
+			a := NewAgent(c).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{APIKey: SecretRef("prod", "openai"), BaseURL: "https://api.openai.com/v1/chat/completions", Model: "gpt-4o-mini"})).WithTts(managedTTS()).WithGreeting("Hello", tc.config)
 			_, err := a.Save(context.Background(), SaveOptions{Name: "Greeting"})
 			if tc.bad {
 				if !errors.Is(err, ErrUnsupportedField) || calls != 0 {
@@ -393,7 +393,7 @@ func TestSaveUnicodeDescriptionsAndEmptyMessages(t *testing.T) {
 			})})
 			a := NewAgent(c, WithVariable("outcome", VariableDefinition{Type: "str", Extract: true, Description: description})).WithInstructions("").WithMessages([]Message{{Role: "user", Content: ""}}).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
 				APIKey: SecretRef("prod", "openai"), BaseURL: "https://api.openai.com/v1/chat/completions", Model: "gpt-4o-mini",
-			}))
+			})).WithTts(managedTTS())
 			if _, err := a.Save(context.Background(), SaveOptions{Name: "Unicode"}); err != nil {
 				t.Fatal(err)
 			}
@@ -864,6 +864,7 @@ func TestAgentConfigWithSecretRefStartsEphemeralV3Session(t *testing.T) {
 		WithSilence(SilenceConfig{TimeoutMs: 60000, Action: SilenceActionSpeak, Content: "Hello?"}).
 		WithTurnDetection(&TurnDetectionConfig{Interruption: &TurnInterruption{Mode: "keywords", Keywords: []string{"stop", "wait"}}}).
 		WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{MaxHistory: Agora.Int(12), FailureMessage: "Please try again.", APIKey: SecretRef("prod", "openai"), Model: "gpt-4o", BaseURL: "https://api.openai.com/v1/chat/completions"})).
+		WithTts(managedTTS()).
 		WithVariable("priority", VariableDefinition{Type: "str", Description: "Main priority"})
 	session := config.CreateSession(CreateSessionOptions{
 		Channel: "support", AgentUID: "1001", RemoteUIDs: []string{"1002"},

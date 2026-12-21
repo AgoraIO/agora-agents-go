@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	cn "github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors"
 	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
 	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
@@ -52,6 +53,9 @@ func previewCases(c *AgoraClient) []struct {
 		{"two features", "gemini,avatar-actions", "gemini-transcribe-live-1", NewAgent(c).WithStt(previewSTT(vendors.GeminiSTTModelTranscribeLive1)).WithLlm(companionLLM()).WithTts(twoVoices())},
 		{"openai", "", "", mllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{APIKey: "k", Model: "gpt-realtime"}))},
 		{"gemini 3.8", "", "", mllm(vendors.NewGeminiLive(vendors.GeminiLiveOptions{APIKey: "k"}))},
+		{"qwen omni", "", "", mllm(cn.NewQwenOmni(cn.QwenOmniOptions{APIKey: "k", Model: "qwen3.5-omni-plus-realtime", URL: "wss://dashscope.aliyuncs.com/api-ws/v1/realtime"}))},
+		{"tencent", "", "", NewAgent(c).WithLlm(companionLLM()).WithTts(cn.NewTencentTTS(cn.TencentTTSOptions{AppID: "app", SecretID: "i", SecretKey: "k"}))},
+		{"minimax duplex", "", "", NewAgent(c).WithLlm(companionLLM()).WithTts(cn.NewMiniMaxDuplexTTS(cn.MiniMaxDuplexTTSOptions{Key: "k", Model: "speech-2.8-turbo", VoiceSetting: &cn.MiniMaxDuplexVoiceSetting{VoiceID: "v"}}))},
 		{"rime tts", "", "", NewAgent(c).WithLlm(companionLLM()).WithTts(companionTTS())},
 		{"gradium one voice", "", "", NewAgent(c).WithLlm(companionLLM()).WithTts(vendors.NewGradiumTTS(vendors.GradiumTTSOptions{APIKey: "k", VoiceID: "v1"}))},
 	}

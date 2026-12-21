@@ -347,6 +347,8 @@ agent := agentkit.NewAgent(c,
     }),
 ).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
     Model: "gpt-5.6-luna",
+})).WithTts(vendors.NewMiniMaxTTS(vendors.MiniMaxTTSOptions{
+    Model: "speech-2.6-turbo", VoiceID: "English_captivating_female1",
 })).WithInstructions("Help the caller briefly and politely.")
 
 // Create once; persist the returned ID.

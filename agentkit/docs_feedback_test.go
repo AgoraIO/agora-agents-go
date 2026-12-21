@@ -146,7 +146,7 @@ func TestInlineAndSavedSessionsAfterSave(t *testing.T) {
 		return v3Reply(200, `{"agent_session_id":"session","status":"RUNNING"}`, ""), nil
 	})
 	client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", CustomerID: "id", CustomerSecret: "secret", HTTPClient: httpClient})
-	config := NewAgent(client).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{Model: "gpt-5.6-luna"}))
+	config := NewAgent(client).WithLlm(managedLLM()).WithTts(managedTTS())
 	saved, err := config.Save(context.Background(), SaveOptions{Name: "Support"})
 	if err != nil {
 		t.Fatal(err)

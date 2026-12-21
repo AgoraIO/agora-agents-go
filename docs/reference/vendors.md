@@ -20,7 +20,9 @@ The cascaded pipeline supports separate speech recognition, language model and s
 | LLM | `SpekoLLM` through the OpenAI-compatible custom endpoint | |
 | TTS | `SonioxTTS`, `SpekoTTS` | `MiniMaxDuplexTTS` |
 
-Gemini ASR also accepts `gemini-transcribe-live-1` and `gemini-transcribe-1`. These are transcription models in [early access](../guides/preview-endpoint.md).
+Gemini ASR also accepts `gemini-transcribe-live-1` and `gemini-transcribe-1`, which are transcription models in [early access](../guides/preview-endpoint.md).
+
+MiniMax Duplex TTS, Tencent TTS and Qwen Omni are mainland China vendors, and their availability on v3 isn't confirmed yet.
 
 Use a secret reference for each saved provider key. Speko LLM defaults to model `auto` and reasoning effort `none`. Speko TTS requires a positive sample rate. Soniox accepts speed from 0.7 through 1.3.
 

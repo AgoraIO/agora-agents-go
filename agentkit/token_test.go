@@ -11,7 +11,6 @@ import (
 
 	"github.com/AgoraIO-Community/go-tokenbuilder/accesstoken2"
 	Agora "github.com/AgoraIO/agora-agents-go/v3"
-	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
 	"github.com/AgoraIO/agora-agents-go/v3/option"
 	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
@@ -122,7 +121,7 @@ func TestPlatformSessionAuthorizationContainsConvoAIService(t *testing.T) {
 	if err := saved.Stop(ctx); err != nil {
 		t.Fatal(err)
 	}
-	config := NewAgent(client).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{Model: "gpt-5.6-luna"}))
+	config := NewAgent(client).WithLlm(managedLLM()).WithTts(managedTTS())
 	if _, err := config.CreateSession(CreateSessionOptions{Channel: "room", AgentUID: "1", RemoteUIDs: []string{"2"}}).Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +173,7 @@ func TestStringUIDAgentTransportTokenIncludesRTM(t *testing.T) {
 		transportToken = body.Transport.Token
 		return v3Reply(200, `{"agent_session_id":"session","status":"RUNNING"}`, ""), nil
 	})})
-	config := NewAgent(client).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{Model: "gpt-5.6-luna"}))
+	config := NewAgent(client).WithLlm(managedLLM()).WithTts(managedTTS())
 	if _, err := config.CreateSession(CreateSessionOptions{Channel: "room", AgentUID: "agent-a", RemoteUIDs: []string{"user-b"}}).Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}

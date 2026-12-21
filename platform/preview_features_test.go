@@ -20,6 +20,18 @@ func byok(stage map[string]any) map[string]any {
 
 func realtime(stage map[string]any) *Pipeline { return &Pipeline{Mode: "realtime", MLLM: byok(stage)} }
 
+// cascaded fills in the required stages that a case leaves out.
+func cascaded(p Pipeline) *Pipeline {
+	p.Mode = "cascaded"
+	if p.LLM == nil {
+		p.LLM = managedStage("openai")
+	}
+	if p.TTS == nil {
+		p.TTS = managedStage("minimax")
+	}
+	return &p
+}
+
 func ephemeral(p *Pipeline) SessionStartEphemeralRequest {
 	return SessionStartEphemeralRequest{Agent: EphemeralAgent{Pipeline: p}, Transport: SessionTransport{Type: "rtc", Channel: "room", UID: "1002", SubscribeUIDs: []string{"1001"}}}
 }
@@ -32,9 +44,9 @@ func TestEphemeralStartSendsPreviewFeatures(t *testing.T) {
 		pipeline *Pipeline
 		want     string
 	}{
-		{"gemini asr model", &Pipeline{Mode: "cascaded", ASR: byok(map[string]any{"vendor": "gemini", "model": "gemini-transcribe-1"})}, "gemini"},
-		{"gemini asr params", &Pipeline{Mode: "cascaded", ASR: byok(map[string]any{"vendor": "gemini", "params": map[string]any{"model": "gemini-transcribe-live-1"}})}, "gemini"},
-		{"gemini asr production", &Pipeline{Mode: "cascaded", ASR: byok(map[string]any{"vendor": "gemini", "model": "gemini-3.5-transcribe-live"})}, ""},
+		{"gemini asr model", cascaded(Pipeline{ASR: byok(map[string]any{"vendor": "gemini", "model": "gemini-transcribe-1"})}), "gemini"},
+		{"gemini asr params", cascaded(Pipeline{ASR: byok(map[string]any{"vendor": "gemini", "params": map[string]any{"model": "gemini-transcribe-live-1"}})}), "gemini"},
+		{"gemini asr production", cascaded(Pipeline{ASR: byok(map[string]any{"vendor": "gemini", "model": "gemini-3.5-transcribe-live"})}), ""},
 		{"gemini 4 live", realtime(map[string]any{"vendor": "gemini", "model": "gemini-4-live"}), "gemini"},
 		{"gemini translate", realtime(map[string]any{"vendor": "gemini", "params": map[string]any{"model": "gemini-4-live-translate"}}), "gemini"},
 		{"gemini live 1", realtime(map[string]any{"vendor": "gemini", "model": "models/gemini-live-1"}), "gemini"},
@@ -51,12 +63,12 @@ func TestEphemeralStartSendsPreviewFeatures(t *testing.T) {
 		{"soniox", realtime(map[string]any{"vendor": "soniox", "model": "omnio-v9"}), "avatar-actions"},
 		{"vendor case", realtime(map[string]any{"vendor": "Rime"}), ""},
 		{"unknown", realtime(map[string]any{"vendor": "acme"}), ""},
-		{"rime tts", &Pipeline{Mode: "cascaded", TTS: byok(map[string]any{"vendor": "rime", "params": speakers})}, ""},
-		{"gradium speakers", &Pipeline{Mode: "cascaded", TTS: byok(map[string]any{"vendor": "gradium", "params": speakers})}, "avatar-actions"},
-		{"gradium typed speakers", &Pipeline{Mode: "cascaded", TTS: byok(map[string]any{"vendor": "gradium", "params": map[string]any{"speakers": []map[string]string{{"voice_id": "v1"}}}})}, "avatar-actions"},
-		{"gradium empty", &Pipeline{Mode: "cascaded", TTS: byok(map[string]any{"vendor": "gradium", "params": map[string]any{"speakers": []any{}}})}, ""},
-		{"gradium one voice", &Pipeline{Mode: "cascaded", TTS: byok(map[string]any{"vendor": "gradium", "params": map[string]any{"voice_id": "v1"}})}, ""},
-		{"two features", &Pipeline{Mode: "cascaded", TTS: byok(map[string]any{"vendor": "gradium", "params": speakers}), ASR: byok(map[string]any{"vendor": "gemini", "model": "gemini-transcribe-1"})}, "gemini,avatar-actions"},
+		{"rime tts", cascaded(Pipeline{TTS: byok(map[string]any{"vendor": "rime", "params": speakers})}), ""},
+		{"gradium speakers", cascaded(Pipeline{TTS: byok(map[string]any{"vendor": "gradium", "params": speakers})}), "avatar-actions"},
+		{"gradium typed speakers", cascaded(Pipeline{TTS: byok(map[string]any{"vendor": "gradium", "params": map[string]any{"speakers": []map[string]string{{"voice_id": "v1"}}}})}), "avatar-actions"},
+		{"gradium empty", cascaded(Pipeline{TTS: byok(map[string]any{"vendor": "gradium", "params": map[string]any{"speakers": []any{}}})}), ""},
+		{"gradium one voice", cascaded(Pipeline{TTS: byok(map[string]any{"vendor": "gradium", "params": map[string]any{"voice_id": "v1"}})}), ""},
+		{"two features", cascaded(Pipeline{TTS: byok(map[string]any{"vendor": "gradium", "params": speakers}), ASR: byok(map[string]any{"vendor": "gemini", "model": "gemini-transcribe-1"})}), "gemini,avatar-actions"},
 		{"no pipeline", nil, ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

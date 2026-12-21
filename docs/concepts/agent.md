@@ -14,7 +14,7 @@ Typical flow:
 
 ```go
 client := agentkit.NewAgoraClient(agentkit.AgoraClientOptions{ /* AppID, AppCertificate, Area */ })
-agent := agentkit.NewAgent(client).WithLlm(/* ... */)
+agent := agentkit.NewAgent(client).WithLlm(/* ... */).WithTts(/* ... */)
 session := agent.CreateSession(agentkit.CreateSessionOptions{
     Name:        fmt.Sprintf("conversation-%d", time.Now().UnixMilli()),
     Channel:     fmt.Sprintf("demo-channel-%d", time.Now().UnixMilli()),
