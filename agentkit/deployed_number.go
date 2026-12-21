@@ -205,7 +205,7 @@ func (d *SavedAgent) resolveNumber(ctx context.Context, number any) (*platform.R
 		return nil, fmt.Errorf("%w: empty number", ErrNumberNotFound)
 	}
 	// The API's canonical identifier is number_id. E.164 values require a scan:
-	// GET /numbers has no number filter in the staging schema.
+	// GET /numbers has no number filter.
 	if !strings.HasPrefix(input, "+") {
 		got, err := d.client.Numbers.Get(ctx, input)
 		if err == nil {
