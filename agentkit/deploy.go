@@ -1051,6 +1051,10 @@ func clearMissing(old, new map[string]any, path string) map[string]any {
 		if isModule && !moduleAllowed[k] {
 			continue
 		}
+		if path == "pipeline.tts" && k == "model" {
+			// ResolvedTts.model is a read-only response field; TtsPatch rejects top-level model.
+			continue
+		}
 		if isModule && k == "credential" {
 			vendor, _ := old["vendor"].(string)
 			new[k] = credentialMergePatch(new[k], path[strings.LastIndex(path, ".")+1:], vendor)
