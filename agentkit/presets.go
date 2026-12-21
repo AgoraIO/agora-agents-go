@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	agentcore "github.com/AgoraIO/agora-agents-go/v2/agentkit/core"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	agentcore "github.com/AgoraIO/agora-agents-go/v3/agentkit/core"
 )
 
 var AgentPresets = struct {
@@ -18,6 +18,7 @@ var AgentPresets = struct {
 		OpenAIGpt41Mini string
 		OpenAIGpt5Nano  string
 		OpenAIGpt5Mini  string
+		OpenAIGpt56Luna string
 	}
 	Tts struct {
 		MiniMaxSpeech26Turbo string
@@ -37,11 +38,13 @@ var AgentPresets = struct {
 		OpenAIGpt41Mini string
 		OpenAIGpt5Nano  string
 		OpenAIGpt5Mini  string
+		OpenAIGpt56Luna string
 	}{
 		OpenAIGpt4oMini: "openai_gpt_4o_mini",
 		OpenAIGpt41Mini: "openai_gpt_4_1_mini",
 		OpenAIGpt5Nano:  "openai_gpt_5_nano",
 		OpenAIGpt5Mini:  "openai_gpt_5_mini",
+		OpenAIGpt56Luna: "openai_gpt_5_6_luna",
 	},
 	Tts: struct {
 		MiniMaxSpeech26Turbo string
@@ -222,6 +225,8 @@ func inferLLMPreset(value interface{}) (string, bool) {
 		return AgentPresets.Llm.OpenAIGpt5Nano, true
 	case "gpt-5-mini":
 		return AgentPresets.Llm.OpenAIGpt5Mini, true
+	case "gpt-5.6-luna":
+		return AgentPresets.Llm.OpenAIGpt56Luna, true
 	default:
 		return "", false
 	}

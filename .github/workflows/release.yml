@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing tag to release, for example v1.4.0"
+        description: "Existing tag to release, for example v3.0.0"
         required: true
         type: string
 
@@ -34,13 +34,13 @@ jobs:
           TAG="${RELEASE_TAG}"
           VERSION="${TAG#v}"
 
-          if [[ ! "$TAG" =~ ^v2\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "Release tag must be valid v2 semantic versioning; got $TAG."
+          if [[ ! "$TAG" =~ ^v3\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+            echo "Release tag must be valid v3 semantic versioning; got $TAG."
             exit 1
           fi
 
           git rev-parse "$TAG" >/dev/null
-          grep -Fq "module github.com/AgoraIO/agora-agents-go/v2" go.mod
+          grep -Fxq "module github.com/AgoraIO/agora-agents-go/v3" go.mod
           grep -Fq "## [$TAG]" changelog.md
           grep -Fq "headers.Set(\"X-Fern-SDK-Version\", \"$TAG\")" core/request_option.go
           grep -Fq "headers.Set(\"User-Agent\", \"github.com/AgoraIO/agora-agents-go/v$VERSION\")" core/request_option.go
@@ -92,8 +92,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${RELEASE_TAG}"
+          FLAGS=(--prerelease=false --latest)
+          if [[ "$TAG" == *-* ]]; then
+            FLAGS=(--prerelease --latest=false)
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "$TAG" --notes-file release_notes.md
+            gh release edit "$TAG" --title "$TAG" --notes-file release_notes.md "${FLAGS[@]}"
           else
-            gh release create "$TAG" --title "$TAG" --notes-file release_notes.md
+            gh release create "$TAG" --title "$TAG" --notes-file release_notes.md "${FLAGS[@]}"
           fi

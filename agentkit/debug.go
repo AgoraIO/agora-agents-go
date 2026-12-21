@@ -9,7 +9,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/AgoraIO/agora-agents-go/v2/core"
+	"github.com/AgoraIO/agora-agents-go/v3/core"
 )
 
 // Redaction for debug session logging.
@@ -34,6 +34,8 @@ var sensitiveBodyKeys = map[string]struct{}{
 	"apisecret":              {},
 	"password":               {},
 	"access_key_id":          {},
+	"aws_access_key_id":      {},
+	"awsaccesskeyid":         {},
 	"accesskeyid":            {},
 	"secret_access_key":      {},
 	"secretaccesskey":        {},
@@ -69,8 +71,72 @@ var sensitiveBodyKeys = map[string]struct{}{
 }
 
 func isSensitiveKey(key string) bool {
-	_, found := sensitiveBodyKeys[strings.ToLower(key)]
-	return found
+	key = strings.ToLower(key)
+	if _, found := sensitiveBodyKeys[key]; found {
+		return true
+	}
+	key = strings.NewReplacer("_", "", "-", "").Replace(key)
+	for _, ending := range []string{"key", "token", "secret", "password"} {
+		if strings.HasSuffix(key, ending) {
+			return true
+		}
+	}
+	return false
+}
+
+// redactAll replaces every value, for maps whose key names the caller chooses.
+func redactAll(value interface{}) interface{} {
+	switch typed := value.(type) {
+	case nil:
+		return nil
+	case string:
+		if typed == "" {
+			return typed
+		}
+	case map[string]string:
+		result := make(map[string]interface{}, len(typed))
+		for key, item := range typed {
+			result[key] = redactAll(item)
+		}
+		return result
+	case map[string]interface{}:
+		result := make(map[string]interface{}, len(typed))
+		for key, item := range typed {
+			result[key] = redactAll(item)
+		}
+		return result
+	case []interface{}:
+		result := make([]interface{}, len(typed))
+		for i, item := range typed {
+			result[i] = redactAll(item)
+		}
+		return result
+	}
+	return Redacted
+}
+
+// redactField handles nested credential containers. ok is false for other fields.
+func redactField(key string, item interface{}) (redacted interface{}, ok bool) {
+	switch strings.ToLower(key) {
+	case "headers", "secrets":
+		switch item.(type) {
+		case map[string]interface{}, map[string]string:
+			return redactAll(item), true
+		}
+	case "credential":
+		if credential, isMap := item.(map[string]interface{}); isMap {
+			result := make(map[string]interface{}, len(credential))
+			for name, value := range credential {
+				if name == "fields" {
+					result[name] = redactAll(value)
+				} else {
+					result[name] = RedactSecrets(value)
+				}
+			}
+			return result, true
+		}
+	}
+	return nil, false
 }
 
 // redactQueryKeys strips Gemini-style `key=` query values from URL strings.
@@ -237,6 +303,10 @@ func RedactSecrets(value interface{}) interface{} {
 			}
 			if str, ok := item.(string); ok {
 				result[key] = redactQueryKeys(str)
+				continue
+			}
+			if redacted, ok := redactField(key, item); ok {
+				result[key] = redacted
 				continue
 			}
 			result[key] = RedactSecrets(item)

@@ -4,9 +4,8 @@ import (
 	"fmt"
 	"maps"
 	neturl "net/url"
-	"strings"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
 )
 
 // ensureMcpTransport sets transport to "streamable_http" on each MCP server
@@ -37,14 +36,11 @@ type OpenAIOptions struct {
 	TopP              *float64
 	MaxTokens         *int
 	MaxHistory        *int
-	SystemMessages    []map[string]interface{}
-	GreetingMessage   string
 	FailureMessage    string
 	InputModalities   []string
 	Params            map[string]interface{}
 	Headers           map[string]string
 	OutputModalities  []string
-	GreetingConfigs   map[string]interface{}
 	TemplateVariables map[string]string
 	Vendor            string
 	McpServers        []map[string]interface{}
@@ -59,18 +55,11 @@ func NewOpenAI(opts OpenAIOptions) *OpenAI {
 	if opts.Model == "" {
 		panic("OpenAI requires Model")
 	}
-	if opts.APIKey == "" {
-		switch strings.ToLower(strings.TrimSpace(opts.Model)) {
-		case "gpt-4o-mini", "gpt-4.1-mini", "gpt-5-nano", "gpt-5-mini":
-			if opts.BaseURL != "" {
-				panic("OpenAI Agora-managed mode does not allow BaseURL")
-			}
-			if opts.Vendor != "" {
-				panic("OpenAI Agora-managed mode does not allow Vendor")
-			}
-		default:
-			panic("OpenAI requires APIKey unless using a supported Agora-managed model")
-		}
+	if opts.APIKey == "" && opts.BaseURL != "" {
+		panic("OpenAI Agora-managed mode does not allow BaseURL")
+	}
+	if opts.Vendor == "" {
+		opts.Vendor = "openai"
 	}
 	if opts.APIKey != "" && opts.BaseURL == "" {
 		panic("OpenAI requires BaseURL when APIKey is set")
@@ -86,7 +75,10 @@ func (o *OpenAI) ToConfig() map[string]interface{} {
 
 	// model is the base; explicit Params entries override it.
 	// Always build a fresh map so we never mutate the caller's Params.
-	params := map[string]interface{}{"model": o.options.Model}
+	params := map[string]interface{}{}
+	if o.options.Model != "" {
+		params["model"] = o.options.Model
+	}
 	for k, v := range o.options.Params {
 		params[k] = v
 	}
@@ -118,20 +110,11 @@ func (o *OpenAI) ToConfig() map[string]interface{} {
 		config["headers"] = o.options.Headers
 	}
 
-	if o.options.SystemMessages != nil {
-		config["system_messages"] = o.options.SystemMessages
-	}
-	if o.options.GreetingMessage != "" {
-		config["greeting_message"] = o.options.GreetingMessage
-	}
 	if o.options.FailureMessage != "" {
 		config["failure_message"] = o.options.FailureMessage
 	}
 	if o.options.OutputModalities != nil {
 		config["output_modalities"] = o.options.OutputModalities
-	}
-	if o.options.GreetingConfigs != nil {
-		config["greeting_configs"] = o.options.GreetingConfigs
 	}
 	if o.options.TemplateVariables != nil {
 		config["template_variables"] = o.options.TemplateVariables
@@ -165,14 +148,11 @@ type AzureOpenAIOptions struct {
 	TopP              *float64
 	MaxTokens         *int
 	MaxHistory        *int
-	SystemMessages    []map[string]interface{}
-	GreetingMessage   string
 	FailureMessage    string
 	InputModalities   []string
 	Params            map[string]interface{}
 	Headers           map[string]string
 	OutputModalities  []string
-	GreetingConfigs   map[string]interface{}
 	TemplateVariables map[string]string
 	Vendor            string
 	McpServers        []map[string]interface{}
@@ -247,20 +227,11 @@ func (a *AzureOpenAI) ToConfig() map[string]interface{} {
 		config["headers"] = a.options.Headers
 	}
 
-	if a.options.SystemMessages != nil {
-		config["system_messages"] = a.options.SystemMessages
-	}
-	if a.options.GreetingMessage != "" {
-		config["greeting_message"] = a.options.GreetingMessage
-	}
 	if a.options.FailureMessage != "" {
 		config["failure_message"] = a.options.FailureMessage
 	}
 	if a.options.OutputModalities != nil {
 		config["output_modalities"] = a.options.OutputModalities
-	}
-	if a.options.GreetingConfigs != nil {
-		config["greeting_configs"] = a.options.GreetingConfigs
 	}
 	if a.options.TemplateVariables != nil {
 		config["template_variables"] = a.options.TemplateVariables
@@ -286,14 +257,11 @@ type AnthropicOptions struct {
 	Temperature       *float64
 	TopP              *float64
 	MaxHistory        *int
-	SystemMessages    []map[string]interface{}
-	GreetingMessage   string
 	FailureMessage    string
 	InputModalities   []string
 	Params            map[string]interface{}
 	Headers           map[string]string
 	OutputModalities  []string
-	GreetingConfigs   map[string]interface{}
 	TemplateVariables map[string]string
 	Vendor            string
 	McpServers        []map[string]interface{}
@@ -305,6 +273,9 @@ type Anthropic struct {
 }
 
 func NewAnthropic(opts AnthropicOptions) *Anthropic {
+	if opts.Vendor == "" {
+		opts.Vendor = "anthropic"
+	}
 	if opts.APIKey == "" {
 		panic("Anthropic requires APIKey")
 	}
@@ -358,20 +329,11 @@ func (a *Anthropic) ToConfig() map[string]interface{} {
 		"input_modalities": inputMod,
 	}
 
-	if a.options.SystemMessages != nil {
-		config["system_messages"] = a.options.SystemMessages
-	}
-	if a.options.GreetingMessage != "" {
-		config["greeting_message"] = a.options.GreetingMessage
-	}
 	if a.options.FailureMessage != "" {
 		config["failure_message"] = a.options.FailureMessage
 	}
 	if a.options.OutputModalities != nil {
 		config["output_modalities"] = a.options.OutputModalities
-	}
-	if a.options.GreetingConfigs != nil {
-		config["greeting_configs"] = a.options.GreetingConfigs
 	}
 	if a.options.TemplateVariables != nil {
 		config["template_variables"] = a.options.TemplateVariables
@@ -401,14 +363,11 @@ type GeminiOptions struct {
 	TopK              *int
 	MaxOutputTokens   *int
 	MaxHistory        *int
-	SystemMessages    []map[string]interface{}
-	GreetingMessage   string
 	FailureMessage    string
 	InputModalities   []string
 	Params            map[string]interface{}
 	Headers           map[string]string
 	OutputModalities  []string
-	GreetingConfigs   map[string]interface{}
 	TemplateVariables map[string]string
 	Vendor            string
 	McpServers        []map[string]interface{}
@@ -420,6 +379,9 @@ type Gemini struct {
 }
 
 func NewGemini(opts GeminiOptions) *Gemini {
+	if opts.Vendor == "" {
+		opts.Vendor = "gemini"
+	}
 	if opts.APIKey == "" {
 		panic("Gemini requires APIKey")
 	}
@@ -466,24 +428,16 @@ func (g *Gemini) ToConfig() map[string]interface{} {
 		"params":           params,
 		"style":            "gemini",
 		"input_modalities": inputMod,
-	}
-	if g.options.SystemMessages != nil {
-		config["system_messages"] = g.options.SystemMessages
+		"api_key":          g.options.APIKey,
 	}
 	if g.options.Headers != nil {
 		config["headers"] = g.options.Headers
-	}
-	if g.options.GreetingMessage != "" {
-		config["greeting_message"] = g.options.GreetingMessage
 	}
 	if g.options.FailureMessage != "" {
 		config["failure_message"] = g.options.FailureMessage
 	}
 	if g.options.OutputModalities != nil {
 		config["output_modalities"] = g.options.OutputModalities
-	}
-	if g.options.GreetingConfigs != nil {
-		config["greeting_configs"] = g.options.GreetingConfigs
 	}
 	if g.options.TemplateVariables != nil {
 		config["template_variables"] = g.options.TemplateVariables
@@ -511,6 +465,9 @@ type Groq struct {
 }
 
 func NewGroq(opts GroqOptions) *Groq {
+	if opts.Vendor == "" {
+		opts.Vendor = "groq"
+	}
 	if opts.APIKey == "" {
 		panic("Groq requires APIKey")
 	}
@@ -541,9 +498,6 @@ func NewCustomLLM(opts CustomLLMOptions) *CustomLLM {
 	if opts.BaseURL == "" {
 		panic("CustomLLM requires BaseURL")
 	}
-	if opts.Model == "" {
-		panic("CustomLLM requires Model")
-	}
 	return &CustomLLM{options: opts}
 }
 
@@ -557,6 +511,8 @@ func (c *CustomLLM) ToConfig() map[string]interface{} {
 
 // SpekoLLMOptions configures the OpenAI-compatible Speko LLM.
 type SpekoLLMOptions struct {
+	MaxHistory      *int
+	FailureMessage  string
 	APIKey          string
 	BaseURL         string
 	Model           string
@@ -592,10 +548,12 @@ func NewSpekoLLM(opts SpekoLLMOptions) *SpekoLLM {
 	}
 
 	return &SpekoLLM{llm: NewCustomLLM(CustomLLMOptions{
-		APIKey:  opts.APIKey,
-		BaseURL: opts.BaseURL,
-		Model:   opts.Model,
-		Params:  params,
+		FailureMessage: opts.FailureMessage,
+		MaxHistory:     opts.MaxHistory,
+		APIKey:         opts.APIKey,
+		BaseURL:        opts.BaseURL,
+		Model:          opts.Model,
+		Params:         params,
 	})}
 }
 
@@ -642,6 +600,9 @@ type VertexAILLM struct {
 }
 
 func NewVertexAILLM(opts VertexAILLMOptions) *VertexAILLM {
+	if opts.Vendor == "" {
+		opts.Vendor = "vertexai"
+	}
 	if opts.APIKey == "" {
 		panic("VertexAILLM requires APIKey")
 	}
@@ -674,6 +635,7 @@ func (v *VertexAILLM) ToConfig() map[string]interface{} {
 }
 
 type AmazonBedrockOptions struct {
+	APIKey            string
 	AccessKey         string
 	SecretKey         string
 	Region            string
@@ -683,14 +645,11 @@ type AmazonBedrockOptions struct {
 	Temperature       *float64
 	TopP              *float64
 	TopK              *int
-	SystemMessages    []map[string]interface{}
-	GreetingMessage   string
 	FailureMessage    string
 	InputModalities   []string
 	Params            map[string]interface{}
 	Headers           map[string]string
 	OutputModalities  []string
-	GreetingConfigs   map[string]interface{}
 	TemplateVariables map[string]string
 	Vendor            string
 	McpServers        []map[string]interface{}
@@ -702,11 +661,11 @@ type AmazonBedrock struct {
 }
 
 func NewAmazonBedrock(opts AmazonBedrockOptions) *AmazonBedrock {
-	if opts.AccessKey == "" {
-		panic("AmazonBedrock requires AccessKey")
+	if opts.APIKey != "" && (opts.AccessKey != "" || opts.SecretKey != "") {
+		panic("AmazonBedrock accepts APIKey or AccessKey/SecretKey, not both")
 	}
-	if opts.SecretKey == "" {
-		panic("AmazonBedrock requires SecretKey")
+	if opts.APIKey == "" && (opts.AccessKey == "" || opts.SecretKey == "") {
+		panic("AmazonBedrock requires APIKey or AccessKey and SecretKey")
 	}
 	if opts.Region == "" {
 		panic("AmazonBedrock requires Region")
@@ -745,6 +704,11 @@ func (a *AmazonBedrock) ToConfig() map[string]interface{} {
 		"style":            "bedrock",
 		"input_modalities": []string{"text"},
 	}
+	if a.options.APIKey != "" {
+		config["api_key"] = a.options.APIKey
+		delete(config, "access_key")
+		delete(config, "secret_key")
+	}
 	if a.options.InputModalities != nil {
 		config["input_modalities"] = a.options.InputModalities
 	}
@@ -757,17 +721,8 @@ func (a *AmazonBedrock) ToConfig() map[string]interface{} {
 	if a.options.MaxHistory != nil {
 		config["max_history"] = *a.options.MaxHistory
 	}
-	if a.options.SystemMessages != nil {
-		config["system_messages"] = a.options.SystemMessages
-	}
-	if a.options.GreetingMessage != "" {
-		config["greeting_message"] = a.options.GreetingMessage
-	}
 	if a.options.FailureMessage != "" {
 		config["failure_message"] = a.options.FailureMessage
-	}
-	if a.options.GreetingConfigs != nil {
-		config["greeting_configs"] = a.options.GreetingConfigs
 	}
 	if a.options.TemplateVariables != nil {
 		config["template_variables"] = a.options.TemplateVariables
@@ -791,14 +746,11 @@ type DifyOptions struct {
 	User              string
 	ConversationID    string
 	MaxHistory        *int
-	SystemMessages    []map[string]interface{}
-	GreetingMessage   string
 	FailureMessage    string
 	InputModalities   []string
 	Params            map[string]interface{}
 	Headers           map[string]string
 	OutputModalities  []string
-	GreetingConfigs   map[string]interface{}
 	TemplateVariables map[string]string
 	Vendor            string
 	McpServers        []map[string]interface{}
@@ -810,6 +762,9 @@ type Dify struct {
 }
 
 func NewDify(opts DifyOptions) *Dify {
+	if opts.Vendor == "" {
+		opts.Vendor = "dify"
+	}
 	if opts.APIKey == "" {
 		panic("Dify requires APIKey")
 	}
@@ -847,20 +802,11 @@ func (d *Dify) ToConfig() map[string]interface{} {
 	if d.options.Headers != nil {
 		config["headers"] = d.options.Headers
 	}
-	if d.options.SystemMessages != nil {
-		config["system_messages"] = d.options.SystemMessages
-	}
-	if d.options.GreetingMessage != "" {
-		config["greeting_message"] = d.options.GreetingMessage
-	}
 	if d.options.FailureMessage != "" {
 		config["failure_message"] = d.options.FailureMessage
 	}
 	if d.options.OutputModalities != nil {
 		config["output_modalities"] = d.options.OutputModalities
-	}
-	if d.options.GreetingConfigs != nil {
-		config["greeting_configs"] = d.options.GreetingConfigs
 	}
 	if d.options.TemplateVariables != nil {
 		config["template_variables"] = d.options.TemplateVariables

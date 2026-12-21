@@ -1,19 +1,16 @@
 package vendors
 
-import Agora "github.com/AgoraIO/agora-agents-go/v2"
+import Agora "github.com/AgoraIO/agora-agents-go/v3"
 
-// QwenOmniOptions configures the mainland China Qwen Omni Realtime MLLM provider.
+// QwenOmniOptions configures the CN Qwen Omni Realtime MLLM provider.
 type QwenOmniOptions struct {
 	APIKey           string
 	Model            string
 	URL              string
 	Voice            string
-	Instructions     string
-	GreetingMessage  string
 	FailureMessage   string
 	InputModalities  []string
 	OutputModalities []string
-	Messages         []map[string]interface{}
 	Params           map[string]interface{}
 	// Tools configures inline LLM tools exposed to Qwen Omni.
 	Tools []*Agora.LlmTool
@@ -22,7 +19,7 @@ type QwenOmniOptions struct {
 	TurnDetection *Agora.MllmTurnDetection
 }
 
-// QwenOmni is the mainland China Qwen Omni Realtime MLLM provider.
+// QwenOmni is the CN Qwen Omni Realtime MLLM provider.
 type QwenOmni struct {
 	options QwenOmniOptions
 }
@@ -50,18 +47,12 @@ func (q *QwenOmni) ToConfig() map[string]interface{} {
 	if q.options.Voice != "" {
 		params["voice"] = q.options.Voice
 	}
-	if q.options.Instructions != "" {
-		params["instructions"] = q.options.Instructions
-	}
 
 	config := map[string]interface{}{
 		"vendor":  "qwen_omni",
 		"api_key": q.options.APIKey,
 		"url":     q.options.URL,
 		"params":  params,
-	}
-	if q.options.GreetingMessage != "" {
-		config["greeting_message"] = q.options.GreetingMessage
 	}
 	if q.options.FailureMessage != "" {
 		config["failure_message"] = q.options.FailureMessage
@@ -71,9 +62,6 @@ func (q *QwenOmni) ToConfig() map[string]interface{} {
 	}
 	if q.options.OutputModalities != nil {
 		config["output_modalities"] = q.options.OutputModalities
-	}
-	if q.options.Messages != nil {
-		config["messages"] = q.options.Messages
 	}
 	if q.options.Tools != nil {
 		config["tools"] = q.options.Tools

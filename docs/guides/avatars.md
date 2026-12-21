@@ -8,7 +8,7 @@ description: Add visual avatars to your agent with token handling and sample rat
 
 Avatars provide a visual representation of your AI agent. The SDK supports LiveAvatar, Generic Avatar, Anam, Akool, deprecated HeyGen integrations, and the CN-only SenseTime and Spatius avatar integrations. Avatar sessions currently require the cascading ASR/LLM/TTS pipeline; MLLM sessions do not support avatars. Vendors that publish an Agora video stream use a separate avatar UID and token from the voice agent.
 
-For mainland China integrations, use `agentkit/cn` with `NewSensetimeAvatar` or `NewSpatiusAvatar` from `agentkit/cn/vendors`. See [CN AgentKit](./cn-agentkit.md) for routing details.
+V3 supports global regions only. If you use `option.AreaCN` or the CN vendors, stay on v2.21. For the CN facade, use `agentkit/cn` with `NewSensetimeAvatar` or `NewSpatiusAvatar` from `agentkit/cn/vendors`. See [CN AgentKit](./cn-agentkit.md) for routing details.
 
 ## Agent Token vs Avatar Token
 
@@ -38,7 +38,7 @@ Use a unique avatar `AgoraUID`; do not reuse the session `AgentUID`. If you prov
 
 ## Tavus, Protoface, and LemonSlice providers
 
-Import `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`. These provider
+Import `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`. These provider
 wrappers reuse GenericAvatar serialization, the `generic` wire vendor, session
 defaults, token handling, and sample rate behavior. GenericAvatar itself still
 requires an explicit APIBaseURL.
@@ -121,9 +121,9 @@ import (
     "log"
     "time"
 
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit"
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-    "github.com/AgoraIO/agora-agents-go/v2/option"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+    "github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 func main() {
@@ -135,15 +135,11 @@ func main() {
 
     sr := vendors.SampleRate24kHz
 
-    agent := agentkit.NewAgent(client).WithLlm(
+    agent := agentkit.NewAgent(client).WithGreeting("Hello! I can see you and you can see me!").WithInstructions("You are a friendly virtual assistant with a visual avatar.").WithLlm(
         vendors.NewOpenAI(vendors.OpenAIOptions{
             APIKey:  "<openai_key>",
             BaseURL: "https://api.openai.com/v1/chat/completions",
             Model:   "gpt-4o-mini",
-            SystemMessages: []map[string]interface{}{
-                {"role": "system", "content": "You are a friendly virtual assistant with a visual avatar."},
-            },
-            GreetingMessage: "Hello! I can see you and you can see me!",
         }),
     ).WithTts(
         // TTS sample rate MUST match the avatar's required rate (24kHz for LiveAvatar).
@@ -193,14 +189,11 @@ func main() {
 ```go
 sr := vendors.SampleRate16kHz
 
-agent := agentkit.NewAgent(client).WithLlm(
+agent := agentkit.NewAgent(client).WithInstructions("You are a virtual presenter.").WithLlm(
     vendors.NewOpenAI(vendors.OpenAIOptions{
         APIKey:  "<openai_key>",
         BaseURL: "https://api.openai.com/v1/chat/completions",
         Model:   "gpt-4o-mini",
-        SystemMessages: []map[string]interface{}{
-            {"role": "system", "content": "You are a virtual presenter."},
-        },
     }),
 ).WithTts(
     // Akool requires 16kHz
@@ -234,8 +227,8 @@ import (
     "fmt"
     "time"
 
-    agentkit "github.com/AgoraIO/agora-agents-go/v2/agentkit/cn"
-    vendors "github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors"
+    agentkit "github.com/AgoraIO/agora-agents-go/v3/agentkit/cn"
+    vendors "github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors"
 )
 
 func main() {

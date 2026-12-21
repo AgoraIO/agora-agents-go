@@ -3,7 +3,7 @@ package vendors
 import (
 	"strings"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
 )
 
 // Gemini Live Duplex defaults.
@@ -12,8 +12,8 @@ const (
 	// The generated MllmVendor enum does not list it, so the agent kit defines
 	// it here.
 	MllmVendorGeminiDuplex Agora.MllmVendor = "gemini_duplex"
-	// GeminiLiveDuplexURL is the Gemini Interactions live endpoint. The engine
-	// requires mllm.url, so it is always sent.
+	// GeminiLiveDuplexURL is the Gemini Interactions live endpoint. It is
+	// the default URL.
 	GeminiLiveDuplexURL = "wss://generativelanguage.googleapis.com/v1beta/interactions/live"
 	// GeminiLiveDuplexModelLiveDuplex1 is the Gemini Live Duplex 1 preview
 	// voice model ID (default).
@@ -21,10 +21,10 @@ const (
 )
 
 // GeminiLiveDuplexOptions configures the Gemini Live Duplex 1 full-duplex
-// voice model. Agora serves it through its preview endpoint.
+// voice model, an early access provider for ephemeral RTC sessions. Set
+// instructions and the greeting on the agent.
 //
-// Limits: English (en-US) only, server VAD only (turn_detection.mode is always
-// server_vad), no conversation history or text input, and prebuilt voices
+// Limits: English (en-US) only, server VAD only, no conversation history or text input, and prebuilt voices
 // only.
 type GeminiLiveDuplexOptions struct {
 	// APIKey is the Google API key (required).
@@ -38,16 +38,12 @@ type GeminiLiveDuplexOptions struct {
 	Voice string
 	// Language is sent as params.language when set.
 	Language string
-	// Instructions is sent as params.instructions when set.
-	Instructions string
 	// ThinkingLevel is low, medium or high, sent as params.thinking_level when
 	// set.
 	ThinkingLevel string
 	// GoogleSearch is sent as params.google_search when non-nil.
-	GoogleSearch    *bool
-	GreetingMessage string
-	FailureMessage  string
-	// AdditionalParams holds extra mllm.params entries; typed options win.
+	GoogleSearch *bool
+	// AdditionalParams holds extra provider parameters; typed options win.
 	AdditionalParams map[string]interface{}
 	// Tools configures inline REST tools.
 	Tools []*Agora.LlmTool
@@ -90,7 +86,7 @@ func NewGeminiLiveDuplex(opts GeminiLiveDuplexOptions) *GeminiLiveDuplex {
 	return &GeminiLiveDuplex{options: opts}
 }
 
-// ToConfig returns the Gemini Live Duplex mllm body (vendor "gemini_duplex").
+// ToConfig returns the Gemini Live Duplex configuration.
 func (g *GeminiLiveDuplex) ToConfig() map[string]interface{} {
 	o := g.options
 	params := map[string]interface{}{}
@@ -103,9 +99,6 @@ func (g *GeminiLiveDuplex) ToConfig() map[string]interface{} {
 	}
 	if o.Language != "" {
 		params["language"] = o.Language
-	}
-	if o.Instructions != "" {
-		params["instructions"] = o.Instructions
 	}
 	if o.ThinkingLevel != "" {
 		params["thinking_level"] = o.ThinkingLevel
@@ -129,12 +122,6 @@ func (g *GeminiLiveDuplex) ToConfig() map[string]interface{} {
 	mode := Agora.MllmTurnDetectionModeServerVad
 	td.Mode = &mode
 	config["turn_detection"] = td
-	if o.GreetingMessage != "" {
-		config["greeting_message"] = o.GreetingMessage
-	}
-	if o.FailureMessage != "" {
-		config["failure_message"] = o.FailureMessage
-	}
 	addMllmTools(config, o.Tools, o.McpServers)
 	return config
 }

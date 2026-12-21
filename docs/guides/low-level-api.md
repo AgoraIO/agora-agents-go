@@ -1,10 +1,12 @@
 ---
 sidebar_position: 9
 title: Low-Level API
-description: Use generated clients for advanced operations while keeping app-credentials auth as the default.
+description: Use the resource clients for operations outside the AgentKit session lifecycle.
 ---
 
 # Low-Level API
+
+The `platform` package covers all v3 operations. AgentKit exposes the same resource clients on `AgoraClient`. See the [v3 guide](./v3-preview.md#low-level-reference-all-36-operations) for every method.
 
 For starting and managing realtime agent sessions, prefer the AgentKit builder:
 
@@ -15,15 +17,15 @@ For starting and managing realtime agent sessions, prefer the AgentKit builder:
 
 That path generates ConvoAI REST auth and RTC join tokens from app credentials, so application code does not need prebuilt REST tokens, RTC tokens, Customer ID, or Customer Secret.
 
-## Generated Clients
+## Resource clients
 
-The SDK also exposes generated clients for API surfaces that are not part of the AgentKit session lifecycle:
+- `client.Agents` for saved agents
+- `client.Sessions` for sessions
+- `client.Secrets` for provider credentials
+- `client.Numbers` for phone numbers
+- `client.Campaigns` for outbound campaigns
 
-- `client.Telephony` for call status and hangup operations
-- `client.PhoneNumbers` for phone-number list, create, retrieve, update, and delete operations
-- `client.AgentManagement` for management actions such as `agent-think`
-
-Use these when you need REST API operations outside the AgentKit session lifecycle. For new session starts, use AgentKit instead of manually constructing `StartAgentsRequest`; AgentKit handles token generation and supported Agora-managed global models.
+Numbers and campaigns need `CustomerID` and `CustomerSecret`.
 
 ## App-Credentials Client
 
@@ -31,8 +33,8 @@ Use these when you need REST API operations outside the AgentKit session lifecyc
 package main
 
 import (
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit"
-    "github.com/AgoraIO/agora-agents-go/v2/option"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit"
+    "github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 func main() {
@@ -42,15 +44,14 @@ func main() {
         AppCertificate: "your-app-certificate",
     })
 
-    _ = client.Telephony
-    _ = client.PhoneNumbers
-    _ = client.AgentManagement
+    _ = client.Sessions
+    _ = client.Secrets
 }
 ```
 
 ## Stopping By Agent ID
 
-To stop a production agent by ID from a separate request handler, use `StopAgent`. It uses the same app credentials to mint the required ConvoAI REST auth header.
+If you need to stop an agent from a separate request handler and do not have the original `AgentSession`, use `StopAgent`. It uses the same app credentials to mint the required ConvoAI REST auth header.
 
 ```go
 if err := client.StopAgent(ctx, agentID); err != nil {
@@ -58,17 +59,15 @@ if err := client.StopAgent(ctx, agentID); err != nil {
 }
 ```
 
-For a preview agent, call `session.Stop(ctx)` when you have the session. When you only have the agent ID, call the generated `Agents.Stop` method with `AgoraClient.PreviewRequestOptions` and the appropriate preview feature. [Preview Endpoint](./preview-endpoint.md#the-header-is-not-overridable)
-
 ## Raw Types
 
 Generated request and response types are still useful for strongly typed values, pointer helpers, and advanced payload construction. The root package exposes helpers such as `Agora.String`, `Agora.Bool`, `Agora.Int`, and `Agora.Float64` for optional fields.
 
 ```go
-import Agora "github.com/AgoraIO/agora-agents-go/v2"
+import Agora "github.com/AgoraIO/agora-agents-go/v3"
 
 idleTimeout := Agora.Int(120)
 greeting := Agora.String("Hello! How can I help?")
 ```
 
-For full generated method signatures, see [reference.md](../../reference.md).
+The older v2 REST clients are still importable. For their method signatures, see [reference.md](../../reference.md).

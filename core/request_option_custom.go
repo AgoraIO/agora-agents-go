@@ -307,6 +307,7 @@ type AreaRequestOption struct {
 func (o *AreaRequestOption) applyRequestOptions(opts *RequestOptions) {
 	if o.Pool != nil {
 		opts.BaseURL = o.Pool.GetCurrentURL()
+		opts.Area = o.Pool.domainArea
 	}
 }
 

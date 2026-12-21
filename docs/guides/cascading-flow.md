@@ -19,10 +19,10 @@ import (
     "log"
     "time"
 
-    Agora "github.com/AgoraIO/agora-agents-go/v2"
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit"
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-    "github.com/AgoraIO/agora-agents-go/v2/option"
+    Agora "github.com/AgoraIO/agora-agents-go/v3"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+    "github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 func main() {
@@ -32,15 +32,11 @@ func main() {
         AppCertificate: "<app_cert>",
     })
 
-    agent := agentkit.NewAgent(client).WithLlm(
+    agent := agentkit.NewAgent(client).WithGreeting("Hi there! What can I help you with?").WithInstructions("You are a helpful voice assistant. Keep responses under 3 sentences.").WithLlm(
         vendors.NewOpenAI(vendors.OpenAIOptions{
             APIKey:  "<openai_key>",
             BaseURL: "https://api.openai.com/v1/chat/completions",
             Model:   "gpt-4o-mini",
-            SystemMessages: []map[string]interface{}{
-                {"role": "system", "content": "You are a helpful voice assistant. Keep responses under 3 sentences."},
-            },
-            GreetingMessage: "Hi there! What can I help you with?",
             MaxHistory:      Agora.Int(20),
         }),
     ).WithTts(
@@ -93,10 +89,10 @@ import (
     "log"
     "time"
 
-    Agora "github.com/AgoraIO/agora-agents-go/v2"
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit"
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-    "github.com/AgoraIO/agora-agents-go/v2/option"
+    Agora "github.com/AgoraIO/agora-agents-go/v3"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+    "github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 func main() {
@@ -106,17 +102,13 @@ func main() {
         AppCertificate: "<app_cert>",
     })
 
-    agent := agentkit.NewAgent(client).WithLlm(
+    agent := agentkit.NewAgent(client).WithGreeting("Welcome to Acme Corp! How may I assist you?").WithInstructions("You are a customer service agent for Acme Corp.").WithLlm(
         vendors.NewAnthropic(vendors.AnthropicOptions{
             APIKey:    "<anthropic_key>",
             URL:       "https://api.anthropic.com/v1/messages",
             Headers:   map[string]string{"anthropic-version": "2023-06-01"},
             Model:     "claude-3-5-sonnet-20241022",
             MaxTokens: Agora.Int(1024),
-            SystemMessages: []map[string]interface{}{
-                {"role": "system", "content": "You are a customer service agent for Acme Corp."},
-            },
-            GreetingMessage: "Welcome to Acme Corp! How may I assist you?",
             FailureMessage:  "I apologize for the inconvenience. Please try again shortly.",
         }),
     ).WithTts(
@@ -171,7 +163,7 @@ _, err := agent.ToProperties(agentkit.ToPropertiesOptions{...})
 Add server-side voice activity detection to control when the agent starts processing:
 
 ```go
-import Agora "github.com/AgoraIO/agora-agents-go/v2"
+import Agora "github.com/AgoraIO/agora-agents-go/v3"
 
 agent := agentkit.NewAgent(client,
     agentkit.WithTurnDetectionConfig(&agentkit.TurnDetectionConfig{

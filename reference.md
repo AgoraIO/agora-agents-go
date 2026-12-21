@@ -1,4 +1,6 @@
 # Reference
+
+The generated reference below covers the older v2 REST clients. For v3 operations, response types and conditional headers, see the [v3 guide](docs/guides/v3-preview.md#low-level-reference-all-36-operations).
 ## Agents
 <details><summary><code>client.Agents.Start(Appid, request) -> *Agora.StartAgentsResponse</code></summary>
 <dl>

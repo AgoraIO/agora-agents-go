@@ -1,8 +1,8 @@
 package agentkit
 
 import (
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	agentcore "github.com/AgoraIO/agora-agents-go/v2/agentkit/core"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	agentcore "github.com/AgoraIO/agora-agents-go/v3/agentkit/core"
 )
 
 // CredentialMode identifies how provider credentials are supplied.
@@ -29,99 +29,59 @@ var (
 )
 
 // =============================================================================
-// Data channel constants
+// RTC audio scenario constants
 // =============================================================================
 
-var (
-	// DataChannelRtm routes agent data via the RTM (Signaling) service.
-	// Requires enable_rtm: true in AdvancedFeatures.
-	DataChannelRtm = Agora.StartAgentsRequestPropertiesParametersDataChannelRtm
-
-	// DataChannelDatastream routes agent data via the RTC data stream.
-	DataChannelDatastream = Agora.StartAgentsRequestPropertiesParametersDataChannelDatastream
-)
-
-var (
-	// AudioScenarioDefault maps to the default RTC audio scenario.
-	AudioScenarioDefault = ParametersAudioScenarioDefault
-
+const (
 	// AudioScenarioChorus is optimized for ultra-low-latency chorus use cases.
-	AudioScenarioChorus = ParametersAudioScenarioChorus
+	AudioScenarioChorus = "chorus"
 
 	// AudioScenarioAIServer is optimized for conversational AI interaction reliability.
-	AudioScenarioAIServer = ParametersAudioScenarioAIServer
+	AudioScenarioAIServer = "aiserver"
 )
 
 // =============================================================================
 // Silence action constants
 // =============================================================================
 
-var (
-	// SilenceActionSpeak plays the silence prompt via TTS when the timeout elapses.
-	SilenceActionSpeak = Agora.StartAgentsRequestPropertiesParametersSilenceConfigActionSpeak
-
-	// SilenceActionThink appends the silence prompt to the LLM context instead of speaking it.
-	SilenceActionThink = Agora.StartAgentsRequestPropertiesParametersSilenceConfigActionThink
+const (
+	SilenceActionSpeak SilenceAction = "speak"
+	SilenceActionThink SilenceAction = "think"
 )
 
 // =============================================================================
 // Geofence area constants
 // =============================================================================
 
-var (
-	GeofenceAreaGlobal       = Agora.StartAgentsRequestPropertiesGeofenceAreaGlobal
-	GeofenceAreaNorthAmerica = Agora.StartAgentsRequestPropertiesGeofenceAreaNorthAmerica
-	GeofenceAreaEurope       = Agora.StartAgentsRequestPropertiesGeofenceAreaEurope
-	GeofenceAreaAsia         = Agora.StartAgentsRequestPropertiesGeofenceAreaAsia
-	GeofenceAreaIndia        = Agora.StartAgentsRequestPropertiesGeofenceAreaIndia
-	GeofenceAreaJapan        = Agora.StartAgentsRequestPropertiesGeofenceAreaJapan
+const (
+	GeofenceAreaGlobal       = "global"
+	GeofenceAreaNorthAmerica = "north_america"
+	GeofenceAreaEurope       = "europe"
+	GeofenceAreaAsia         = "asia"
+	GeofenceAreaIndia        = "india"
+	GeofenceAreaJapan        = "japan"
 
-	GeofenceExcludeAreaNorthAmerica = Agora.StartAgentsRequestPropertiesGeofenceExcludeAreaNorthAmerica
-	GeofenceExcludeAreaEurope       = Agora.StartAgentsRequestPropertiesGeofenceExcludeAreaEurope
-	GeofenceExcludeAreaAsia         = Agora.StartAgentsRequestPropertiesGeofenceExcludeAreaAsia
-	GeofenceExcludeAreaIndia        = Agora.StartAgentsRequestPropertiesGeofenceExcludeAreaIndia
-	GeofenceExcludeAreaJapan        = Agora.StartAgentsRequestPropertiesGeofenceExcludeAreaJapan
+	GeofenceExcludeAreaNorthAmerica = GeofenceAreaNorthAmerica
+	GeofenceExcludeAreaEurope       = GeofenceAreaEurope
+	GeofenceExcludeAreaAsia         = GeofenceAreaAsia
+	GeofenceExcludeAreaIndia        = GeofenceAreaIndia
+	GeofenceExcludeAreaJapan        = GeofenceAreaJapan
 )
 
 // =============================================================================
-// Turn detection type constants (deprecated; use Config.EndOfSpeech instead)
 // =============================================================================
-
-var (
-	// TurnDetectionTypeAgoraVad uses Agora voice activity detection.
-	TurnDetectionTypeAgoraVad = Agora.StartAgentsRequestPropertiesTurnDetectionTypeAgoraVad
-
-	// TurnDetectionTypeServerVad uses server-side voice activity detection.
-	TurnDetectionTypeServerVad = Agora.StartAgentsRequestPropertiesTurnDetectionTypeServerVad
-
-	// TurnDetectionTypeSemanticVad uses semantic voice activity detection.
-	TurnDetectionTypeSemanticVad = Agora.StartAgentsRequestPropertiesTurnDetectionTypeSemanticVad
-)
 
 // =============================================================================
 // Filler words constants
 // =============================================================================
 
-var (
-	// FillerWordsContentModeStatic uses a predefined list of filler words.
-	FillerWordsContentModeStatic = Agora.StartAgentsRequestPropertiesFillerWordsContentModeStatic
-
-	// FillerWordsContentModeGenerated generates filler words from the last user message.
-	FillerWordsContentModeGenerated = Agora.StartAgentsRequestPropertiesFillerWordsContentModeGenerated
-
-	// FillerWordsSelectionRuleShuffle plays filler words in random order (no repeats until all used).
-	FillerWordsSelectionRuleShuffle = Agora.StartAgentsRequestPropertiesFillerWordsContentStaticConfigSelectionRuleShuffle
-
-	// FillerWordsSelectionRuleRoundRobin plays filler words sequentially.
-	FillerWordsSelectionRuleRoundRobin = Agora.StartAgentsRequestPropertiesFillerWordsContentStaticConfigSelectionRuleRoundRobin
-)
-
 const (
-	// FillerWordsTriggerModeFixedTime triggers after the configured response wait threshold.
-	FillerWordsTriggerModeFixedTime = "fixed_time"
-
-	// FillerWordsFallbackStrategyStatic falls back to static filler words.
-	FillerWordsFallbackStrategyStatic = Agora.StartAgentsRequestPropertiesFillerWordsContentGeneratedConfigFallbackStrategyStatic
+	FillerWordsContentModeStatic       = "static"
+	FillerWordsContentModeGenerated    = "generated"
+	FillerWordsSelectionRuleShuffle    = "shuffle"
+	FillerWordsSelectionRuleRoundRobin = "round_robin"
+	FillerWordsTriggerModeFixedTime    = "fixed_time"
+	FillerWordsFallbackStrategyStatic  = "static"
 
 	// LlmToolExecutionModeSync executes an inline REST tool synchronously.
 	LlmToolExecutionModeSync = Agora.LlmToolExecutionModeSync
@@ -155,24 +115,6 @@ var (
 )
 
 // =============================================================================
-// Interruption configuration constants
-// =============================================================================
-
-var (
-	// InterruptionModeStartOfSpeech triggers interruption when the user starts speaking.
-	InterruptionModeStartOfSpeech = Agora.StartAgentsRequestPropertiesInterruptionModeStartOfSpeech
-
-	// InterruptionModeKeywords triggers interruption only when the user speaks a configured keyword.
-	InterruptionModeKeywords = Agora.StartAgentsRequestPropertiesInterruptionModeKeywords
-
-	// InterruptionDisabledStrategyAppend queues user speech until the agent finishes the current turn (interruption.enable=false).
-	InterruptionDisabledStrategyAppend = Agora.StartAgentsRequestPropertiesInterruptionDisabledConfigStrategyAppend
-
-	// InterruptionDisabledStrategyIgnore drops user speech while the agent is speaking or thinking (interruption.enable=false).
-	InterruptionDisabledStrategyIgnore = Agora.StartAgentsRequestPropertiesInterruptionDisabledConfigStrategyIgnore
-)
-
-// =============================================================================
 // Speak priority constants (used by AgentSession.Say)
 // =============================================================================
 
@@ -202,10 +144,11 @@ var (
 	MllmTurnDetectionModeSemanticVad = Agora.MllmTurnDetectionModeSemanticVad
 )
 
-var (
-	// StartOfSpeechModeManual lets the client explicitly signal the start of a user turn.
-	StartOfSpeechModeManual StartOfSpeechMode = "manual"
-
-	// EndOfSpeechModeManual lets the client explicitly signal the end of a user turn.
-	EndOfSpeechModeManual EndOfSpeechMode = "manual"
+const (
+	StartOfSpeechModeSemantic = "semantic"
+	StartOfSpeechModeVad      = "vad"
+	StartOfSpeechModeManual   = "manual"
+	EndOfSpeechModeSemantic   = "semantic"
+	EndOfSpeechModeVad        = "vad"
+	EndOfSpeechModeManual     = "manual"
 )

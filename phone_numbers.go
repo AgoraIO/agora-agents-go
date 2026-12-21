@@ -5,7 +5,7 @@ package Agora
 import (
 	json "encoding/json"
 	fmt "fmt"
-	internal "github.com/AgoraIO/agora-agents-go/v2/internal"
+	internal "github.com/AgoraIO/agora-agents-go/v3/internal"
 	big "math/big"
 )
 

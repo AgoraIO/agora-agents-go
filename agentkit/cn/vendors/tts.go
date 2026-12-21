@@ -169,7 +169,7 @@ type MiniMaxDuplexTTSOptions struct {
 	SkipPatterns          []int
 }
 
-// MiniMaxDuplexTTS is the mainland China MiniMax duplex streaming provider.
+// MiniMaxDuplexTTS is the CN MiniMax duplex streaming provider.
 type MiniMaxDuplexTTS struct {
 	options MiniMaxDuplexTTSOptions
 }

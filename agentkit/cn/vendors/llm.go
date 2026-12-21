@@ -1,6 +1,6 @@
 package vendors
 
-import Agora "github.com/AgoraIO/agora-agents-go/v2"
+import Agora "github.com/AgoraIO/agora-agents-go/v3"
 
 type OpenAIOptions struct {
 	APIKey            string
@@ -10,14 +10,11 @@ type OpenAIOptions struct {
 	TopP              *float64
 	MaxTokens         *int
 	MaxHistory        *int
-	SystemMessages    []map[string]interface{}
-	GreetingMessage   string
 	FailureMessage    string
 	InputModalities   []string
 	Params            map[string]interface{}
 	Headers           map[string]string
 	OutputModalities  []string
-	GreetingConfigs   map[string]interface{}
 	TemplateVariables map[string]string
 	Vendor            string
 	McpServers        []map[string]interface{}
@@ -96,20 +93,11 @@ func (o *openAICompatibleLLM) ToConfig() map[string]interface{} {
 	if o.options.Headers != nil {
 		config["headers"] = o.options.Headers
 	}
-	if o.options.SystemMessages != nil {
-		config["system_messages"] = o.options.SystemMessages
-	}
-	if o.options.GreetingMessage != "" {
-		config["greeting_message"] = o.options.GreetingMessage
-	}
 	if o.options.FailureMessage != "" {
 		config["failure_message"] = o.options.FailureMessage
 	}
 	if o.options.OutputModalities != nil {
 		config["output_modalities"] = o.options.OutputModalities
-	}
-	if o.options.GreetingConfigs != nil {
-		config["greeting_configs"] = o.options.GreetingConfigs
 	}
 	if o.options.TemplateVariables != nil {
 		config["template_variables"] = o.options.TemplateVariables

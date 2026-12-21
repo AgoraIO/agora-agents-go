@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
 )
 
 func TestQwenOmniMatchesGeneratedMLLM(t *testing.T) {
@@ -12,11 +12,10 @@ func TestQwenOmniMatchesGeneratedMLLM(t *testing.T) {
 		Mode: Agora.MllmTurnDetectionModeServerVad.Ptr(),
 	}
 	config := NewQwenOmni(QwenOmniOptions{
-		APIKey:       "dashscope-key",
-		Model:        "qwen3-omni-flash-realtime",
-		URL:          "wss://dashscope.example.com/realtime",
-		Voice:        "Momo",
-		Instructions: "Be concise.",
+		APIKey: "dashscope-key",
+		Model:  "qwen3-omni-flash-realtime",
+		URL:    "wss://dashscope.example.com/realtime",
+		Voice:  "Momo",
 		Params: map[string]interface{}{
 			"model":        "qwen-omni-custom",
 			"custom_param": true,

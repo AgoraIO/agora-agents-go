@@ -2,18 +2,12 @@ package agentkit
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"net/http"
+	"strings"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	"github.com/AgoraIO/agora-agents-go/v2/agentmanagement"
-	"github.com/AgoraIO/agora-agents-go/v2/agents"
-	"github.com/AgoraIO/agora-agents-go/v2/client"
-	"github.com/AgoraIO/agora-agents-go/v2/core"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
-	"github.com/AgoraIO/agora-agents-go/v2/phonenumbers"
-	"github.com/AgoraIO/agora-agents-go/v2/telephony"
+	"github.com/AgoraIO/agora-agents-go/v3/core"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 // AuthMode represents the authentication mode for the Agora client.
@@ -23,54 +17,53 @@ const (
 	// AuthModeAppCredentials uses AppID + AppCertificate to auto-generate a
 	// short-lived ConvoAI token per API call — no Customer Secret required.
 	AuthModeAppCredentials AuthMode = "app-credentials"
-	// AuthModeBasic uses HTTP Basic Auth with a Customer ID and Customer Secret.
-	AuthModeBasic AuthMode = "basic"
 	// AuthModeToken uses a pre-built Agora token passed as the Authorization header.
 	AuthModeToken AuthMode = "token"
+	// AuthModeBasic uses a Customer ID and Customer Secret.
+	AuthModeBasic AuthMode = "basic"
 )
 
 // AgoraClientOptions contains configuration for creating an AgoraClient.
 type AgoraClientOptions struct {
-	// Area is the geographic region for the client (US, EU, AP, CN).
+	// Area is the region of the client. US, EU, AP and an unset area use the
+	// global v3 host. The v3 API isn't available in the CN region yet, so with
+	// CN every request fails unless V3.BaseURL is set. Defaults to US.
 	Area option.Area
 	// AppID is the Agora App ID, used as the path parameter and for token generation.
 	AppID string
 	// AppCertificate is used to sign tokens. Keep this value secret.
 	AppCertificate string
-	// CustomerID and CustomerSecret are used for Basic auth (from Agora Console).
-	// Mutually exclusive with Token.
-	CustomerID     string
-	CustomerSecret string
 	// Token is a pre-built raw Agora token for REST API authentication.
 	// The SDK sets "Authorization: agora token=<Token>" automatically.
-	// Mutually exclusive with CustomerID/CustomerSecret.
 	Token string
+	// CustomerID and CustomerSecret select Basic auth. Both are required and cannot be combined with Token.
+	// AppCertificate may still be supplied to generate RTC transport tokens.
+	CustomerID     string
+	CustomerSecret string
 	// HTTPClient overrides the transport used for requests.
 	HTTPClient core.HTTPClient
+	// V3 overrides the Platform API origin.
+	V3 *V3Options
 }
 
-// AgoraClient wraps the Fern-generated client with AppID, AppCertificate, and
-// auth mode tracking—providing the same client API as the TypeScript and Python SDKs.
-//
-// Agents, AgentManagement, Telephony, and PhoneNumbers expose the underlying
-// REST clients for advanced usage.
+type V3Options struct {
+	BaseURL string
+}
+
+// AgoraClient exposes the five project resources and shared authentication.
 type AgoraClient struct {
-	Agents          *agents.Client
-	AgentManagement *agentmanagement.Client
-	Telephony       *telephony.Client
-	PhoneNumbers    *phonenumbers.Client
-	appID           string
-	appCertificate  string
-	AuthMode        AuthMode
-	httpClient      core.HTTPClient
-}
-
-func (c *AgoraClient) AgentsClient() *agents.Client {
-	return c.Agents
-}
-
-func (c *AgoraClient) AgentManagementClient() *agentmanagement.Client {
-	return c.AgentManagement
+	Area           option.Area
+	Agents         *platform.AgentsClient
+	Sessions       *platform.SessionsClient
+	Secrets        *platform.SecretsClient
+	Numbers        *platform.NumbersClient
+	Campaigns      *platform.CampaignsClient
+	appID          string
+	appCertificate string
+	AuthMode       AuthMode
+	httpClient     core.HTTPClient
+	// debugSessions returns a sessions client that prints each request.
+	debugSessions func() *platform.SessionsClient
 }
 
 func (c *AgoraClient) AppID() string {
@@ -99,16 +92,6 @@ func (c *AgoraClient) HTTPClient() core.HTTPClient {
 //	    AppCertificate: "your-app-certificate",
 //	})
 //
-// Basic auth mode:
-//
-//	c := agentkit.NewAgoraClient(agentkit.AgoraClientOptions{
-//	    Area:           option.AreaUS,
-//	    AppID:          "your-app-id",
-//	    AppCertificate: "your-app-certificate",
-//	    CustomerID:     "your-customer-id",
-//	    CustomerSecret: "your-customer-secret",
-//	})
-//
 // Token auth mode (pre-built token):
 //
 //	c := agentkit.NewAgoraClient(agentkit.AgoraClientOptions{
@@ -118,31 +101,98 @@ func (c *AgoraClient) HTTPClient() core.HTTPClient {
 //	    Token:          "your-raw-token",
 //	})
 func NewAgoraClient(opts AgoraClientOptions) *AgoraClient {
-	reqOpts := []option.RequestOption{option.WithArea(opts.Area)}
-	if opts.HTTPClient != nil {
-		reqOpts = append(reqOpts, option.WithHTTPClient(opts.HTTPClient))
+	if opts.Area == option.AreaUnknown {
+		opts.Area = option.AreaUS
 	}
+	reqOpts := []option.RequestOption{option.WithArea(opts.Area)}
 
+	if (opts.CustomerID != "" || opts.CustomerSecret != "") && (strings.TrimSpace(opts.CustomerID) == "" || strings.TrimSpace(opts.CustomerSecret) == "") {
+		panic("CustomerID and CustomerSecret must both be supplied")
+	}
+	if strings.Contains(opts.CustomerID, ":") {
+		panic("CustomerID cannot contain a colon")
+	}
+	if opts.CustomerID != "" && opts.Token != "" {
+		panic("Basic authentication and Token are mutually exclusive")
+	}
 	authMode := AuthModeAppCredentials
 	if opts.CustomerID != "" {
 		authMode = AuthModeBasic
 		reqOpts = append(reqOpts, option.WithBasicAuth(opts.CustomerID, opts.CustomerSecret))
-	} else if opts.Token != "" {
+	}
+	if opts.Token != "" {
 		authMode = AuthModeToken
 		reqOpts = append(reqOpts, option.WithToken(opts.Token))
 	}
 
-	c := client.NewClient(reqOpts...)
-	return &AgoraClient{
-		Agents:          c.Agents,
-		AgentManagement: c.AgentManagement,
-		Telephony:       c.Telephony,
-		PhoneNumbers:    c.PhoneNumbers,
-		appID:           opts.AppID,
-		appCertificate:  opts.AppCertificate,
-		AuthMode:        authMode,
-		httpClient:      opts.HTTPClient,
+	explicitV3BaseURL := ""
+	if opts.V3 != nil {
+		explicitV3BaseURL = opts.V3.BaseURL
 	}
+	// A blank value falls back to the environment override, then to the area's host.
+	reqOpts = append(reqOpts, option.WithBaseURL(explicitV3BaseURL))
+	newV3Client := func(httpClient core.HTTPClient) *platform.Client {
+		v3Opts := append([]option.RequestOption(nil), reqOpts...)
+		if authMode == AuthModeAppCredentials && opts.AppCertificate != "" {
+			if httpClient == nil {
+				httpClient = http.DefaultClient
+			}
+			httpClient = &appCredentialsHTTPClient{transport: httpClient, appID: opts.AppID, appCertificate: opts.AppCertificate}
+		}
+		if httpClient != nil {
+			v3Opts = append(v3Opts, option.WithHTTPClient(httpClient))
+		}
+		return platform.NewClient(opts.AppID, v3Opts...)
+	}
+	v3Client := newV3Client(opts.HTTPClient)
+	return &AgoraClient{
+		Area:           opts.Area,
+		Agents:         v3Client.Agents,
+		Sessions:       v3Client.Sessions,
+		Secrets:        v3Client.Secrets,
+		Numbers:        v3Client.Numbers,
+		Campaigns:      v3Client.Campaigns,
+		appID:          opts.AppID,
+		appCertificate: opts.AppCertificate,
+		AuthMode:       authMode,
+		httpClient:     opts.HTTPClient,
+		debugSessions: func() *platform.SessionsClient {
+			httpClient := opts.HTTPClient
+			if httpClient == nil {
+				httpClient = http.DefaultClient
+			}
+			return newV3Client(&debugHTTPClient{inner: httpClient}).Sessions
+		},
+	}
+}
+
+// appCredentialsHTTPClient signs requests without an explicit token. Both
+// legacy and preview resources share the existing ConvoAI token system.
+type appCredentialsHTTPClient struct {
+	transport             core.HTTPClient
+	appID, appCertificate string
+}
+
+func (c *appCredentialsHTTPClient) Do(req *http.Request) (*http.Response, error) {
+	for name, values := range req.Header {
+		if strings.EqualFold(name, "Authorization") {
+			for _, value := range values {
+				if value != "" {
+					return c.transport.Do(req)
+				}
+			}
+		}
+	}
+	token, err := GenerateConvoAIToken(GenerateConvoAITokenOptions{AppID: c.appID, AppCertificate: c.appCertificate, ChannelName: "v3", UID: 0})
+	if err != nil {
+		return nil, err
+	}
+	clone := req.Clone(req.Context())
+	if strings.HasPrefix(req.URL.Path, "/conversational-ai/v1/projects/") || strings.HasPrefix(req.URL.Path, "/v1/projects/") {
+		token = `"` + token + `"`
+	}
+	clone.Header.Set("Authorization", "agora token="+token)
+	return c.transport.Do(clone)
 }
 
 // StopAgent stops an agent by its ID without requiring an AgentSession reference.
@@ -151,8 +201,9 @@ func NewAgoraClient(opts AgoraClientOptions) *AgoraClient {
 // button). Create a client with the same credentials used to start the agent and
 // call this method.
 //
-// If the agent has already stopped (e.g., timed out or crashed), StopAgent
-// returns nil rather than an error.
+// If the agent has already stopped (e.g., timed out or crashed) or is already
+// stopping, StopAgent returns nil rather than an error. Stopping is
+// asynchronous: retrieve the session to confirm that it has ended.
 //
 //	c := agentkit.NewAgoraClient(agentkit.AgoraClientOptions{
 //	    Area:           option.AreaUS,
@@ -163,52 +214,12 @@ func NewAgoraClient(opts AgoraClientOptions) *AgoraClient {
 //	    log.Printf("stop failed: %v", err)
 //	}
 func (c *AgoraClient) StopAgent(ctx context.Context, agentID string) error {
-	var reqOpts []option.RequestOption
-	if c.AuthMode == AuthModeAppCredentials && c.appCertificate != "" {
-		token, err := GenerateConvoAIToken(GenerateConvoAITokenOptions{
-			AppID:          c.appID,
-			AppCertificate: c.appCertificate,
-			ChannelName:    "stop",
-			UID:            0,
-		})
-		if err != nil {
-			return fmt.Errorf("agentkit: failed to generate token for StopAgent: %w", err)
-		}
-		reqOpts = []option.RequestOption{option.WithToken(token)}
-	}
-
-	err := c.Agents.Stop(ctx, &Agora.StopAgentsRequest{
-		Appid:   c.appID,
-		AgentID: agentID,
-	}, reqOpts...)
+	_, err := c.Sessions.Stop(ctx, agentID)
 	if err != nil {
-		var apiErr *core.APIError
-		if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
-			return nil // Agent already stopped — treat as success
+		if _, settled := stopErrorStatus(err); settled {
+			return nil
 		}
 		return err
 	}
 	return nil
-}
-
-// PreviewRequestOptions returns per-call options that route a request to
-// PreviewAPIBaseURL with the agora-feature gate set to features. It is the Go
-// counterpart of the TypeScript createPreviewRoute and the Python
-// create_preview_session_clients helpers.
-//
-// AgentSession applies this routing automatically. Use these options for
-// stateless calls that have no session body to detect preview models from,
-// such as stopping a Gemini Live preview agent by ID after a server restart:
-//
-//	opts := append([]option.RequestOption{option.WithToken(token)},
-//	    c.PreviewRequestOptions(agentkit.PreviewFeatureGemini)...)
-//	err := c.Agents.Stop(ctx, &Agora.StopAgentsRequest{Appid: appID, AgentID: id}, opts...)
-//
-// The gate is pinned by a wrapper around the client's HTTPClient, so a per-call
-// option.WithHTTPHeader cannot remove it. Pass these options after any
-// option.WithHTTPClient or option.WithBaseURL of your own, because a later
-// option of either kind replaces the preview routing. With no features it
-// returns nil and the request stays on the production endpoint.
-func (c *AgoraClient) PreviewRequestOptions(features ...string) []option.RequestOption {
-	return previewRequestOptions(features, c.httpClient, false)
 }

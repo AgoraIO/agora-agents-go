@@ -3,14 +3,56 @@ package core
 import (
 	"fmt"
 	"log"
+	"reflect"
 	"strings"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
+
+// ErrSecretRefNotSupported prevents v3 secret references from reaching v2 join.
+// It also matches platform.ErrValidation.
+var ErrSecretRefNotSupported error = &platform.ValidationError{Message: "use secret references with Save or an ephemeral session"}
+
+func hasSecretRef(v any) bool {
+	if v == nil {
+		return false
+	}
+	if s, ok := v.(string); ok {
+		return strings.HasPrefix(s, "$secrets.")
+	}
+	r := reflect.ValueOf(v)
+	for r.IsValid() && (r.Kind() == reflect.Interface || r.Kind() == reflect.Pointer) {
+		if r.IsNil() {
+			return false
+		}
+		r = r.Elem()
+	}
+	if !r.IsValid() {
+		return false
+	}
+	switch r.Kind() {
+	case reflect.Map:
+		for _, k := range r.MapKeys() {
+			if hasSecretRef(r.MapIndex(k).Interface()) {
+				return true
+			}
+		}
+	case reflect.Slice, reflect.Array:
+		for i := 0; i < r.Len(); i++ {
+			if hasSecretRef(r.Index(i).Interface()) {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 func BuildPropertiesMap(profile Profile, base *BaseAgent, opts ToPropertiesOptions, tokenFactory TokenFactory) (map[string]interface{}, error) {
 	if base == nil {
 		return nil, fmt.Errorf("agent is required")
+	}
+	if hasSecretRef(base.LLM) || hasSecretRef(base.TTS) || hasSecretRef(base.STT) || hasSecretRef(base.MLLM) || hasSecretRef(base.Avatar) {
+		return nil, ErrSecretRefNotSupported
 	}
 	if base.MLLM != nil && hasEnabledAvatar(base) {
 		return nil, fmt.Errorf("avatar is only supported with cascading ASR/LLM/TTS sessions; remove the avatar configuration when using MLLM")
@@ -66,11 +108,6 @@ func BuildPropertiesMap(profile Profile, base *BaseAgent, opts ToPropertiesOptio
 	if base.MLLM != nil {
 		propsMap["mllm"] = buildMllmConfigMap(base)
 	}
-	if base.Interruption != nil {
-		if err := SetStructMap(propsMap, "interruption", base.Interruption); err != nil {
-			return nil, err
-		}
-	}
 	if base.Sal != nil {
 		if err := SetStructMap(propsMap, "sal", base.Sal); err != nil {
 			return nil, err
@@ -83,64 +120,6 @@ func BuildPropertiesMap(profile Profile, base *BaseAgent, opts ToPropertiesOptio
 		}
 		propsMap["avatar"] = avatar
 	}
-	if base.AdvancedFeatures != nil {
-		if err := SetStructMap(propsMap, "advanced_features", base.AdvancedFeatures); err != nil {
-			return nil, err
-		}
-	}
-	applyMLLMEnableFlag(propsMap, base.MLLM != nil)
-	if base.Parameters != nil {
-		if err := SetStructMap(propsMap, "parameters", base.Parameters); err != nil {
-			return nil, err
-		}
-	}
-	if base.AudioScenario != nil {
-		parameters, ok := propsMap["parameters"].(map[string]interface{})
-		if !ok || parameters == nil {
-			parameters = map[string]interface{}{}
-			propsMap["parameters"] = parameters
-		}
-		parameters["audio_scenario"] = string(*base.AudioScenario)
-	}
-	if base.MllmDirectAudio != nil {
-		parameters, ok := propsMap["parameters"].(map[string]interface{})
-		if !ok || parameters == nil {
-			parameters = map[string]interface{}{}
-			propsMap["parameters"] = parameters
-		}
-		parameters["mllm_direct_audio"] = *base.MllmDirectAudio
-	}
-	ensureDefaultAudioScenario(propsMap)
-	if base.Geofence != nil {
-		if err := SetStructMap(propsMap, "geofence", base.Geofence); err != nil {
-			return nil, err
-		}
-	}
-	if len(base.Labels) > 0 {
-		propsMap["labels"] = CloneValue(base.Labels)
-	}
-	if base.RTC != nil {
-		if err := SetStructMap(propsMap, "rtc", base.RTC); err != nil {
-			return nil, err
-		}
-	}
-	if base.FillerWords != nil {
-		if err := SetStructMap(propsMap, "filler_words", base.FillerWords); err != nil {
-			return nil, err
-		}
-	}
-
-	if base.AdvancedFeatures != nil && base.AdvancedFeatures.EnableRtm != nil && *base.AdvancedFeatures.EnableRtm {
-		parameters, ok := propsMap["parameters"].(map[string]interface{})
-		if !ok || parameters == nil {
-			parameters = map[string]interface{}{}
-			propsMap["parameters"] = parameters
-		}
-		if _, exists := parameters["data_channel"]; !exists {
-			parameters["data_channel"] = "rtm"
-		}
-	}
-
 	if base.MLLM != nil {
 		if base.MLLM["vendor"] == "openai_gpt_live" && base.TurnDetection != nil {
 			message := "GPT Live v3 ignores agent-level turn_detection; endpointing is internal"
@@ -152,13 +131,6 @@ func BuildPropertiesMap(profile Profile, base *BaseAgent, opts ToPropertiesOptio
 		} else if base.TurnDetection != nil {
 			if err := SetStructMap(propsMap, "turn_detection", base.TurnDetection); err != nil {
 				return nil, err
-			}
-			if len(base.TurnDetection.Languages) > 0 {
-				languages, err := turnDetectionLanguages(base.TurnDetection)
-				if err != nil {
-					return nil, err
-				}
-				AsMap(propsMap["turn_detection"])["language"] = strings.Join(languages, ",")
 			}
 		}
 		return propsMap, nil
@@ -205,17 +177,6 @@ func BuildPropertiesMap(profile Profile, base *BaseAgent, opts ToPropertiesOptio
 	return propsMap, nil
 }
 
-func ensureDefaultAudioScenario(propsMap map[string]interface{}) {
-	parameters, ok := propsMap["parameters"].(map[string]interface{})
-	if !ok || parameters == nil {
-		parameters = map[string]interface{}{}
-		propsMap["parameters"] = parameters
-	}
-	if v, ok := parameters["audio_scenario"].(string); !ok || v == "" {
-		parameters["audio_scenario"] = string(ParametersAudioScenarioDefault)
-	}
-}
-
 func resolveAsrConfig(profile Profile, base *BaseAgent, turnDetection map[string]interface{}) map[string]interface{} {
 	asrConfig := CloneConfig(base.STT)
 	if asrConfig == nil {
@@ -237,8 +198,7 @@ func resolveAsrConfig(profile Profile, base *BaseAgent, turnDetection map[string
 	}
 	// Unconditional: turn detection is the single source of truth for the
 	// interaction language, so a vendor-level Language would be silently
-	// discarded here. Do not add one to a vendor options struct — see
-	// docs/guides/preview-endpoint.md#the-vendor-type-is-not-the-whole-wire-shape.
+	// discarded here. Do not add one to a vendor options struct.
 	asrConfig["language"] = turnDetection["language"]
 	return asrConfig
 }
@@ -251,136 +211,61 @@ func defaultASRVendor(profile Profile) string {
 }
 
 func resolveTurnDetectionConfig(base *BaseAgent) (map[string]interface{}, error) {
-	td := base.TurnDetection
 	turnDetection := map[string]interface{}{}
-	if td != nil {
+	if base.TurnDetection != nil {
 		var err error
-		turnDetection, err = StructToMap(td)
+		turnDetection, err = StructToMap(base.TurnDetection)
 		if err != nil {
 			return nil, fmt.Errorf("failed to serialize turn detection config: %w", err)
 		}
 	}
 
-	languages, err := turnDetectionLanguages(td)
-	if err != nil {
-		return nil, err
+	language := ""
+	if existing, ok := turnDetection["language"].(string); ok && existing != "" {
+		language = existing
 	}
-	for _, language := range languages {
-		ValidateTurnDetectionLanguage(language)
+	if language == "" {
+		language = string(defaultTurnDetectionLanguage)
 	}
-
-	var eosMode *EndOfSpeechMode
-	if td != nil && td.Config != nil && td.Config.EndOfSpeech != nil {
-		eosMode = td.Config.EndOfSpeech.Mode
-	}
-	if eosMode != nil && *eosMode == Agora.StartAgentsRequestPropertiesTurnDetectionConfigEndOfSpeechModeSemantic {
-		if len(td.Languages) > 0 {
-			return nil, fmt.Errorf("turn_detection.languages cannot be used with semantic end_of_speech; set one English or Chinese Language, or use end_of_speech.mode vad. Otherwise the service silently uses VAD instead of semantic end of speech")
-		}
-		if !strings.HasPrefix(languages[0], "en-") && !strings.HasPrefix(languages[0], "zh-") {
-			return nil, fmt.Errorf("semantic end_of_speech supports only English and Chinese languages; got turn_detection.language: %s. Otherwise the service silently uses VAD instead of semantic end of speech", languages[0])
-		}
-	}
-
-	turnDetection["language"] = strings.Join(languages, ",")
-	if len(languages) > 1 && eosMode == nil {
-		config := AsMap(turnDetection["config"])
-		if config == nil {
-			config = map[string]interface{}{}
-			turnDetection["config"] = config
-		}
-		endOfSpeech := AsMap(config["end_of_speech"])
-		if endOfSpeech == nil {
-			endOfSpeech = map[string]interface{}{}
-			config["end_of_speech"] = endOfSpeech
-		}
-		endOfSpeech["mode"] = string(Agora.StartAgentsRequestPropertiesTurnDetectionConfigEndOfSpeechModeVad)
-	}
+	ValidateTurnDetectionLanguage(language)
+	turnDetection["language"] = language
 	return turnDetection, nil
 }
 
-// turnDetectionLanguages returns the configured languages in order, without
-// duplicates. It returns the default language when none is set.
-func turnDetectionLanguages(td *TurnDetectionConfig) ([]string, error) {
-	if td == nil {
-		return []string{string(defaultTurnDetectionLanguage)}, nil
-	}
-	if td.Language != nil && td.Languages != nil {
-		return nil, fmt.Errorf("set turn_detection Language or Languages, not both")
-	}
-	if td.Languages == nil {
-		if td.Language != nil && *td.Language != "" {
-			return []string{string(*td.Language)}, nil
-		}
-		return []string{string(defaultTurnDetectionLanguage)}, nil
-	}
-	if len(td.Languages) == 0 {
-		return nil, fmt.Errorf("turn_detection.languages must not be empty")
-	}
-	seen := map[string]bool{}
-	languages := make([]string, 0, len(td.Languages))
-	for _, language := range td.Languages {
-		if !seen[string(language)] {
-			seen[string(language)] = true
-			languages = append(languages, string(language))
-		}
-	}
-	return languages, nil
-}
-
 // buildMllmConfigMap fills agent-level values the vendor left unset.
-//
-// The keys below are production wire spellings. A route that spells one of them
-// differently needs a rename entry in agentkit/preview_client.go, or the value
-// lands in a field the provider ignores and fails silently. See
-// docs/guides/preview-endpoint.md#the-vendor-type-is-not-the-whole-wire-shape.
 func buildMllmConfigMap(base *BaseAgent) map[string]interface{} {
 	mllmConfig := CloneConfig(base.MLLM)
-	StripMLLMEnable(mllmConfig)
+	if base.Messages != nil {
+		mllmConfig["messages"] = historyMaps(base.Messages)
+	}
 	if base.Greeting != "" {
 		if _, exists := mllmConfig["greeting_message"]; !exists {
 			mllmConfig["greeting_message"] = base.Greeting
 		}
 	}
-	if base.FailureMessage != "" {
-		if _, exists := mllmConfig["failure_message"]; !exists {
-			mllmConfig["failure_message"] = base.FailureMessage
-		}
-	}
 	return mllmConfig
+}
+
+func historyMaps(messages []platform.Message) []map[string]interface{} {
+	var history []map[string]interface{}
+	for _, m := range messages {
+		history = append(history, map[string]any{"role": m.Role, "content": m.Content})
+	}
+	return history
 }
 
 func buildLlmConfigMap(base *BaseAgent) map[string]interface{} {
 	llmConfig := CloneConfig(base.LLM)
-	if base.Instructions != "" {
-		if _, exists := llmConfig["system_messages"]; !exists {
-			llmConfig["system_messages"] = []map[string]interface{}{
-				{"role": "system", "content": base.Instructions},
-			}
-		}
+	history := historyMaps(base.Messages)
+	if base.InstructionsSet || base.Instructions != "" {
+		history = append([]map[string]interface{}{{"role": "system", "content": base.Instructions}}, history...)
+	}
+	if history != nil {
+		llmConfig["system_messages"] = history
 	}
 	if base.Greeting != "" {
 		if _, exists := llmConfig["greeting_message"]; !exists {
 			llmConfig["greeting_message"] = base.Greeting
-		}
-	}
-	if base.FailureMessage != "" {
-		if _, exists := llmConfig["failure_message"]; !exists {
-			llmConfig["failure_message"] = base.FailureMessage
-		}
-	}
-	if base.MaxHistory != nil {
-		if _, exists := llmConfig["max_history"]; !exists {
-			llmConfig["max_history"] = *base.MaxHistory
-		}
-	}
-	if base.GreetingConfigs != nil {
-		if _, exists := llmConfig["greeting_configs"]; !exists {
-			if value, err := StructToMap(base.GreetingConfigs); err == nil {
-				llmConfig["greeting_configs"] = value
-			} else {
-				llmConfig["greeting_configs"] = base.GreetingConfigs
-			}
 		}
 	}
 	return llmConfig
@@ -439,31 +324,4 @@ func enrichAvatarParams(base *BaseAgent, opts ToPropertiesOptions, tokenFactory 
 
 func hasEnabledAvatar(base *BaseAgent) bool {
 	return base != nil && base.Avatar != nil && AvatarConfigEnabled(base.Avatar)
-}
-
-// applyMLLMEnableFlag sets advanced_features.enable_mllm for MLLM sessions.
-//
-// MLLM mode is enabled only through advanced_features.enable_mllm, never
-// through mllm.enable (see StripMLLMEnable). The flag is merged into any
-// caller-supplied advanced_features, so keys such as enable_rtm and
-// enable_tools are kept. A cascading ASR/LLM/TTS session gets no enable_mllm:
-// one the caller set is dropped, and advanced_features is removed if that
-// leaves it empty.
-func applyMLLMEnableFlag(propsMap map[string]interface{}, hasMLLM bool) {
-	advancedFeatures, _ := propsMap["advanced_features"].(map[string]interface{})
-	if hasMLLM {
-		if advancedFeatures == nil {
-			advancedFeatures = map[string]interface{}{}
-			propsMap["advanced_features"] = advancedFeatures
-		}
-		advancedFeatures["enable_mllm"] = true
-		return
-	}
-	if advancedFeatures == nil {
-		return
-	}
-	delete(advancedFeatures, "enable_mllm")
-	if len(advancedFeatures) == 0 {
-		delete(propsMap, "advanced_features")
-	}
 }

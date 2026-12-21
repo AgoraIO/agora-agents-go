@@ -1,37 +1,33 @@
 package agentkit
 
 import (
+	"context"
 	"testing"
 
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func TestDefaultAudioScenarioWhenUnset(t *testing.T) {
+func TestOmitAudioScenarioWhenUnset(t *testing.T) {
 	props, err := NewAgent(testAgoraClient()).
 		WithLlm(stubLLM).
 		WithTts(stubTTS).
 		ToPropertiesMap(basePropertiesOpts())
 	require.NoError(t, err)
 
-	params := props["parameters"].(map[string]interface{})
-	assert.Equal(t, "default", params["audio_scenario"])
+	params, _ := props["parameters"].(map[string]interface{})
+	assert.NotContains(t, params, "audio_scenario")
 }
 
-func TestAudioScenarioRespectsExplicitValue(t *testing.T) {
-	props, err := NewAgent(testAgoraClient(),
-		WithAudioScenario(ParametersAudioScenarioChorus),
-	).WithLlm(stubLLM).
-		WithTts(stubTTS).
-		ToPropertiesMap(basePropertiesOpts())
-	require.NoError(t, err)
-
-	params := props["parameters"].(map[string]interface{})
-	assert.Equal(t, "chorus", params["audio_scenario"])
+func TestAudioScenarioRejectedForCalls(t *testing.T) {
+	agent := NewAgent(testAgoraClient())
+	call := agent.Call(CallOptions{From: "number", To: "+12025550123", CreateSessionOptions: CreateSessionOptions{AudioScenario: AudioScenarioChorus}})
+	_, err := call.Start(context.Background())
+	require.ErrorContains(t, err, "RTC")
 }
 
-func TestDefaultAudioScenarioForMLLM(t *testing.T) {
+func TestOmitAudioScenarioForMLLM(t *testing.T) {
 	props, err := NewAgent(testAgoraClient()).
 		WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{
 			APIKey: "rt-key",
@@ -40,6 +36,6 @@ func TestDefaultAudioScenarioForMLLM(t *testing.T) {
 		ToPropertiesMap(basePropertiesOpts())
 	require.NoError(t, err)
 
-	params := props["parameters"].(map[string]interface{})
-	assert.Equal(t, "default", params["audio_scenario"])
+	params, _ := props["parameters"].(map[string]interface{})
+	assert.NotContains(t, params, "audio_scenario")
 }

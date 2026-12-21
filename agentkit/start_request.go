@@ -3,9 +3,9 @@ package agentkit
 import (
 	"context"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	"github.com/AgoraIO/agora-agents-go/v2/agents"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/agents"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 // startAgentsWithMapBody posts an exact /join JSON body, including the resolved session name.

@@ -1,12 +1,14 @@
 ---
 sidebar_position: 5
 title: CN AgentKit
-description: Use the CN AgentKit facade for Chinese mainland API routing.
+description: The CN AgentKit facade and its vendors.
 ---
 
 # CN AgentKit
 
-Use the CN AgentKit facade when your integration should route to Chinese mainland API endpoints (`option.AreaCN`).
+> **Not available in v3 yet:** V3 supports global regions only. If you use `option.AreaCN` or the CN vendors, stay on v2.21. Without a v3 base URL, every request from a CN client returns a `*platform.ConfigurationError`.
+
+The CN AgentKit facade (`option.AreaCN`) provides the CN vendors.
 
 `NewAgent(client, opts...)` requires a non-nil `*AgoraClient` from `NewAgoraClient`. Passing `nil` panics with `NewAgent requires AgoraClient`.
 
@@ -18,8 +20,8 @@ import (
     "fmt"
     "time"
 
-    agentkit "github.com/AgoraIO/agora-agents-go/v2/agentkit/cn"
-    vendors "github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors"
+    agentkit "github.com/AgoraIO/agora-agents-go/v3/agentkit/cn"
+    vendors "github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors"
 )
 
 func main() {
@@ -61,7 +63,7 @@ func main() {
 
 ## Routing Behavior
 
-`agentkit/cn.NewAgoraClient(...)` always uses `option.AreaCN` internally. You do not need to pass an `Area` value.
+`agentkit/cn.NewAgoraClient(...)` always uses `option.AreaCN` internally. You do not need to pass an `Area` value. The v3 API has no CN host yet, so requests fail unless you set `ClientOptions.V3.BaseURL` or `AGORA_AGENTS_V3_BASE_URL`.
 
 When `WithStt()` is omitted on `agentkit/cn.Agent`, the request falls back to `asr.vendor = "fengming"` automatically.
 
@@ -79,10 +81,10 @@ agent := agentkit.NewAgent(client).WithMllm(
 
 ## Package Layout
 
-- Global/default package: `github.com/AgoraIO/agora-agents-go/v2/agentkit`
-- Global/default vendors: `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`
-- CN facade: `github.com/AgoraIO/agora-agents-go/v2/agentkit/cn`
-- CN vendors: `github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors`
+- Global/default package: `github.com/AgoraIO/agora-agents-go/v3/agentkit`
+- Global/default vendors: `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`
+- CN facade: `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn`
+- CN vendors: `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors`
 
 ## Supported Surfaces
 
@@ -91,12 +93,12 @@ The CN facade currently supports:
 - Cascading ASR / LLM / TTS flows and Qwen Omni MLLM flows
 - `WithStt`, `WithLlm`, `WithTts`, `WithMllm`, and `WithAvatar` on `cn.Agent`
 - CN-specific STT, LLM, TTS, MLLM, and avatar vendors from `agentkit/cn/vendors`
-- Session-level options via `NewAgent(client, opts...)` such as `WithTurnDetectionConfig`, `WithInterruptionConfig`, `WithAdvancedFeatures`, `WithParameters`, `WithGeofence`, `WithRtc`, and `WithFillerWords`
+- Session-level options via `NewAgent(client, opts...)` such as `WithTurnDetectionConfig` and `WithFillerWords`
 
 The CN facade does **not** support:
 
-- Chain methods such as `WithTurnDetection`, `WithSal`, or `WithLabels` on `cn.Agent` (use the matching `AgentOption` on `NewAgent` instead where available)
-- `WithSalConfig`, `WithGreetingConfigs`, or `WithLabels` as `AgentOption` helpers
+- Chain methods such as `WithTurnDetection` or `WithSal` on `cn.Agent` (use the matching `AgentOption` on `NewAgent` instead where available)
+- `WithSalConfig` or `WithGreeting` as `AgentOption` helpers
 - `AgentPresets` or `ResolveSessionPresets*` helpers
 
 For CN TTS vendors, `AdditionalParams map[string]interface{}` and `SkipPatterns []int` are available consistently across all TTS option structs.

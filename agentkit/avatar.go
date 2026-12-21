@@ -3,7 +3,7 @@ package agentkit
 import (
 	"fmt"
 
-	agentcore "github.com/AgoraIO/agora-agents-go/v2/agentkit/core"
+	agentcore "github.com/AgoraIO/agora-agents-go/v3/agentkit/core"
 )
 
 // IsHeyGenAvatar reports whether vendor is the legacy HeyGen wire value ("heygen").

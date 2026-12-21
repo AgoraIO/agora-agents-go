@@ -1,7 +1,7 @@
 package option
 
 import (
-	core "github.com/AgoraIO/agora-agents-go/v2/core"
+	core "github.com/AgoraIO/agora-agents-go/v3/core"
 )
 
 // WithToken sets the Authorization header to "agora token=<token>" for ConvoAI REST API auth.
@@ -33,4 +33,9 @@ func WithArea(area core.Area) *core.AreaRequestOption {
 // Use this when you want to manage the pool lifecycle yourself.
 func WithPool(pool *core.Pool) *core.AreaRequestOption {
 	return &core.AreaRequestOption{Pool: pool}
+}
+
+// WithBasicAuth authenticates REST requests using an Agora Customer ID and Customer Secret.
+func WithBasicAuth(customerID, customerSecret string) *core.BasicAuthOption {
+	return &core.BasicAuthOption{Username: customerID, Password: customerSecret}
 }

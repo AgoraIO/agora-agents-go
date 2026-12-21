@@ -6,12 +6,12 @@ description: Vendor catalog — LLM, TTS, STT, MLLM, and Avatar constructors wit
 
 # Vendors
 
-The default `agentkit/vendors` package provides constructor functions for the global/default vendor catalog. The `agentkit/cn/vendors` package provides constructors for mainland China providers.
+The default `agentkit/vendors` package provides constructor functions for the global/default vendor catalog. The `agentkit/cn/vendors` package provides constructors for CN providers.
 
 ## Package layout
 
-- Global/default package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`
-- CN package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors`
+- Global/default package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`
+- CN package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors`
 
 ## Vendor Interfaces
 
@@ -54,7 +54,6 @@ type Avatar interface {
 | `NewAmazonBedrock` | `AmazonBedrockOptions` | `AccessKey`, `SecretKey`, `Region`, `Model` | — |
 | `NewDify` | `DifyOptions` | `APIKey`, `URL`, `Model` | — |
 | `NewCustomLLM` | `CustomLLMOptions` | `APIKey`, `BaseURL`, `Model` | — |
-| `NewSpekoLLM` | `SpekoLLMOptions` | `APIKey` | `auto` |
 
 <!-- snippet: fragment -->
 ```go
@@ -88,10 +87,6 @@ agent := agentkit.NewAgent(client).WithLlm(llm)
 | `NewMistralTTS` | `MistralTTSOptions` | `APIKey` |
 | `NewTypecastTTS` | `TypecastTTSOptions` | `APIKey`, `VoiceID`, `Model` |
 | `NewSmallestAITTS` | `SmallestAITTSOptions` | `APIKey` |
-| `NewSonioxTTS` | `SonioxTTSOptions` | `APIKey` |
-| `NewSpekoTTS` | `SpekoTTSOptions` | `APIKey`, `SampleRate` |
-
-`NewGradiumTTS` also supports two voices through `Speakers`; those sessions use the [preview endpoint](../guides/preview-endpoint.md#gradium-two-voice-tts).
 
 `NewGenericTTS` is available in both `agentkit/vendors` and `agentkit/cn/vendors`. The required `URL` must be an absolute HTTP or HTTPS URL; other schemes are currently rejected. Supported URLs serialize with `vendor: "generic_http"`. All other fields are optional, and `AdditionalParams` forwards provider-specific values under `tts.params`; explicitly set named fields take precedence over matching additional parameters.
 
@@ -129,9 +124,6 @@ Use `TurnDetectionConfig.Language` for Agora interaction language; it defaults t
 | Constructor | Options Struct | Required Fields |
 |---|---|---|
 | `NewSpeechmaticsSTT` | `SpeechmaticsSTTOptions` | `Key`, `Language`; deprecated `APIKey` remains supported |
-| `NewElevenLabsSTT` | `ElevenLabsSTTOptions` | `APIKey`; global ElevenLabs ASR |
-| `NewFishAudioSTT` | `FishAudioSTTOptions` | `APIKey`; global Fish Audio ASR |
-| `NewSpekoSTT` | `SpekoSTTOptions` | `APIKey` |
 | `NewDeepgramSTT` | `DeepgramSTTOptions` | `APIKey` for BYOK; none for supported Agora-managed global/default Deepgram models; `Keyterm?` |
 | `NewMicrosoftSTT` | `MicrosoftSTTOptions` | `Key`, `Region`, `Language` |
 | `NewOpenAISTT` | `OpenAISTTOptions` | `APIKey` |
@@ -147,8 +139,6 @@ Use `TurnDetectionConfig.Language` for Agora interaction language; it defaults t
 
 For Gemini ASR, use `LanguageHints` for candidate transcription languages. The deprecated `LanguageCodes` field remains as a fallback and is ignored when `LanguageHints` is set. `Mode` accepts the generated `GeminiTranscriptionModeSmart` and `GeminiTranscriptionModeVerbatim` values; SMART cannot be combined with word timestamps or diarization.
 
-Set the Gemini ASR model to `gemini-transcribe-live-1` or `gemini-transcribe-1` to use Preview. [Gemini ASR preview models](../guides/preview-endpoint.md#gemini-asr-preview-models)
-
 For Ares, `Keywords` is emitted as top-level `asr.keywords`, while `AdditionalParams` is copied unchanged under `asr.params`.
 
 <!-- snippet: fragment -->
@@ -162,17 +152,13 @@ stt := vendors.NewDeepgramSTT(vendors.DeepgramSTTOptions{
 agent = agent.WithStt(stt)
 ```
 
-> **Gemini 3.8 Live routing.** Both Gemini 3.8 Live model IDs use the production gateway. `GeminiLivePreviewURL` remains exported for source compatibility, but does not opt requests into preview routing. See [Preview Endpoint](../guides/preview-endpoint.md).
+> **Early access** — Rime Prism, Soniox Omnio, Gemini Live Duplex, Fish Audio Realtime-1 Mini, some Gemini models and Gradium speaker lists work in ephemeral sessions only. The SDK handles their routing. See [Early Access Providers](../guides/preview-endpoint.md).
 
 ## MLLM Vendors
 
 | Constructor | Options Struct | Required Fields | Default Model |
 |---|---|---|---|
 | `NewOpenAIRealtime` | `OpenAIRealtimeOptions` | `APIKey` | `gpt-4o-realtime-preview` |
-| `NewFishAudioRealtime` | `FishAudioRealtimeOptions` | `APIKey`, `Voice` | `realtime-1-mini` (preview; sends `vendor: openai`) |
-| `NewSonioxOmnio` | `SonioxOmnioOptions` | `APIKey` | `omnio-v1` (served through the preview endpoint; sends `vendor: soniox`) |
-| `NewRimePrism` | `RimePrismOptions` | `APIKey` | voice `aurora` (served through the preview endpoint; sends `vendor: rime`) |
-| `NewGeminiLiveDuplex` | `GeminiLiveDuplexOptions` | `APIKey` | `models/gemini-live-duplex-1` (preview; sends `vendor: gemini_duplex`) |
 | `NewOpenAIGPTLive` | `OpenAIGPTLiveOptions` | `APIKey` | `gpt-live-1` |
 | `NewAzureOpenAIRealtime` (global) | `AzureOpenAIRealtimeOptions` | `APIKey`, `URL`, `TurnDetection` | — |
 | `NewXaiGrok` | `XaiGrokOptions` | `APIKey`, `Model` | — |
@@ -211,6 +197,8 @@ Tavus, Protoface, and LemonSlice use the generic wire configuration with provide
 
 ## CN Vendors (`agentkit/cn/vendors`)
 
+V3 supports global regions only. If you use `option.AreaCN` or the CN vendors, stay on v2.21.
+
 Use with `agentkit/cn.Agent`. CN LLM constructors share `OpenAIOptions` shape and require `APIKey`, `Model`, and `BaseURL`.
 
 ### CN LLM
@@ -238,8 +226,6 @@ REST `asr.language` comes from `TurnDetectionConfig.Language` (default `en-US`),
 |---|---|---|
 | `NewFengmingSTT()` / `NewFengmingSTT(FengmingSTTOptions)` | `fengming` | none; optional `Keywords` and `AdditionalParams` |
 | `NewTencentSTT` | `tencent` | `Key`, `AppID`, `Secret` |
-| `NewStepFunSTT` | `stepfun` | `APIKey` |
-| `NewQwenSTT` | `qwen` | `APIKey` |
 | `NewMicrosoftSTT` | `microsoft` | `Key`, `Region`, `Language` (in `params.language`) |
 | `NewXfyunSTT` | `xfyun` | `APIKey`, `AppID`, `APISecret`; `Language` optional in `params` |
 | `NewXfyunBigModelSTT` | `xfyun_bigmodel` | `APIKey`, `AppID`, `APISecret`; `Language` / `LanguageName` optional in `params` |
@@ -254,7 +240,6 @@ All CN TTS option structs support `AdditionalParams` and `SkipPatterns`.
 | Constructor | Wire `vendor` |
 |---|---|
 | `NewMiniMaxTTS` | `minimax` |
-| `NewMiniMaxDuplexTTS` | `minimax_duplex` (CN only; requires `Key`, `Model`, `VoiceSetting.VoiceID`) |
 | `NewTencentTTS` | `tencent` |
 | `NewMicrosoftTTS` | `microsoft` |
 | `NewGenericTTS` | `generic_http` |

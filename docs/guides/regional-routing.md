@@ -1,19 +1,28 @@
 ---
 sidebar_position: 4
 title: Regional Routing
-description: Configure the Go SDK to route requests to the nearest Agora region.
+description: How Area affects the Go SDK, and which host v3 requests use.
 ---
 
 # Regional Routing
 
-Use `Area` on `agentkit.NewAgoraClient` to route session requests to the desired Agora region while keeping the app-credentials auth path.
+AgentKit sessions, saved agents, calls, numbers and campaigns use the v3 host for the client's `Area`:
+
+| Area | v3 host |
+|---|---|
+| `AreaUS` (default), `AreaEU`, `AreaAP` | `https://agents.api.agora.io` |
+| `AreaCN` | None yet |
+
+> **Not available in v3 yet:** V3 supports global regions only. If you use `option.AreaCN` or the CN vendors, stay on v2.21. Without a v3 base URL, every request from a CN client returns a `*platform.ConfigurationError`.
+
+To use another host, set `AgoraClientOptions.V3.BaseURL` or `AGORA_AGENTS_V3_BASE_URL`. `Area` also selects the regional domains described below for the older v2 REST clients.
 
 ```go
 package main
 
 import (
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit"
-    "github.com/AgoraIO/agora-agents-go/v2/option"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit"
+    "github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 func main() {
@@ -34,18 +43,18 @@ func main() {
 | `option.AreaUS` | United States (west + east) |
 | `option.AreaEU` | Europe (west + central) |
 | `option.AreaAP` | Asia-Pacific (southeast + northeast) |
-| `option.AreaCN` | Chinese mainland (east + north) |
+| `option.AreaCN` | CN region. Not available in v3 yet |
 
 ## AgentKit packages
 
-`Area` on `agentkit.NewAgoraClient` controls regional API routing (domain pool and path). Vendor constructors are organized in separate packages:
+Vendor constructors are organized in separate packages:
 
 | Package | Description |
 |---|---|
 | `agentkit` | Global/default agent builder; supports cascading and MLLM |
 | `agentkit/vendors` | Global/default vendor constructors |
-| `agentkit/cn` | Mainland China facade; sets `option.AreaCN` on the client |
-| `agentkit/cn/vendors` | Mainland China vendor constructors |
+| `agentkit/cn` | CN facade; sets `option.AreaCN` on the client |
+| `agentkit/cn/vendors` | CN vendor constructors |
 
 RTZR STT is a global provider exposed by `agentkit/vendors.NewRTZRSTT`; it is not part of the CN vendor package.
 
@@ -54,9 +63,9 @@ MLLM constructors follow the same boundary:
 | MLLM | Package | Agora routing |
 |---|---|---|
 | Azure OpenAI Realtime | `agentkit/vendors.NewAzureOpenAIRealtime` | Global `agentkit` client with `AreaUS`, `AreaEU`, or `AreaAP` as appropriate |
-| Qwen Omni | `agentkit/cn/vendors.NewQwenOmni` | Mainland China `agentkit/cn` client, which uses `AreaCN` |
+| Qwen Omni | `agentkit/cn/vendors.NewQwenOmni` | `agentkit/cn` client, which uses `AreaCN` (not available in v3 yet) |
 
-`Area` selects the Agora control-plane route. The vendor package selects the provider catalog for that route, so do not combine the global Azure constructor with the CN facade or the CN Qwen Omni constructor with the global facade.
+The vendor package selects the provider catalog. Do not combine the global Azure constructor with the CN facade or the CN Qwen Omni constructor with the global facade.
 
 Global/default example:
 
@@ -64,9 +73,9 @@ Global/default example:
 package main
 
 import (
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit"
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-    "github.com/AgoraIO/agora-agents-go/v2/option"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+    "github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 func main() {
@@ -81,21 +90,21 @@ func main() {
     ).WithLlm(
         vendors.NewOpenAI(vendors.OpenAIOptions{Model: "gpt-4o-mini"}),
     ).WithTts(
-        vendors.NewMiniMaxTTS(vendors.MiniMaxTTSOptions{Model: "speech_2_6_turbo", VoiceID: "English_captivating_female1"}),
+        vendors.NewMiniMaxTTS(vendors.MiniMaxTTSOptions{Model: "speech-2.6-turbo", VoiceID: "English_captivating_female1"}),
     )
 }
 ```
 
 If you omit `WithStt()` in the global/default facade, AgentKit falls back to `asr.vendor = "ares"`.
 
-CN example:
+CN example. It needs a v3 base URL, because v3 has no CN host yet:
 
 ```go
 package main
 
 import (
-    agentkit "github.com/AgoraIO/agora-agents-go/v2/agentkit/cn"
-    vendors "github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors"
+    agentkit "github.com/AgoraIO/agora-agents-go/v3/agentkit/cn"
+    vendors "github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors"
 )
 
 func main() {
@@ -147,4 +156,4 @@ Note: `option.AreaCN` uses `sd-rtn.com` as the primary suffix and the `/cn/api/c
 
 ## When to override lower-level routing
 
-The generated `client` and `option` packages also expose lower-level routing primitives such as `option.WithBaseURL`, `option.WithPool`, and `core.NewPool`. Use those only when you are building direct generated-client integrations. For realtime agent sessions, prefer `AgoraClientOptions.Area` so auth, token generation, and regional routing stay together in AgentKit.
+The generated `client` and `option` packages also expose lower-level routing primitives such as `option.WithBaseURL`, `option.WithPool`, and `core.NewPool`. Use those only when you are building direct generated-client integrations. AgentKit sessions ignore these settings. To send them to another gateway, set `AgoraClientOptions.V3.BaseURL`.

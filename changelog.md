@@ -4,6 +4,160 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [v3.0.0] — 2026-12-21
+
+The SDK now uses the Conversational AI v3 API, with saved agents, secrets, phone numbers and campaigns. If you use v2.21, start with the [upgrade guide](https://github.com/AgoraIO/agora-agents-go/blob/v3.0.0/docs/guides/v3-preview.md#upgrade-from-v2).
+
+### Breaking changes
+
+**Packages and clients**
+
+- **Module path:** `github.com/AgoraIO/agora-agents-go/v2` → `github.com/AgoraIO/agora-agents-go/v3`. You can import both while you migrate.
+- **Low-level client:** `client.Client` with `Agents`, `AgentManagement`, `Telephony` and `PhoneNumbers` → `platform.Client` with `Agents`, `Sessions`, `Secrets`, `Numbers` and `Campaigns`. `client.NewClient` needs `ForAppID(appID)` before use.
+- **`AgoraClient` fields:** `Agents` is now the saved-agent client. `AgentManagement`, `Telephony`, `PhoneNumbers`, `AgentsClient()` and `AgentManagementClient()` are removed.
+- **Phone calls:** `Telephony` calls → `Agent.Call` or `SavedAgent.Call`, then `Start` and `Stop`.
+- **Phone numbers:** `PhoneNumbers` → `Numbers`, plus `SavedAgent.AssignNumber`.
+- **Host:** regional `api-*.agora.io` hosts → `https://agents.api.agora.io`. US, EU and AP all use this host. Use `AgoraClientOptions.V3.BaseURL` to override it.
+- **Global regions only:** clients with `AreaCN`, including `agentkit/cn`, return a configuration error for every request unless you set a v3 base URL. V3 doesn't support that region yet, so stay on v2.21 if you use it.
+- **Credentials:** calls, numbers and campaigns now need `CustomerID` and `CustomerSecret`. App credentials and tokens still work for RTC sessions.
+
+**Sessions**
+
+- **Session model:** `Agent.CreateSession` now starts an ephemeral v3 session. To store the configuration, use `Agent.Save`, then `SavedAgent.CreateSession`.
+- **Session ID:** `Start` and `ID()` return an `agent_session_id`. The `started` and `stopped` events carry `agent_session_id` instead of `agent_id`.
+- **Subscribers:** `RemoteUIDs: []string{"*"}` or several UIDs → exactly one user UID. The agent and user UIDs must both be numeric or both be strings.
+- **Session name:** `Name` isn't sent to the API, so it no longer prevents duplicate sessions. Use `IdempotencyKey`.
+- **Status:** after `Stop`, `Status()` is usually `stopping`, not `stopped`. After `Start`, it can be `starting`. Statuses this SDK doesn't know are returned as sent.
+- **Retries:** starts and other writes were retried on 408, 429 and 5xx. They're now sent once. To retry a start safely, set `IdempotencyKey`.
+- **History:** `GetHistory` → `History`.
+- **Think:** `Think` and `ThinkWithOptions` → `Inject`.
+- **Turns and raw clients:** `GetTurns`, `GetAllTurns`, `Raw` and `RawAgentManagement` don't work with v3 sessions.
+- **Session updates:** `Update` accepts only the token, LLM messages and LLM or realtime `params`.
+- **Removed session options:** `Preset`, `PipelineID` and `ExpiresIn` return an error. `EnableStringUID` has no effect.
+- **Errors:** AgentKit returns typed `platform` errors, such as `*platform.ValidationError` and `*platform.APIError`. For failed responses, `errors.As` with `*core.APIError` still works.
+
+**Settings that moved**
+
+- **Agora-managed MiniMax models:** `speech_2_6_turbo` and `speech_2_8_turbo` → `speech-2.6-turbo` and `speech-2.8-turbo`. The v3 API rejects the underscore spelling.
+- **Instructions:** vendor `Instructions`, `Prompt` and system messages → `Agent.WithInstructions`.
+- **Messages:** vendor `SystemMessages` and `Messages` → `Agent.WithMessages`, with user and assistant messages only.
+- **Greeting:** vendor `GreetingMessage` → `Agent.WithGreeting`. `WithGreetingConfigs` and `GreetingConfigs` → `GreetingOptions{On, DelayMs}`.
+- **Failure message:** `Agent.WithFailureMessage` → `FailureMessage` on the LLM vendor.
+- **History limit:** `Agent.WithMaxHistory` → `MaxHistory` on the LLM or realtime vendor.
+- **Template variables:** LLM `template_variables` → `Agent.WithVariable`, with values in `CreateSessionOptions.Values`.
+- **Turn detection:** the `Config` wrapper, `Mode` and the nested `VadConfig` and `SemanticConfig` → `StartOfSpeech` and `EndOfSpeech` with `Type` and the settings beside it. The deprecated top-level fields and `Languages` are removed.
+- **Interruption:** `WithInterruption` and `WithInterruptionConfig` → `TurnDetectionConfig.Interruption`.
+- **Silence:** `SessionParams.SilenceConfig` → `Agent.WithSilence`.
+- **Filler words:** `FixedTimeConfig`, `StaticConfig` and `GeneratedConfig` → fields directly on `Trigger` and `Content`. Generated phrases use the agent's own LLM.
+- **Labels:** `Agent.WithLabels` → `CreateSessionOptions.Labels`.
+- **Encryption:** `Agent.WithRtc` → `CreateSessionOptions.Encryption`, with named modes instead of numbers.
+- **Audio scenario:** `Agent.WithAudioScenario` → `CreateSessionOptions.AudioScenario`. `AudioScenarioDefault` is removed.
+- **Graceful stop:** `SessionParams.FarewellConfig` → `CreateSessionOptions.GracefulStop`, in milliseconds.
+- **Data retention:** `Agent.WithSessionOptOut(true)` → `DataPolicy: &SessionDataPolicy{Retention: "none"}` on each session.
+- **Geofence:** `Agent.WithGeofence` → `CreateSessionOptions.Geofence`, with lowercase regions. The v3 API doesn't support geofencing yet, so a session start that sets it fails.
+
+**Removed without a replacement**
+
+- `WithMllmDirectAudio`, which streamed the caller's audio straight to the speech-to-speech model. The v3 API has no field for it yet.
+- `WithGreetingAudioURL`. Greetings are text only.
+- `WithParameters` and the remaining `SessionParams` options. The data channel is always RTM.
+- `WithAdvancedFeatures` and `WithTools`. Set `Tools` and `McpServers` on the vendor. Function tool names now allow only letters and digits (`get_weather` → `getWeather`), and each function tool needs a description and an `https://` URL.
+- Selective attention locking and AI Studio pipelines. `WithSalConfig` and `WithPipelineID` still compile, but starting or saving the agent returns `ErrUnsupportedField`.
+- The accessors and types for removed settings, such as `Agent.Labels()`, `InterruptionConfig` and `GeofenceConfig`.
+- Preview endpoint helpers: `PreviewAPIBaseURL`, `ApplyPreviewShape`, `PreviewFeatureGeminiLive`, `PreviewFeatureLiveModels` and `AgoraClient.PreviewRequestOptions`. Early access providers now use the standard v3 endpoint.
+- The `vendors` helper that reported whether a Gemini Live model needed the preview endpoint. The SDK detects these models itself.
+- `FailureMessage` on the Rime Prism, Soniox Omnio, Gemini Live Duplex and Fish Audio Realtime vendors.
+
+### Added
+
+- **Saved agents:** `Agent.Save`, `GetSavedAgent`, `SavedAgent.Update` and `SavedAgent.Delete`. Updates fail if someone else changed the agent first. An update that omits the LLM, TTS or realtime stage keeps the saved one.
+- **Early access providers:** Rime Prism, Soniox Omnio, Gemini Live Duplex, Fish Audio Realtime-1 Mini, Gemini 4 Live, Gemini Live Translate, Gemini Live 1, the Gemini transcription models and Gradium speaker lists work in ephemeral sessions. The SDK detects them, including in low-level requests, and adds the `agora-feature` header. Saving an agent that uses one returns a validation error. See [Early Access Providers](https://github.com/AgoraIO/agora-agents-go/blob/v3.0.0/docs/guides/preview-endpoint.md).
+- **Secrets:** store provider keys with `AgoraClient.Secrets` and refer to them with `SecretRef`.
+- **Phone numbers and campaigns:** `AgoraClient.Numbers` and `AgoraClient.Campaigns`.
+- **Typed variables:** declare them with `WithVariable`, including values to extract after the conversation.
+- **Session controls:** `Speak`, `Inject` and `InterruptWithReceipt`, plus `UpdateRealtime` for realtime messages and parameters. They return 409 `TaskNotRunning` if the agent isn't ready yet.
+- **Conversation history:** `AgentSession.History` and `platform.SessionsClient.History`.
+- **Session recovery:** `GetAgentSession` returns a handle for a session ID, for example after a restart.
+- **Session options:** `MaxDuration`, `GracefulStop`, `DataPolicy`, `Values` and `IdempotencyKey`.
+- **Realtime turn detection:** `WithRealtimeTurnDetection`.
+- **Default area:** `AgoraClientOptions.Area` is optional and defaults to `AreaUS`. Leaving it out used to panic.
+- **Vendor options:** API keys for Amazon Bedrock and Vertex AI, voice and audio settings for MiniMax TTS, and `MaxHistory` and headers on realtime vendors that support them.
+- **OpenAPI contract:** the repository includes `openapi.json` and `openapi.yaml` for the v3 API.
+- An MIT license.
+
+### Changed
+
+- User IDs are sent as strings. Numeric IDs such as `"1002"` still join as numeric RTC users.
+- Agents with a string UID get a token that covers RTC, RTM and the Conversational AI API.
+- The generated v2 packages, such as `agents` and `telephony`, are still importable, but no client in this module exposes them.
+- **Debug output:** `Debug: true` prints each API call a session makes, including the method, URL, headers and body. It masks all provider credentials, secrets and custom headers.
+
+### Fixed
+
+- If `Stop` fails, you can call it again. `Start` checks that the previous session has ended first, and a failed restart keeps its ID.
+- Retries stop waiting when the request context is cancelled or its deadline passes. They previously waited up to 60 seconds.
+
+## [v3.0.0-alpha.4] — 2026-11-06
+
+### Changed
+
+- Updated the Conversational AI v3 preview with client tokens, string-UID RTM transport tokens, blank base URL handling, and structured error classification. The module-compatible Go SDK version remains `v2.14.0-alpha.4`; see its notes below.
+
+### Added
+
+- `agentkit.GenerateClientToken` for front-end token routes. It grants RTC and RTM only, with no ConvoAI service, so client tokens cannot authenticate ConvoAI REST calls. `UID` takes the string form of a numeric UID or a user account.
+- A structured v3 error taxonomy shared with the Python and TypeScript SDKs. Every error from the `v3` package and from AgentKit paths that call v3 is a validation, configuration, connection (with a timeout subtype), or API (with a 412 precondition subtype) error. API covers non-2xx responses and 2xx responses that violate the API contract. Match categories with the new `v3.ErrValidation`, `v3.ErrConfiguration`, `v3.ErrConnection`, `v3.ErrTimeout`, `v3.ErrAPI`, and `v3.ErrPreconditionFailed` sentinels via `errors.Is`, or the new `*v3.ValidationError`, `*v3.ConfigurationError`, `*v3.ConnectionError`, and `*v3.APIError` types via `errors.As`; all implement the new `v3.Error` interface. `*v3.APIError` exposes the status code, headers, raw and parsed JSON body, `Detail`, `Reason`, and `RequestID`; `v3.ContractViolation` builds one for an unusable 2xx `*v3.Response[T]`. Cause chains are preserved: connection errors unwrap to the `net`/`context` error, non-2xx API errors unwrap to `*core.APIError`, and contract violations unwrap to their cause.
+
+### Changed
+
+- v3 error messages changed. Local validation errors now say `v3: ...` as before but are `*v3.ValidationError` values instead of plain strings; the invalid-base-URL, missing-App-ID, and authorization errors are `*v3.ConfigurationError`; authorization messages gain a `v3: invalid authorization: ` prefix. API errors read `v3: API error: status 404 AgentNotFound (request ID ...): <detail>` instead of `404: <body>`, and `*v3.PreconditionFailedError` reads `v3: precondition failed: status 412 ...`. Transport and body-read failures read `v3: request failed: ...` or `v3: request timed out: ...`. Migration: match with `errors.Is`/`errors.As` instead of comparing strings; `errors.As(err, &coreErr)` with `*core.APIError`, `errors.As(err, &stale)` with `*v3.PreconditionFailedError`, `errors.Is(err, context.DeadlineExceeded)`, and the AgentKit sentinels keep working.
+- 2xx responses the SDK cannot use are now `*v3.APIError` contract violations carrying the real 2xx status, headers, body, and request ID: an undecodable or empty body (previously a plain decode error), a 412 reload without an ETag (`Latest` previously returned an empty ETag), and in AgentKit a saved agent or number GET without an ETag (previously sent as an invalid conditional write), a session start without `agent_session_id`, a has-more number page with a missing or repeated cursor (`AssignNumber` by E.164 previously reported `ErrNumberNotFound`), and an invalid number `inbound` value. Their messages change from `agentkit: ...` to `v3: API error: status 200 ...: <problem>`.
+- Every v3 412 is now a `*v3.PreconditionFailedError`, including operations without a reload; their `Latest(ctx)` returns a validation error. `PreconditionFailedError.Cause` is now the `*v3.APIError` (which unwraps to `*core.APIError`).
+- AgentKit's `ErrUnsupportedField`, `ErrNumberNotFound`, `ErrSecretRefNotSupported`, and `ErrUnsupportedSessionOperation` keep their names, identity, and messages and now also match `v3.ErrValidation`. Other AgentKit v3-path local errors (session option, state, and client checks) keep their messages and now match `v3.ErrValidation` or `v3.ErrConfiguration`.
+
+### Fixed
+
+- String-UID agents on Platform sessions now get an RTC + RTM + ConvoAI transport token instead of an RTC-only one, so they can log in to RTM, the session's data channel.
+- A blank or whitespace-only v3 base URL (`V3Options.BaseURL`, `option.WithBaseURL`, or `AGORA_AGENTS_V3_BASE_URL`) now counts as unset instead of failing origin validation, and surrounding whitespace is ignored. The new `v3.ResolveBaseURL` is the single source of the v3 origin for both `v3.NewClient` and AgentKit.
+
+## [v2.14.0-alpha.4] — 2026-11-06
+
+### Changed
+
+- Updated the module-compatible Go SDK for the Conversational AI v3 alpha.4 preview; see the `v3.0.0-alpha.4` section above for client token, transport, base URL, and error taxonomy details.
+
+## [v3.0.0-alpha.3] — 2026-10-30
+
+### Changed
+
+- Updated the Conversational AI v3 preview with Basic/Token007 authentication, ConvoAI service grants, independent RTM expiration, preserved ASR provider languages, and the Sarvam `bulbul:v3` default. The module-compatible Go SDK version remains `v2.14.0-alpha.3`; see its notes below.
+
+## [v2.14.0-alpha.3] — 2026-10-29
+
+### Fixed
+
+- Restored HTTP Basic authentication alongside Token007 for AgentKit and low-level clients, with complete-pair and conflicting-mode validation. RTC token generation remains independent of REST authentication.
+- Preserved custom token expiration semantics: RTM login uses the whole-token lifetime, while `PrivilegeExpire` adjusts only RTC privileges.
+- Generated ConvoAI REST tokens include the ConvoAI product service using the official token builder; regression tests decode signatures, services, identities, expiration, and session request authorization.
+- Required provider ASR language parameters survive Platform conversion for AssemblyAI, Google, Microsoft, Sarvam, and Speechmatics.
+- Sarvam TTS sends the required `bulbul:v3` model by default, preserving explicit overrides.
+
+## [v3.0.0-alpha.2] — 2026-10-29
+
+### Changed
+
+- Corrected Platform provider serialization and documentation examples; added explicit ephemeral sessions, outbound call helpers, inbound end-call controls, optional extraction results, and compatible secret-key metadata decoding.
+
+### Fixed
+
+- Preserved Gemini URL credentials during Platform configuration normalization. SDK-generated RTC tokens are retained across failed-start retries and refreshed for new unkeyed session lifecycles after a successful start; caller-provided tokens remain unchanged.
+
+## [v3.0.0-alpha.1] — 2026-10-28
+
+### Changed
+
+- **Conversational AI v3 preview availability** — The current preview rollout is available in the US region only. This describes preview availability; the SDK keeps its existing regional routing behavior for other areas.
+
 ## [v2.21.0] — 2026-12-17
 
 ### Added
