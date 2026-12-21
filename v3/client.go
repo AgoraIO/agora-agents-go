@@ -1033,6 +1033,30 @@ func (c *SessionsClient) Interrupt(ctx context.Context, id string) (*Response[Se
 	return response(r, out), nil
 }
 
+// History reads the session's user and assistant messages via
+// GET .../sessions/{id}/history. Live history is currently available only
+// while the session is running: other states return a 409 TaskNotRunning
+// *APIError, an unknown or erased session returns 404 TaskNotFound, and a
+// session started with data_policy.retention "none" returns 403
+// HistoryDisabled (see APIError.IsHistoryDisabled). Replace any previous view
+// with each result rather than appending.
+func (c *SessionsClient) History(ctx context.Context, id string) (*Response[SessionHistory], error) {
+	p, err := c.t.path("sessions", id)
+	if err != nil {
+		return nil, err
+	}
+	var out SessionHistory
+	r, err := c.t.call(ctx, http.MethodGet, p+"/history", nil, nil, &out, nil, 0)
+	if err != nil {
+		return nil, err
+	}
+	out.Status = strings.ToLower(out.Status)
+	if out.Items == nil {
+		out.Items = []HistoryMessage{}
+	}
+	return response(r, out), nil
+}
+
 func validateSessionTransport(t SessionTransport) error {
 	if t.Type == "telephony" {
 		if strings.TrimSpace(t.From) == "" || len(t.From) > 64 {

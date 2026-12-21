@@ -86,12 +86,24 @@ func TestHandwrittenResourcesMatchOpenAPISnapshot(t *testing.T) {
 		{"/conversational-ai/v1/projects/{appid}/sessions/{agent_session_id}:speak", "post"},
 		{"/conversational-ai/v1/projects/{appid}/sessions/{agent_session_id}:inject", "post"},
 		{"/conversational-ai/v1/projects/{appid}/sessions/{agent_session_id}:interrupt", "post"},
+		{"/conversational-ai/v1/projects/{appid}/sessions/{agent_session_id}/history", "get"},
 		{"/conversational-ai/v1/projects/{appid}/campaigns", "post"},
 		{"/conversational-ai/v1/projects/{appid}/secrets", "post"},
 	} {
 		if _, ok := doc.Paths[route.path][route.method]; !ok {
 			t.Errorf("snapshot missing %s %s", route.method, route.path)
 		}
+	}
+	operations := 0
+	for _, path := range doc.Paths {
+		for _, method := range []string{"get", "post", "put", "patch", "delete"} {
+			if _, ok := path[method]; ok {
+				operations++
+			}
+		}
+	}
+	if operations != 36 {
+		t.Fatalf("snapshot declares %d operations, want the 36 GA operations", operations)
 	}
 	// Verify Clause GA session lifecycle & action contracts.
 	var listSessionsOp struct {
@@ -181,6 +193,51 @@ func TestHandwrittenResourcesMatchOpenAPISnapshot(t *testing.T) {
 	}
 	if _, ok := doc.Components.Schemas["SessionAnalysis"]; !ok {
 		t.Fatal("session analysis schema missing")
+	}
+	var historyOp struct {
+		Parameters []map[string]any `json:"parameters"`
+		Responses  map[string]struct {
+			Headers map[string]any `json:"headers"`
+		} `json:"responses"`
+	}
+	if err := json.Unmarshal(doc.Paths["/conversational-ai/v1/projects/{appid}/sessions/{agent_session_id}/history"]["get"], &historyOp); err != nil {
+		t.Fatal(err)
+	}
+	for _, param := range historyOp.Parameters {
+		if param["in"] == "query" {
+			t.Fatalf("GET /sessions/{id}/history must not declare query parameter %v", param["name"])
+		}
+	}
+	if _, ok := historyOp.Responses["200"].Headers["Cache-Control"]; !ok {
+		t.Fatal("GET /sessions/{id}/history 200 must declare Cache-Control")
+	}
+	for _, code := range []string{"403", "404", "409"} {
+		if _, ok := historyOp.Responses[code]; !ok {
+			t.Fatalf("GET /sessions/{id}/history must declare %s", code)
+		}
+	}
+	history := doc.Components.Schemas["SessionHistory"]
+	if history == nil {
+		t.Fatal("SessionHistory schema missing")
+	}
+	historyProps := history["properties"].(map[string]any)
+	for _, field := range []string{"agent_session_id", "status", "start_ts", "items"} {
+		if _, ok := historyProps[field]; !ok {
+			t.Fatalf("SessionHistory missing %s", field)
+		}
+	}
+	if ref := historyProps["status"].(map[string]any)["$ref"]; ref != "#/components/schemas/SessionStatus" {
+		t.Fatalf("SessionHistory.status must use the full SessionStatus enum, got %v", ref)
+	}
+	message := doc.Components.Schemas["HistoryMessage"]
+	if message == nil {
+		t.Fatal("HistoryMessage schema missing")
+	}
+	messageProps := message["properties"].(map[string]any)
+	for _, field := range []string{"role", "content", "turn_id", "speech_started_ms", "speech_ended_ms", "audio_processing_delay_ms"} {
+		if _, ok := messageProps[field]; !ok {
+			t.Fatalf("HistoryMessage missing %s", field)
+		}
 	}
 }
 

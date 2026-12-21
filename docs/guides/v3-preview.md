@@ -117,7 +117,7 @@ session := agent.CreateSession(agentkit.CreateSessionOptions{
 })
 ```
 
-The option works the same way for saved and ephemeral agents. Set it at session start. For campaigns, set `DataPolicy` on the campaign creation request to apply the policy to every call.
+The option works the same way for saved and ephemeral agents. Set it at session start. For campaigns, set `DataPolicy` on the campaign creation request to apply the policy to every call. A session with retention `none` also rejects conversation history reads with 403 `HistoryDisabled`.
 
 ## RTC session geofencing
 
@@ -264,6 +264,29 @@ if session.Status() == agentkit.StatusRunning {
 
 Use `session.GetInfo(ctx)` to refresh status and `session.Update(ctx, properties)` to change a running session.
 
+## Read conversation history
+
+`session.History(ctx)` calls `GET /sessions/{agent_session_id}/history` for a started v3 session and returns a `*v3.SessionHistory`. Without AgentKit, call `c.Sessions.History(ctx, sessionID)`. Each read returns the current window, oldest message first: replace the previous view instead of appending, because the runtime can merge entries and omit older turns. `Items` is empty, never nil, before the first committed message.
+
+```go
+history, err := session.History(ctx)
+var apiErr *v3.APIError
+switch {
+case errors.As(err, &apiErr) && apiErr.IsHistoryDisabled():
+    // the session was started with data_policy.retention "none"
+case errors.As(err, &apiErr) && apiErr.Reason == "TaskNotRunning":
+    // live history is available only while the session is running
+case err != nil:
+    return err
+default:
+    for _, m := range history.Items {
+        fmt.Printf("%s: %s\n", m.Role, m.Content)
+    }
+}
+```
+
+`StartTS` is in Unix seconds. `TurnID`, `SpeechStartedMs`, `SpeechEndedMs` (Unix milliseconds), and the user-only `AudioProcessingDelayMs` are pointers set only when the runtime measured them; a `0` delay is a valid measurement. History is currently served live, so `Status` is `running`; future releases may return retained history for `stopped` or `failed` sessions, and the SDK does not restrict the status locally. The legacy v2 `GetHistory` method is not available on v3 sessions.
+
 A retrieved handle controls only that run. It cannot start another session or reconstruct the original agent configuration. Stopped and failed sessions are read-only while the service retains them. If the service returns 404, the lookup propagates the API error.
 
 ## Quickstart
@@ -375,7 +398,7 @@ Assignment accepts `number_id`, `agentkit.Number`, `*agentkit.Number`, or a form
 
 `saved.ListNumbers(ctx)` returns the numbers whose `inbound.agent_id` equals the saved agent ID. It scans **every number page in the project**, with no per-number GETs, because the API has no agent filter. Its request cost grows with the project's total number count; use it deliberately for large projects. The v3 session list is also project-wide; there is no `SavedAgent.ListSessions` helper because matching the nonunique `agent_name` would be unreliable.
 
-## Low-level reference: all 35 operations
+## Low-level reference: all 36 operations
 
 Import `github.com/AgoraIO/agora-agents-go/v2/v3`. `agentkit.AgoraClient` already has the App ID. The root `client.NewClient(...)` has no App ID option: use `api.ForAppID(appID)` before calling its resources, or construct `v3.NewClient(appID, opts...)` directly. An empty App ID or resource ID fails locally before HTTP.
 
@@ -407,6 +430,7 @@ Every method takes `ctx context.Context` first and returns `(*v3.Response[T], er
 | `Sessions.Speak` | `id string, body v3.SpeakActionRequest` | `v3.SessionActionReceipt` | Speak literal text (`if_busy`, `interruption`); not supported for realtime pipelines |
 | `Sessions.Inject` | `id string, body v3.InjectActionRequest` | `v3.SessionActionReceipt` | Inject one user message (`if_busy` string or per-state policy, `interruption`) |
 | `Sessions.Interrupt` | `id string` | `v3.SessionActionReceipt` | Bodyless `POST /sessions/{agent_session_id}:interrupt` |
+| `Sessions.History` | `id string` | `v3.SessionHistory` | `GET /sessions/{agent_session_id}/history`, no query parameters; replace the previous view on each read. 403 `HistoryDisabled` (retention `none`), 404 `TaskNotFound`, 409 `TaskNotRunning` |
 | `Sessions.List` | `opts v3.SessionListOptions` | `v3.Page[v3.Session]` | channel, comma-separated status (`Status` or `Statuses`), started_after/before, limit, cursor (no `order`) |
 | `Sessions.Get` | `id string` | `v3.Session` | `agent_session_id` |
 | `Sessions.Update` | `id string, patch v3.SessionPatch` | `v3.Session` | Optional RTC token and message/LLM params overrides only |

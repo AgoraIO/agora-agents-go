@@ -1033,6 +1033,31 @@ func (s *AgentSession) InterruptWithReceipt(ctx context.Context) (*v3.SessionAct
 	return &resp.Body, nil
 }
 
+// History reads the conversation history of a started v3 session via
+// GET .../sessions/{id}/history. The server decides whether history is
+// available: a session that is no longer running returns a 409 TaskNotRunning
+// *v3.APIError, and one started with data_policy.retention "none" returns 403
+// HistoryDisabled. Replace any previous view with each result.
+func (s *AgentSession) History(ctx context.Context) (*v3.SessionHistory, error) {
+	if s.backend == sessionBackendV2 {
+		return nil, invalidV3("agentkit: History requires a v3 session; use GetHistory for v2 sessions")
+	}
+	s.mu.RLock()
+	id, status := s.agentID, s.status
+	s.mu.RUnlock()
+	if id == "" {
+		return nil, invalidV3f("cannot read history in %s state", status)
+	}
+	if s.v3Sessions == nil {
+		return nil, misconfiguredV3("agentkit: v3 sessions client is required")
+	}
+	resp, err := s.v3Sessions.History(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return &resp.Body, nil
+}
+
 func (s *AgentSession) Say(ctx context.Context, text string, priority *Agora.SpeakAgentsRequestPriority, interruptable *bool) error {
 	return s.SayWithOptions(ctx, text, &SayOptions{
 		Priority:      priority,

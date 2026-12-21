@@ -619,6 +619,48 @@ type SessionActionReceipt struct {
 	StartTS        int64  `json:"start_ts"`
 }
 
+// History message roles.
+const (
+	HistoryRoleUser      = "user"
+	HistoryRoleAssistant = "assistant"
+)
+
+// SessionHistory is the conversation history window returned by
+// GET .../sessions/{agent_session_id}/history. Replace any previous view on
+// each read rather than appending: the runtime can merge entries and omit
+// older turns. Unknown response fields are ignored, so additive fields do not
+// break decoding.
+type SessionHistory struct {
+	AgentSessionID string `json:"agent_session_id"`
+	// Status is one of the SessionStatus* values. Live runtime reads return
+	// running; future releases may also return retained history for stopped
+	// or failed sessions.
+	Status string `json:"status"`
+	// StartTS is the session creation time in Unix seconds, when available.
+	StartTS *int64 `json:"start_ts,omitempty"`
+	// Items lists messages oldest first. It is empty, never nil, before the
+	// first committed message.
+	Items []HistoryMessage `json:"items"`
+}
+
+// HistoryMessage is a user or assistant message from the session
+// conversation. Timing fields are set only when the runtime measured them.
+type HistoryMessage struct {
+	// Role is HistoryRoleUser or HistoryRoleAssistant.
+	Role    string `json:"role"`
+	Content string `json:"content"`
+	// TurnID is the turn this message belongs to.
+	TurnID *int `json:"turn_id,omitempty"`
+	// SpeechStartedMs is when speech or playback started, in Unix milliseconds.
+	SpeechStartedMs *int64 `json:"speech_started_ms,omitempty"`
+	// SpeechEndedMs is when speech or playback ended, in Unix milliseconds.
+	SpeechEndedMs *int64 `json:"speech_ended_ms,omitempty"`
+	// AudioProcessingDelayMs is the measured audio processing delay for user
+	// voice input, in milliseconds. 0 is a valid measurement; it is never set
+	// on assistant messages.
+	AudioProcessingDelayMs *int64 `json:"audio_processing_delay_ms,omitempty"`
+}
+
 // SessionPatch updates only a running session's RTC token and supported agent
 // overrides. Pipeline params are complete replacements when supplied.
 type SessionPatch struct {

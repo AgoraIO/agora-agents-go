@@ -282,6 +282,13 @@ func (e *APIError) IsIdempotencyConflict() bool {
 	return e.IsConflict() && e.Reason == "IdempotencyKeyConflict"
 }
 
+// IsHistoryDisabled reports whether this error is a 403 HistoryDisabled
+// response: the session was started with data_policy.retention "none", so
+// its conversation history cannot be read.
+func (e *APIError) IsHistoryDisabled() bool {
+	return e != nil && e.StatusCode == http.StatusForbidden && e.Reason == "HistoryDisabled"
+}
+
 // PreconditionFailedError reports a 412 response. Cause is the *APIError, so
 // errors.As matches *v3.APIError and *core.APIError through it. Conditional
 // writes can reload the current resource with Latest. It matches
