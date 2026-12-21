@@ -13,7 +13,6 @@ The Agent builder supports many configuration options beyond the core LLM, TTS, 
 
 | Feature | Option / Method | Description |
 |---|---|---|
-| `sal` | `WithSalConfig` / `WithSal` | Selective Attention Locking — speaker recognition and noise suppression |
 | `pipeline.silence_config` | `WithSilence` | Prompt the participant after silence |
 | `failureMessage` | LLM/MLLM vendor option | Message spoken when LLM fails |
 | `MaxHistory` | LLM vendor option | Maximum recent messages in context, excluding agent instructions |
@@ -23,7 +22,7 @@ Use `NewAgent(client, opts...)` for constructor options, or chain methods on an 
 
 ## Tool configuration
 
-Pass inline function tools and MCP servers to the LLM or realtime vendor. AgentKit sends them with the model. The platform enables client signaling automatically. SAL has a dedicated configuration helper, but the current v3 contract has no SAL field.
+Pass inline function tools and MCP servers to the LLM or realtime vendor. AgentKit sends them with the model. The platform enables client signaling automatically. The v3 API has no selective attention locking (SAL) yet, so an agent that sets it can't be started or saved.
 
 ## Silence handling
 
@@ -91,10 +90,10 @@ import (
     "log"
     "time"
 
-    Agora "github.com/AgoraIO/agora-agents-go/v2"
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit"
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-    "github.com/AgoraIO/agora-agents-go/v2/option"
+    Agora "github.com/AgoraIO/agora-agents-go/v3"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+    "github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 func main() {

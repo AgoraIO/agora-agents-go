@@ -4,10 +4,10 @@ import (
 	"context"
 	"net/http"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	"github.com/AgoraIO/agora-agents-go/v2/core"
-	"github.com/AgoraIO/agora-agents-go/v2/internal"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/core"
+	"github.com/AgoraIO/agora-agents-go/v3/internal"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 // StartWithMapBody starts an agent using an exact JSON body.

@@ -3,13 +3,13 @@
 package client
 
 import (
-	agentmanagement "github.com/AgoraIO/agora-agents-go/v2/agentmanagement"
-	agents "github.com/AgoraIO/agora-agents-go/v2/agents"
-	core "github.com/AgoraIO/agora-agents-go/v2/core"
-	internal "github.com/AgoraIO/agora-agents-go/v2/internal"
-	option "github.com/AgoraIO/agora-agents-go/v2/option"
-	phonenumbers "github.com/AgoraIO/agora-agents-go/v2/phonenumbers"
-	telephony "github.com/AgoraIO/agora-agents-go/v2/telephony"
+	agentmanagement "github.com/AgoraIO/agora-agents-go/v3/agentmanagement"
+	agents "github.com/AgoraIO/agora-agents-go/v3/agents"
+	core "github.com/AgoraIO/agora-agents-go/v3/core"
+	internal "github.com/AgoraIO/agora-agents-go/v3/internal"
+	option "github.com/AgoraIO/agora-agents-go/v3/option"
+	phonenumbers "github.com/AgoraIO/agora-agents-go/v3/phonenumbers"
+	telephony "github.com/AgoraIO/agora-agents-go/v3/telephony"
 )
 
 type Client struct {

@@ -16,24 +16,24 @@ import (
 	"time"
 	"unicode/utf8"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	agentcore "github.com/AgoraIO/agora-agents-go/v2/agentkit/core"
-	"github.com/AgoraIO/agora-agents-go/v2/core"
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	agentcore "github.com/AgoraIO/agora-agents-go/v3/agentkit/core"
+	"github.com/AgoraIO/agora-agents-go/v3/core"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 var (
 	// ErrUnsupportedField reports AgentKit configuration that has no v3
-	// equivalent. It also matches v3.ErrValidation and *v3.ValidationError.
-	ErrUnsupportedField error = &v3.ValidationError{Message: "agentkit: fields cannot be mapped to v3"}
+	// equivalent. It also matches platform.ErrValidation and *platform.ValidationError.
+	ErrUnsupportedField error = &platform.ValidationError{Message: "agentkit: fields cannot be mapped to v3"}
 	// ErrPreconditionFailed is joined with the underlying
-	// *v3.PreconditionFailedError when a saved-agent or number write sees a
-	// stale ETag, so v3.ErrPreconditionFailed and *v3.APIError also match.
+	// *platform.PreconditionFailedError when a saved-agent or number write sees a
+	// stale ETag, so platform.ErrPreconditionFailed and *platform.APIError also match.
 	ErrPreconditionFailed = errors.New("agentkit: precondition failed; fetch a fresh ETag")
 	// ErrNumberNotFound reports a number that cannot be resolved in this
-	// project before any write is sent. It also matches v3.ErrValidation.
-	ErrNumberNotFound error = &v3.ValidationError{Message: "agentkit: number not found in this project"}
-	// ErrSecretRefNotSupported also matches v3.ErrValidation.
+	// project before any write is sent. It also matches platform.ErrValidation.
+	ErrNumberNotFound error = &platform.ValidationError{Message: "agentkit: number not found in this project"}
+	// ErrSecretRefNotSupported also matches platform.ErrValidation.
 	ErrSecretRefNotSupported = agentcore.ErrSecretRefNotSupported
 )
 
@@ -49,24 +49,24 @@ func SecretRef(set, key string) string {
 	return "$secrets." + set + "." + key
 }
 
-type VariableDefinition = v3.VariableDefinition
+type VariableDefinition = platform.VariableDefinition
 
 // Project resource aliases let AgentKit users provision secrets and numbers
 // without importing the versioned low-level package.
-type SecretCreate = v3.SecretCreate
-type SecretSet = v3.SecretSet
-type SecretUpdate = v3.SecretUpdate
-type SecretReplace = v3.SecretReplace
-type SecretKeyWrite = v3.SecretKeyWrite
-type SecretKeyOptions = v3.SecretKeyOptions
-type SecretKey = v3.SecretKey
-type NumberCreate = v3.NumberCreate
-type Number = v3.Number
-type SipTrunk = v3.SipTrunk
-type SipAuth = v3.SipAuth
-type Inbound = v3.Inbound
-type InboundCallPolicy = v3.InboundCallPolicy
-type InboundEndCallPolicy = v3.InboundEndCallPolicy
+type SecretCreate = platform.SecretCreate
+type SecretSet = platform.SecretSet
+type SecretUpdate = platform.SecretUpdate
+type SecretReplace = platform.SecretReplace
+type SecretKeyWrite = platform.SecretKeyWrite
+type SecretKeyOptions = platform.SecretKeyOptions
+type SecretKey = platform.SecretKey
+type NumberCreate = platform.NumberCreate
+type Number = platform.Number
+type SipTrunk = platform.SipTrunk
+type SipAuth = platform.SipAuth
+type Inbound = platform.Inbound
+type InboundCallPolicy = platform.InboundCallPolicy
+type InboundEndCallPolicy = platform.InboundEndCallPolicy
 
 func WithVariable(name string, def VariableDefinition) AgentOption {
 	if err := validateVariable(name, def); err != nil {
@@ -162,15 +162,15 @@ type SaveOptions struct {
 
 // SavedAgent represents a stored agent. Raw exposes the low-level client.
 type SavedAgent struct {
-	snapshot v3.Agent
+	snapshot platform.Agent
 	ID       string
 	ETag     string
 	Name     string
-	Raw      *v3.AgentsClient
+	Raw      *platform.AgentsClient
 	client   *AgoraClient
 }
 
-func newSavedAgent(c *AgoraClient, r *v3.Response[v3.Agent]) *SavedAgent {
+func newSavedAgent(c *AgoraClient, r *platform.Response[platform.Agent]) *SavedAgent {
 	return &SavedAgent{
 		ID: r.Body.AgentID, ETag: r.ETag, Name: r.Body.AgentName,
 		Raw: c.Agents, client: c, snapshot: r.Body,
@@ -179,7 +179,7 @@ func newSavedAgent(c *AgoraClient, r *v3.Response[v3.Agent]) *SavedAgent {
 
 // Data returns a detached copy of the last Save, GetSavedAgent or Update response.
 // Editing the copy cannot change the handle or the server. No request is sent.
-func (d *SavedAgent) Data() v3.Agent {
+func (d *SavedAgent) Data() platform.Agent {
 	data := d.snapshot
 	if data.Instructions != nil {
 		instructions := *data.Instructions
@@ -213,11 +213,15 @@ func (a *Agent) save(ctx context.Context, name, id string) (*SavedAgent, error) 
 	if !ok || c == nil {
 		return nil, misconfiguredV3("agentkit: save requires AgoraClient")
 	}
-	if name == "" {
+	named := name != ""
+	if !named {
 		name = fmt.Sprintf("agent-%d", time.Now().Unix())
 	}
 	body, err := a.toV3(name)
 	if err != nil {
+		return nil, err
+	}
+	if err := rejectPreviewProviders(body.Pipeline); err != nil {
 		return nil, err
 	}
 	if err := validateSavedCredentials(body.Pipeline); err != nil {
@@ -235,7 +239,11 @@ func (a *Agent) save(ctx context.Context, name, id string) (*SavedAgent, error) 
 		return nil, err
 	}
 	if strings.TrimSpace(current.ETag) == "" {
-		return nil, v3.ContractViolation(current, errors.New("agent response has no ETag"))
+		return nil, platform.ContractViolation(current, errors.New("agent response has no ETag"))
+	}
+	if !named {
+		// Saving by ID without a name keeps the stored name instead of a generated one.
+		body.AgentName = current.Body.AgentName
 	}
 	patch, err := savePatch(current.Body, body)
 	if err != nil {
@@ -248,7 +256,7 @@ func (a *Agent) save(ctx context.Context, name, id string) (*SavedAgent, error) 
 	return newSavedAgent(c, r), nil
 }
 
-func validateSavedCredentials(pipeline *v3.Pipeline) error {
+func validateSavedCredentials(pipeline *platform.Pipeline) error {
 	if pipeline == nil {
 		return nil
 	}
@@ -324,7 +332,7 @@ func translatePrecondition(err error) error {
 	return err
 }
 
-func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
+func (a *Agent) toV3(name string) (platform.AgentCreate, error) {
 	b := a.base
 	unsupported := []string{}
 	if b.PipelineID != "" {
@@ -338,28 +346,31 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 			unsupported = append(unsupported, fmt.Sprintf("variables.%s (%v)", name, err))
 		}
 	}
-	pipe := &v3.Pipeline{Mode: "cascaded"}
+	pipe := &platform.Pipeline{Mode: "cascaded"}
 	if b.MLLM != nil {
 		if b.STT != nil || b.TTS != nil || b.LLM != nil || b.TurnDetection != nil {
-			return v3.AgentCreate{}, fmt.Errorf("%w: realtime MLLM cannot include cascaded stages or cascaded turn detection", ErrUnsupportedField)
+			return platform.AgentCreate{}, fmt.Errorf("%w: realtime MLLM cannot include cascaded stages or cascaded turn detection", ErrUnsupportedField)
 		}
 		pipe.Mode = "realtime"
 		var bad []string
 		pipe.MLLM, bad = convertModule("mllm", b.MLLM)
 		unsupported = append(unsupported, bad...)
-		if b.RealtimeTurnDetection != nil && b.MLLM["turn_detection"] != nil {
+		if b.RealtimeTurnDetection != nil && b.MLLM["turn_detection"] != nil && !hasDefaultTurnDetection(b.MLLM) {
 			unsupported = append(unsupported, "pipeline.turn_detection (set either WithRealtimeTurnDetection or vendor TurnDetection, not both)")
 		} else if b.RealtimeTurnDetection != nil {
 			td, tdBad := convertRealtimeTurnDetection(b.RealtimeTurnDetection)
 			pipe.TurnDetection = td
 			unsupported = append(unsupported, tdBad...)
+			if b.MLLM["vendor"] == "gemini_duplex" && td["type"] != "server_vad" {
+				unsupported = append(unsupported, "pipeline.turn_detection (Gemini Live Duplex supports only server_vad)")
+			}
 		} else if rawTD, ok := b.MLLM["turn_detection"]; ok && rawTD != nil {
 			td, tdBad := convertLegacyMllmTurnDetection(rawTD)
 			pipe.TurnDetection = td
 			unsupported = append(unsupported, tdBad...)
 		}
 	} else if b.RealtimeTurnDetection != nil {
-		return v3.AgentCreate{}, fmt.Errorf("%w: realtime turn detection requires an MLLM vendor", ErrUnsupportedField)
+		return platform.AgentCreate{}, fmt.Errorf("%w: realtime turn detection requires an MLLM vendor", ErrUnsupportedField)
 	}
 	var modules []struct {
 		name   string
@@ -436,7 +447,7 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 		m["enabled"] = true
 		pipe.SilenceConfig = m
 	}
-	var out v3.AgentCreate
+	var out platform.AgentCreate
 	out.AgentName = name
 	if pipe.MLLM != nil || len(modules) > 0 || pipe.ASR != nil || pipe.TurnDetection != nil || pipe.SilenceConfig != nil {
 		out.Pipeline = pipe
@@ -466,7 +477,7 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 		unsupported = append(unsupported, "greeting.delay_ms")
 	}
 	if b.Greeting != "" || opts != (GreetingOptions{}) {
-		greeting := v3.Greeting{Mode: "text", Text: b.Greeting, On: opts.On}
+		greeting := platform.Greeting{Mode: "text", Text: b.Greeting, On: opts.On}
 		if opts.DelayMs != 0 {
 			greeting.DelayMs = &opts.DelayMs
 		}
@@ -479,7 +490,7 @@ func (a *Agent) toV3(name string) (v3.AgentCreate, error) {
 	}
 	if len(unsupported) > 0 {
 		sort.Strings(unsupported)
-		return v3.AgentCreate{}, fmt.Errorf("%w: %s", ErrUnsupportedField, strings.Join(unsupported, ", "))
+		return platform.AgentCreate{}, fmt.Errorf("%w: %s", ErrUnsupportedField, strings.Join(unsupported, ", "))
 	}
 	return out, nil
 }
@@ -817,6 +828,12 @@ func convertModule(name string, input map[string]interface{}) (map[string]any, [
 			delete(params, k)
 		}
 	}
+	if name == "tts" && vendor == "tencent" {
+		if value, ok := params["secret_id"].(string); ok && value != "" {
+			fields["secret_id"] = value
+			delete(params, "secret_id")
+		}
+	}
 	for _, k := range []string{"access_key_id", "secret_access_key", "aws_access_key_id", "aws_secret_access_key", "access_key", "secret_key", "adc_credentials_string", "credentials"} {
 		if value, ok := params[k].(string); ok && value != "" {
 			fieldName := credentialFieldName(name, vendor, k)
@@ -993,6 +1010,17 @@ func convertRealtimeTurnDetection(td *RealtimeTurnDetection) (map[string]any, []
 	return normalizeAndValidateRealtimeTurnDetection(out)
 }
 
+// hasDefaultTurnDetection reports whether an MLLM config carries only the plain
+// server_vad that Rime Prism and Gemini Live Duplex add, which
+// WithRealtimeTurnDetection can replace.
+func hasDefaultTurnDetection(mllm map[string]interface{}) bool {
+	if mllm["vendor"] != "rime" && mllm["vendor"] != "gemini_duplex" {
+		return false
+	}
+	turn, err := agentcore.StructToMap(mllm["turn_detection"])
+	return err == nil && len(turn) == 1 && turn["mode"] == "server_vad"
+}
+
 func convertLegacyMllmTurnDetection(raw any) (map[string]any, []string) {
 	turn, err := agentcore.StructToMap(raw)
 	if err != nil || turn == nil {
@@ -1133,7 +1161,7 @@ func convertTurnDetection(td *TurnDetectionConfig) (map[string]any, []string) {
 	return out, bad
 }
 
-func savePatch(old v3.Agent, new v3.AgentCreate) (v3.AgentPatch, error) {
+func savePatch(old platform.Agent, new platform.AgentCreate) (platform.AgentPatch, error) {
 	b, err := json.Marshal(new)
 	if err != nil {
 		return nil, err
@@ -1162,7 +1190,24 @@ func savePatch(old v3.Agent, new v3.AgentCreate) (v3.AgentPatch, error) {
 			}
 		}
 	}
-	return clearMissing(oldMap, fresh, ""), nil
+	patch := clearMissing(oldMap, fresh, "")
+	clearUnsetHeaders(patch)
+	return patch, nil
+}
+
+// clearUnsetHeaders removes saved provider headers that the new config doesn't
+// set. The API never returns headers, so the old snapshot can't show them.
+func clearUnsetHeaders(patch map[string]any) {
+	pipeline, _ := patch["pipeline"].(map[string]any)
+	for _, name := range []string{"llm", "tts", "mllm"} {
+		stage, ok := pipeline[name].(map[string]any)
+		if !ok {
+			continue
+		}
+		if _, set := stage["headers"]; !set {
+			stage["headers"] = nil
+		}
+	}
 }
 
 func clearMissing(old, new map[string]any, path string) map[string]any {
@@ -1177,7 +1222,7 @@ func clearMissing(old, new map[string]any, path string) map[string]any {
 		}
 		if path == "" && k == "pipeline" {
 			if _, ok := new[k]; !ok {
-				// Clause GA forbids pipeline: null on PATCH /agents/{id}; omit to keep unchanged.
+				// The v3 API rejects pipeline: null on PATCH /agents/{id}; omit to keep unchanged.
 				continue
 			}
 		}
@@ -1201,9 +1246,20 @@ func clearMissing(old, new map[string]any, path string) map[string]any {
 			continue // resolved credentials can contain server-owned metadata
 		}
 		if nv, ok := new[k]; !ok {
+			if ov == nil {
+				continue // already unset
+			}
+			if path == "pipeline" && (k == "llm" || k == "tts" || k == "mllm") {
+				// The pipeline requires these stages, so an update that omits one keeps the saved stage.
+				continue
+			}
 			new[k] = nil
 		} else if nm, ok := nv.(map[string]any); ok {
 			if om, ok := ov.(map[string]any); ok {
+				if path == "pipeline" && k == "turn_detection" && om["type"] != nm["type"] {
+					// Changing the variant replaces the object: the API clears the old variant's fields.
+					continue
+				}
 				new[k] = clearMissing(om, nm, joinPath(path, k))
 			}
 		}
@@ -1217,7 +1273,7 @@ func credentialMergePatch(value any, module, oldVendor string) any {
 		return value
 	}
 	if credential["mode"] == "managed" {
-		// Managed credentials have no fields. Clause GA rejects
+		// Managed credentials have no fields. The v3 API rejects
 		// "fields": null on PATCH; a {"mode":"managed"} credential replaces any
 		// previous BYOK credential as a whole.
 		delete(credential, "fields")
@@ -1273,6 +1329,8 @@ func knownCredentialFields(module, vendor string) []string {
 			return []string{"credentials"}
 		case "sarvam":
 			return []string{"api_subscription_key"}
+		case "tencent":
+			return []string{"secret_id", "secret_key"}
 		default:
 			return []string{"api_key"}
 		}

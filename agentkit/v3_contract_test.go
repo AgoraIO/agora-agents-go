@@ -8,10 +8,10 @@ import (
 	"net/http"
 	"testing"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 func TestManagedOpenAIGpt56LunaPresetAndV3Save(t *testing.T) {
@@ -237,7 +237,7 @@ func TestMcpServersPreserveEmptyAllowedToolsAndDefaultTransport(t *testing.T) {
 		Token: "token",
 		HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
 			raw, _ := io.ReadAll(r.Body)
-			if r.URL.Path == "/conversational-ai/v1/projects/app/agents" {
+			if r.URL.Path == "/v1/projects/app/agents" {
 				savedRaw = raw
 				return v3Reply(201, `{"agent_id":"a1","agent_name":"MCP Agent","create_ts":1,"update_ts":1,"pipeline":{"mode":"realtime","mllm":{"vendor":"openai_gpt_live","model":"gpt-4o-realtime-preview","credential":{"mode":"byok"}}}}`, `"1"`), nil
 			}
@@ -316,7 +316,7 @@ func TestUnassignNumberStopsWhenReassignedToAnotherAgent(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected conflict error when number moved to agent-b")
 	}
-	if !errors.Is(err, v3.ErrPreconditionFailed) || !errors.Is(err, ErrPreconditionFailed) {
+	if !errors.Is(err, platform.ErrPreconditionFailed) || !errors.Is(err, ErrPreconditionFailed) {
 		t.Fatalf("expected precondition error, got %v", err)
 	}
 	if gets != 2 || patches != 1 {
@@ -339,7 +339,7 @@ func TestUnassignNumberStopsWhenReassignedToAnotherAgent(t *testing.T) {
 	})
 	agentAInitial := &SavedAgent{ID: "agent-a", Raw: clientInitial.Agents, client: clientInitial}
 	_, err = agentAInitial.UnassignNumber(context.Background(), "n1")
-	if !errors.Is(err, v3.ErrPreconditionFailed) {
+	if !errors.Is(err, platform.ErrPreconditionFailed) {
 		t.Fatalf("expected precondition error on initial mismatch, got %v", err)
 	}
 	if patchesInitial != 0 {

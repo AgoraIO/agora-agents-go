@@ -1,4 +1,4 @@
-package v3
+package platform
 
 import (
 	"context"
@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 func historyClient(t *testing.T, calls *int, code int, body string, opts ...option.RequestOption) *Client {

@@ -1,9 +1,9 @@
 # Agora Agents Go
 
-Conversational AI v3 P1 preview: [stored agents, secrets, numbers, and sessions](docs/guides/v3-preview.md). The Go module's `/v2` suffix is its semantic major version, not the REST API version.
+This is the SDK for the Conversational AI v3 API. Coming from v2? See [Upgrade from v2](docs/guides/v3-preview.md#upgrade-from-v2).
 
 [![fern shield](https://img.shields.io/badge/%F0%9F%8C%BF-Built%20with%20Fern-brightgreen)](https://buildwithfern.com?utm_source=github&utm_medium=github&utm_campaign=readme&utm_source=https%3A%2F%2Fgithub.com%2FAgoraIO%2Fagora-agents-go)
-[![Go Reference](https://pkg.go.dev/badge/github.com/AgoraIO/agora-agents-go/v2.svg)](https://pkg.go.dev/github.com/AgoraIO/agora-agents-go/v2)
+[![Go Reference](https://pkg.go.dev/badge/github.com/AgoraIO/agora-agents-go/v3.svg)](https://pkg.go.dev/github.com/AgoraIO/agora-agents-go/v3)
 [![Go Report Card](https://goreportcard.com/badge/github.com/AgoraIO/agora-agents-go)](https://goreportcard.com/report/github.com/AgoraIO/agora-agents-go)
 [![Release](https://img.shields.io/github/v/release/AgoraIO/agora-agents-go?sort=semver)](https://github.com/AgoraIO/agora-agents-go/releases)
 
@@ -14,7 +14,7 @@ and multimodal flows (MLLM) for real-time audio processing.
 ## Install
 
 ```sh
-go get github.com/AgoraIO/agora-agents-go/v2@latest
+go get github.com/AgoraIO/agora-agents-go/v3@latest
 ```
 
 ## Requirements
@@ -23,23 +23,19 @@ go get github.com/AgoraIO/agora-agents-go/v2@latest
 
 ## Agent workflows
 
-Use the same immutable `Agent` configuration to start an existing session or save a reusable configuration. See [Configure, run, and save agents](docs/guides/saving-agents.md) for the version-neutral workflow. The [Conversational AI v3 P1 preview guide](docs/guides/v3-preview.md) covers staging-specific details.
+Use one immutable `Agent` configuration in two ways:
 
-## Conversational AI v3 P1 preview
+- **Run it directly:** `Agent.CreateSession(...).Start(ctx)` starts an ephemeral session.
+- **Save it:** `Agent.Save` stores the configuration, `SavedAgent.CreateSession` starts sessions from it and `SavedAgent.Update` changes it.
 
-This checkout includes a handwritten client for the Conversational AI API v1 path used by the v3 preview. Install these features with `go get github.com/AgoraIO/agora-agents-go/v2@v2.14.0-alpha.3`; the `@latest` installation command above does not select prereleases. Use `go get github.com/AgoraIO/agora-agents-go/v2@COMMIT` with a commit SHA from `release/v3-platform`. Go resolves it to a pseudo-version. The module path remains `/v2` because that suffix is the Go module's semantic major version, not the REST API version. Use `Agent.CreateSession(...).Start(ctx)` for an explicit unsaved Platform session, or `SavedAgent.CreateSession` for a saved agent. `Agent.Call` and `SavedAgent.Call` configure outbound calls.
+`Agent.Call` and `SavedAgent.Call` place outbound phone calls. `AgoraClient.Secrets`, `Numbers` and `Campaigns` manage the rest of your project. Saved agents need secret references instead of provider keys: `agentkit.SecretRef("set", "key")`.
 
-- `Agent.Save` creates a stored configuration, and `SavedAgent.Update` updates it with an ETag guarded patch. `WithVariable` adds typed template or extraction variables.
-- `AgoraClient.Secrets` and `AgoraClient.Numbers` provide project setup. `agentkit.SecretRef("set", "key")` stores a `$secrets.set.key` reference in the agent configuration; secret values are write-only.
-- `SavedAgent.AssignNumber`, `UnassignNumber`, and `ListNumbers` manage project-scoped number assignments. E.164 lookup and `ListNumbers` scan project number pages, so the scan cost grows with the project.
-- `c` exposes the 36 operations in the checked-in OpenAPI snapshot. Lists use cursor pagination; resource updates use ETags, and sessions support the documented limited PATCH. AgentKit starts sessions from saved agents or ephemeral configs that use variables, secret references, or inline credentials. Saved-agent BYOK credentials must use secret references. Campaign create accepts up to 50,000 contacts and a data policy; this preview does not provide contacts/events APIs or a dialing state machine.
-
-Campaign create and lifecycle actions accept an optional idempotency key with a 24-hour server window. Agent updates remain conditional merge PATCHes. See the [v3 preview guide](docs/guides/v3-preview.md) for staging setup, examples, and limits.
+Phone calls, numbers and campaigns need `CustomerID` and `CustomerSecret`. See [Configure, run, and save agents](docs/guides/saving-agents.md) and the [v3 guide](docs/guides/v3-preview.md).
 
 ## Quick Start
 
 Start with the `Agent` builder: create a client with app credentials, pass it to `NewAgent(client, ...)` (required; `nil` panics), choose your ASR, LLM, and TTS providers, then start a session. Omit vendor API keys for supported Agora-managed global models, or provide keys when you want BYOK.
-Set Agora interaction language with `TurnDetectionConfig.Language`; the explicit interaction language takes precedence. The Platform adapter otherwise promotes vendor language to `pipeline.asr.language`, and defaults Ares to `en-US`; legacy session serialization retains its original shape.
+Set Agora interaction language with `TurnDetectionConfig.Language`; the explicit interaction language takes precedence. Otherwise the SDK uses the speech recognition vendor's language, and Ares defaults to `en-US`.
 
 ```go
 package main
@@ -50,10 +46,10 @@ import (
     "os"
     "time"
 
-    Agora "github.com/AgoraIO/agora-agents-go/v2"
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit"
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-    "github.com/AgoraIO/agora-agents-go/v2/option"
+    Agora "github.com/AgoraIO/agora-agents-go/v3"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+    "github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 const (
@@ -83,7 +79,8 @@ func startConversation(ctx context.Context) (string, error) {
     if err != nil {
         return "", err
     }
-    expiresIn, err := agentkit.ExpiresInHours(1)
+    // The UID your end user joins the channel with. The agent listens to this user only.
+    userUID, err := requireEnv("AGORA_USER_UID")
     if err != nil {
         return "", err
     }
@@ -118,10 +115,10 @@ func startConversation(ctx context.Context) (string, error) {
         Params: map[string]interface{}{
             "max_tokens": 1024,
             "temperature": 0.7,
-            "top_p": 0.95,
+            "top_p": 0.9,
         },
     })).WithTts(vendors.NewMiniMaxTTS(vendors.MiniMaxTTSOptions{
-        Model:   "speech_2_6_turbo",
+        Model:   "speech-2.6-turbo",
         VoiceID: "English_captivating_female1",
     }))
 
@@ -129,9 +126,8 @@ func startConversation(ctx context.Context) (string, error) {
         Name:        fmt.Sprintf("conversation-%d", time.Now().UnixMilli()),
         Channel:     fmt.Sprintf("demo-channel-%d", time.Now().UnixMilli()),
         AgentUID:    "123456",
-        RemoteUIDs:  []string{"*"},
+        RemoteUIDs:  []string{userUID},
         IdleTimeout: intPtr(30),
-        ExpiresIn:   expiresIn,
         Debug:       false,
     })
 
@@ -153,38 +149,7 @@ func main() {
 
 ### Regional agent builders
 
-`Area` on `AgoraClient` controls regional API routing. Vendor constructors live in `agentkit/vendors` (global/default) and `agentkit/cn/vendors` (mainland China). The Quick Start above uses the global (`option.AreaUS`) pattern. See `[docs/guides/regional-routing.md](./docs/guides/regional-routing.md)` for routing and package layout.
-
-## AI Studio pipeline IDs
-
-Use `WithPipelineID` when you want a published AI Studio pipeline to provide the base agent configuration:
-
-```go
-agent := agentkit.NewAgent(client,
-    agentkit.WithPipelineID("studio-pipeline-id"),
-)
-
-session := agent.CreateSession(agentkit.CreateSessionOptions{
-    Name:        fmt.Sprintf("conversation-%d", time.Now().UnixMilli()),
-    Channel:     fmt.Sprintf("demo-channel-%d", time.Now().UnixMilli()),
-    AgentUID:   "1",
-    RemoteUIDs: []string{"100"},
-})
-```
-
-You can override it per session:
-
-```go
-session := agent.CreateSession(agentkit.CreateSessionOptions{
-    Name:        fmt.Sprintf("conversation-%d", time.Now().UnixMilli()),
-    Channel:     fmt.Sprintf("demo-channel-%d", time.Now().UnixMilli()),
-    AgentUID:   "1",
-    RemoteUIDs: []string{"100"},
-    PipelineID: "session-pipeline-id",
-})
-```
-
-AgentKit sends the resolved value as the top-level `/join` field `pipeline_id`, not inside `properties`. Explicit Agent config such as `WithLlm`, `WithTts`, `WithStt`, `WithMllm`, and advanced features may send `properties` fields that override the saved pipeline settings.
+US, EU and AP clients use `https://agents.api.agora.io`. The v3 API isn't available in mainland China yet, so use SDK v2.21 for the CN region. Vendor constructors live in `agentkit/vendors` (global/default) and `agentkit/cn/vendors` (mainland China). The Quick Start above uses the global (`option.AreaUS`) pattern. See [Regional Routing](./docs/guides/regional-routing.md) for routing and package layout.
 
 ### BYOK version
 
@@ -207,13 +172,13 @@ agent := agentkit.NewAgent(client, agentkit.WithTurnDetectionConfig(&agentkit.Tu
 })).WithTts(vendors.NewMiniMaxTTS(vendors.MiniMaxTTSOptions{
     Key:     os.Getenv("MINIMAX_API_KEY"),
     GroupID: os.Getenv("MINIMAX_GROUP_ID"),
-    Model:   "speech_2_6_turbo",
+    Model:   "speech-2.6-turbo",
     VoiceID: "English_captivating_female1",
     URL:     "wss://api-uw.minimax.io/ws/v1/t2a_v2",
 }))
 ```
 
-Migrating from `github.com/AgoraIO-Conversational-AI/agent-server-sdk-go`? Update your module path and imports to `github.com/AgoraIO/agora-agents-go/v2` — see the [v2.0.0 changelog](./changelog.md#v200--2026-05-21) or [installation guide](./docs/getting-started/installation.md#migrating-from-a-previous-module-path).
+Migrating from `github.com/AgoraIO-Conversational-AI/agent-server-sdk-go`? Update your module path and imports to `github.com/AgoraIO/agora-agents-go/v3` — see the [v2.0.0 changelog](./changelog.md#v200--2026-05-21) or [installation guide](./docs/getting-started/installation.md#migrating-from-a-previous-module-path).
 
 ## BYOK
 
@@ -223,7 +188,7 @@ If you want to bring your own vendor credentials instead of using Agora-managed 
 
 ## MLLM (Realtime / Multimodal)
 
-Saved agents and ephemeral sessions support cascaded and BYOK realtime pipelines. Gemini 4 Live and Gemini Live Translate require preview access and RTC.
+Saved agents and ephemeral sessions support cascaded and realtime pipelines. Gemini 4 Live and Gemini Live Translate require preview access and RTC.
 
 Use `WithMllm()` for OpenAI Realtime, Gemini Live, Vertex AI, or xAI Grok. No STT, LLM, or TTS vendor is needed when MLLM mode is enabled.
 
@@ -244,7 +209,9 @@ geminiAgent := agentkit.NewAgent(client).WithGreeting("Hello! Ready to chat.").W
 }))
 ```
 
-Use `models/gemini-3.8-live` without `ThinkingLevel` for the lower-latency model. Gemini sessions use the preview gateway and `agora-feature: gemini-live`; the Google key is sent as `mllm.api_key`. See the [Preview Endpoint guide](./docs/guides/preview-endpoint.md).
+Use `models/gemini-3.8-live` without `ThinkingLevel` for the lower-latency model.
+
+Rime Prism, Soniox Omnio, Gemini Live Duplex, Fish Audio Realtime-1 Mini and other early access providers work in ephemeral sessions with no extra configuration. See [Early Access Providers](./docs/guides/preview-endpoint.md).
 
 See the [MLLM Flow guide](./docs/guides/mllm-flow.md) for full examples with Gemini Live, Vertex AI, and xAI Grok.
 
@@ -267,7 +234,7 @@ See the [Avatar Integration guide](./docs/guides/avatars.md) for sample-rate req
 - [Regional Routing](./docs/guides/regional-routing.md)
 - [MLLM Flow](./docs/guides/mllm-flow.md)
 - [Low-Level API](./docs/guides/low-level-api.md)
-- [Conversational AI v3 preview](./docs/guides/v3-preview.md)
+- [Conversational AI v3](./docs/guides/v3-preview.md)
 
 ## Reference
 

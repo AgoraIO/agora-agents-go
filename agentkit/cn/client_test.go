@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	"github.com/AgoraIO-Community/go-tokenbuilder/accesstoken2"
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 type clientAuthTransport func(*http.Request) (*http.Response, error)
@@ -60,11 +60,12 @@ func TestCNClientAuthenticationParity(t *testing.T) {
 				}
 				return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"data":{"list":[],"count":0},"has_more":false}`))}, nil
 			})}
+			tc.opts.V3 = &agentkit.V3Options{BaseURL: "https://gateway.example.test"}
 			client := NewAgoraClient(tc.opts)
 			if client.AuthMode != tc.mode || client.AppCertificate() != certificate || client.Area != option.AreaCN {
 				t.Fatal("client options not forwarded")
 			}
-			if _, err := client.Sessions.List(context.Background(), v3.SessionListOptions{}); err != nil {
+			if _, err := client.Sessions.List(context.Background(), platform.SessionListOptions{}); err != nil {
 				t.Fatal(err)
 			}
 			if calls != 1 {

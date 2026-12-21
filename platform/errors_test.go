@@ -1,4 +1,4 @@
-package v3
+package platform
 
 import (
 	"context"
@@ -12,14 +12,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AgoraIO/agora-agents-go/v2/core"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v3/core"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 var allCategories = []error{ErrValidation, ErrConfiguration, ErrConnection, ErrAPI}
 
 // assertCategory checks that err belongs to exactly one top-level category,
-// is a v3.Error, and keeps the "v3: " / "agentkit: " message style.
+// is a platform.Error, and keeps the "v3: " / "agentkit: " message style.
 func assertCategory(t *testing.T, err, want error) {
 	t.Helper()
 	if err == nil {
@@ -32,7 +32,7 @@ func assertCategory(t *testing.T, err, want error) {
 	}
 	var base Error
 	if !errors.As(err, &base) {
-		t.Fatalf("%T does not implement v3.Error", err)
+		t.Fatalf("%T does not implement platform.Error", err)
 	}
 	if !strings.HasPrefix(err.Error(), "v3: ") {
 		t.Fatalf("message lost v3 prefix: %q", err.Error())

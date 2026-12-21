@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -111,6 +111,6 @@ func TestGeminiASRUsesProductionRouting(t *testing.T) {
 
 	require.NoError(t, err)
 	require.NotNil(t, httpClient.lastRequest)
-	assert.False(t, strings.HasPrefix(httpClient.lastRequest.URL.String(), PreviewAPIBaseURL))
+	assert.True(t, strings.HasPrefix(httpClient.lastRequest.URL.String(), "https://agents.api.agora.io/v1/projects/"))
 	assert.Empty(t, httpClient.lastRequest.Header.Get(PreviewFeatureHeader))
 }

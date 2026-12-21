@@ -1,4 +1,4 @@
-package v3
+package platform
 
 import (
 	"encoding/json"
@@ -103,9 +103,9 @@ func TestHandwrittenResourcesMatchOpenAPISnapshot(t *testing.T) {
 		}
 	}
 	if operations != 36 {
-		t.Fatalf("snapshot declares %d operations, want the 36 GA operations", operations)
+		t.Fatalf("snapshot declares %d operations, want 36", operations)
 	}
-	// Verify Clause GA session lifecycle & action contracts.
+	// Verify the session lifecycle & action contracts.
 	var listSessionsOp struct {
 		Parameters []map[string]any `json:"parameters"`
 	}

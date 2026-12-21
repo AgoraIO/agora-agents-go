@@ -1,4 +1,4 @@
-package v3
+package platform
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 func TestSessionStartEphemeralAndStopContracts(t *testing.T) {
@@ -71,7 +71,7 @@ func TestSessionStartEphemeralAndStopContracts(t *testing.T) {
 		t.Fatalf("start response: %#v err=%v", started, err)
 	}
 	ephemeral, err := c.Sessions.StartEphemeral(ctx, SessionStartEphemeralRequest{
-		Agent:     EphemeralAgent{Instructions: strPtr("say hello"), Pipeline: &Pipeline{Mode: "cascaded"}},
+		Agent:     EphemeralAgent{Instructions: strPtr("say hello"), Pipeline: &Pipeline{Mode: "cascaded", LLM: managedStage("openai"), TTS: managedStage("minimax")}},
 		Labels:    map[string]string{"owner": "support"},
 		Transport: transport,
 	})
@@ -319,7 +319,7 @@ func TestSemanticStartOfSpeechFieldsReachTheWire(t *testing.T) {
 		}
 		return reply(201, `{"agent_session_id":"s1","status":"STARTING","create_ts":1}`, nil), nil
 	})))
-	pipeline := &Pipeline{Mode: "cascaded", TurnDetection: turnDetection}
+	pipeline := &Pipeline{Mode: "cascaded", LLM: managedStage("openai"), TTS: managedStage("minimax"), TurnDetection: turnDetection}
 	if _, err := c.Agents.Create(context.Background(), AgentCreate{AgentName: "Semantic", Pipeline: pipeline}); err != nil {
 		t.Fatal(err)
 	}
@@ -736,5 +736,37 @@ func TestMLLMVendorIsExtensibleString(t *testing.T) {
 	}
 	if calls != 2 {
 		t.Fatalf("expected 2 HTTP calls, got %d", calls)
+	}
+}
+
+func managedStage(vendor string) map[string]any {
+	return map[string]any{"vendor": vendor, "credential": map[string]any{"mode": "managed"}}
+}
+
+func TestCascadedPipelineRequiresLLMAndTTS(t *testing.T) {
+	calls := 0
+	c := NewClient("app", option.WithToken("t"), option.WithHTTPClient(httpFunc(func(*http.Request) (*http.Response, error) {
+		calls++
+		return reply(200, `{"agent_id":"a1"}`, http.Header{"ETag": {`"1"`}}), nil
+	})))
+	ctx := context.Background()
+	for missing, p := range map[string]*Pipeline{
+		"llm": {Mode: "cascaded", TTS: managedStage("minimax")},
+		"tts": {Mode: "cascaded", LLM: managedStage("openai")},
+	} {
+		_, createErr := c.Agents.Create(ctx, AgentCreate{AgentName: "a", Pipeline: p})
+		_, startErr := c.Sessions.StartEphemeral(ctx, SessionStartEphemeralRequest{Agent: EphemeralAgent{Pipeline: p}, Transport: SessionTransport{Type: "rtc", Channel: "room", SubscribeUIDs: []string{"1"}}})
+		for _, err := range []error{createErr, startErr} {
+			if !errors.Is(err, ErrValidation) || !strings.Contains(err.Error(), "required "+missing+" stage") {
+				t.Errorf("missing %s: %v", missing, err)
+			}
+		}
+	}
+	if calls != 0 {
+		t.Fatalf("invalid pipelines reached the API: %d", calls)
+	}
+	// An update sends only what changes.
+	if _, err := c.Agents.Update(ctx, "a1", `"1"`, AgentPatch{"pipeline": map[string]any{"mode": "cascaded", "tts": map[string]any{"params": map[string]any{"speed": 1}}}}); err != nil || calls != 1 {
+		t.Fatalf("partial update: %v calls=%d", err, calls)
 	}
 }

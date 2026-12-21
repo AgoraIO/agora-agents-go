@@ -1,4 +1,4 @@
-package v3
+package platform
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 // GO-23: the GCM2 RTC encryption modes must be accepted and serialized with

@@ -6,12 +6,12 @@ import (
 	"slices"
 	"strconv"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	basecore "github.com/AgoraIO/agora-agents-go/v2/core"
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	basecore "github.com/AgoraIO/agora-agents-go/v3/core"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
-type VariableDefinition = v3.VariableDefinition
+type VariableDefinition = platform.VariableDefinition
 
 type SampleRate int
 
@@ -59,7 +59,7 @@ type BaseAgent struct {
 	PipelineID               string
 	Instructions             string
 	InstructionsSet          bool
-	Messages                 []v3.Message
+	Messages                 []platform.Message
 	Greeting                 string
 	LLM                      map[string]interface{}
 	TTS                      map[string]interface{}
@@ -70,7 +70,7 @@ type BaseAgent struct {
 	AvatarRequiredSampleRate *SampleRate
 	Silence                  *SilenceConfig
 	TurnDetection            *TurnDetectionConfig
-	RealtimeTurnDetection    *v3.RealtimeTurnDetection
+	RealtimeTurnDetection    *platform.RealtimeTurnDetection
 	GreetingOptions          GreetingOptions
 	Sal                      *SalConfig
 	FillerWords              *FillerWordsConfig
@@ -123,7 +123,7 @@ func WithPipelineID(pipelineID string) AgentOption {
 	}
 }
 
-func WithMessages(messages []v3.Message) AgentOption {
+func WithMessages(messages []platform.Message) AgentOption {
 	snapshot := slices.Clone(messages)
 	return func(a *BaseAgent) { a.Messages = snapshot }
 }
@@ -169,14 +169,14 @@ func WithTurnDetectionConfig(td *TurnDetectionConfig) AgentOption {
 	}
 }
 
-func WithRealtimeTurnDetection(td *v3.RealtimeTurnDetection) AgentOption {
+func WithRealtimeTurnDetection(td *platform.RealtimeTurnDetection) AgentOption {
 	copied := cloneRealtimeTurnDetection(td)
 	return func(a *BaseAgent) {
 		a.RealtimeTurnDetection = cloneRealtimeTurnDetection(copied)
 	}
 }
 
-func cloneRealtimeTurnDetection(td *v3.RealtimeTurnDetection) *v3.RealtimeTurnDetection {
+func cloneRealtimeTurnDetection(td *platform.RealtimeTurnDetection) *platform.RealtimeTurnDetection {
 	if td == nil {
 		return nil
 	}

@@ -3,7 +3,7 @@
 package Agora
 
 import (
-	internal "github.com/AgoraIO/agora-agents-go/v2/internal"
+	internal "github.com/AgoraIO/agora-agents-go/v3/internal"
 )
 
 var ErrorCodes internal.ErrorCodes = internal.ErrorCodes{}

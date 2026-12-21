@@ -6,12 +6,12 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/AgoraIO/agora-agents-go/v2/option"
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 func TestAgentSessionHistoryDelegatesToV3(t *testing.T) {
-	const sessionPath = "/conversational-ai/v1/projects/app/sessions/run"
+	const sessionPath = "/v1/projects/app/sessions/run"
 	var calls []string
 	historyCode, historyBody := 200, `{"agent_session_id":"run","status":"running","start_ts":1737111452,"items":[{"role":"user","content":"Is my order ready?","turn_id":1,"audio_processing_delay_ms":38},{"role":"assistant","content":"Let me check.","turn_id":1}]}`
 	client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
@@ -37,10 +37,10 @@ func TestAgentSessionHistoryDelegatesToV3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if history.AgentSessionID != "run" || history.Status != v3.SessionStatusRunning || history.StartTS == nil || *history.StartTS != 1737111452 || len(history.Items) != 2 {
+	if history.AgentSessionID != "run" || history.Status != platform.SessionStatusRunning || history.StartTS == nil || *history.StartTS != 1737111452 || len(history.Items) != 2 {
 		t.Fatalf("history: %+v", history)
 	}
-	if user := history.Items[0]; user.Role != v3.HistoryRoleUser || user.AudioProcessingDelayMs == nil || *user.AudioProcessingDelayMs != 38 {
+	if user := history.Items[0]; user.Role != platform.HistoryRoleUser || user.AudioProcessingDelayMs == nil || *user.AudioProcessingDelayMs != 38 {
 		t.Fatalf("user item: %+v", user)
 	}
 	if len(calls) != 2 || calls[1] != "GET "+sessionPath+"/history" {
@@ -58,7 +58,7 @@ func TestAgentSessionHistoryDelegatesToV3(t *testing.T) {
 	} {
 		historyCode, historyBody = tc.code, `{"reason":"`+tc.reason+`","detail":"unavailable"}`
 		got, err := session.History(ctx)
-		var api *v3.APIError
+		var api *platform.APIError
 		if got != nil || !errors.As(err, &api) || api.StatusCode != tc.code || api.Reason != tc.reason || api.Detail != "unavailable" {
 			t.Fatalf("%s: %v, %v", tc.reason, got, err)
 		}
@@ -76,15 +76,15 @@ func TestAgentSessionHistoryGuards(t *testing.T) {
 	})})
 	ctx := context.Background()
 	notStarted := (&SavedAgent{ID: "saved", client: client}).CreateSession(CreateSessionOptions{Channel: "room", AgentUID: "1", RemoteUIDs: []string{"2"}})
-	if _, err := notStarted.History(ctx); !errors.Is(err, v3.ErrValidation) {
+	if _, err := notStarted.History(ctx); !errors.Is(err, platform.ErrValidation) {
 		t.Fatalf("not-started History() = %v, want validation error", err)
 	}
 	legacy := &AgentSession{backend: sessionBackendV2, agentID: "legacy"}
-	if _, err := legacy.History(ctx); !errors.Is(err, v3.ErrValidation) {
+	if _, err := legacy.History(ctx); !errors.Is(err, platform.ErrValidation) {
 		t.Fatalf("v2 History() = %v, want validation error", err)
 	}
 	missingClient := &AgentSession{backend: sessionBackendRetrieved, agentID: "run", status: StatusRunning}
-	if _, err := missingClient.History(ctx); !errors.Is(err, v3.ErrConfiguration) {
+	if _, err := missingClient.History(ctx); !errors.Is(err, platform.ErrConfiguration) {
 		t.Fatalf("missing client History() = %v, want configuration error", err)
 	}
 	if calls != 0 {

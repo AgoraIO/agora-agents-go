@@ -1,4 +1,4 @@
-package v3
+package platform
 
 import (
 	"bytes"
@@ -15,13 +15,30 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/AgoraIO/agora-agents-go/v2/core"
-	"github.com/AgoraIO/agora-agents-go/v2/internal"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v3/core"
+	"github.com/AgoraIO/agora-agents-go/v3/internal"
+	"github.com/AgoraIO/agora-agents-go/v3/internal/preview"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
-const defaultHost = "https://preview.ai.agora.io"
-const apiVersionPath = "/conversational-ai/v1/projects/"
+// Default v3 hosts by region. An empty host means that v3 isn't available there.
+var regionHosts = struct{ global, cn string }{
+	global: "https://agents.api.agora.io",
+	cn:     "",
+}
+
+func defaultHost(area core.Area) string {
+	if area == core.AreaCN {
+		return regionHosts.cn
+	}
+	return regionHosts.global
+}
+
+// The production host serves the API at the root. Other gateways add a prefix.
+const (
+	productionPath = "/v1/projects/"
+	gatewayPath    = "/conversational-ai/v1/projects/"
+)
 
 type Client struct {
 	Agents    *AgentsClient
@@ -54,35 +71,53 @@ func (t *transport) forLatestRead() *transport {
 }
 
 // ResolveBaseURL returns the v3 API origin to use: explicit when it is nonblank,
-// otherwise AGORA_AGENTS_V3_BASE_URL when it is nonblank, otherwise the public
-// preview origin. Surrounding whitespace is ignored, so a blank value (for
+// otherwise AGORA_AGENTS_V3_BASE_URL when it is nonblank, otherwise the
+// global production origin. Surrounding whitespace is ignored, so a blank value (for
 // example `AGORA_AGENTS_V3_BASE_URL=` in a .env file) means "unset".
 func ResolveBaseURL(explicit string) string {
+	return resolveBaseURL(explicit, core.AreaUnknown)
+}
+
+// resolveBaseURL returns "" when nothing is configured and the area has no v3 host.
+func resolveBaseURL(explicit string, area core.Area) string {
 	if value := strings.TrimSpace(explicit); value != "" {
 		return value
 	}
 	if value := strings.TrimSpace(os.Getenv("AGORA_AGENTS_V3_BASE_URL")); value != "" {
 		return value
 	}
-	return defaultHost
+	return defaultHost(area)
+}
+
+func isProductionHost(hostname string) bool {
+	for _, host := range []string{regionHosts.global, regionHosts.cn} {
+		if host != "" && strings.TrimPrefix(host, "https://") == hostname {
+			return true
+		}
+	}
+	return false
 }
 
 // NewClient takes the project App ID and standard SDK request options.
 // Base URL overrides are origins; the v3 project path is appended by this client.
+// Without one, option.WithArea selects the host. Mainland China has none yet, so
+// every operation returns a ConfigurationError there.
 func NewClient(appID string, opts ...option.RequestOption) *Client {
 	o := core.NewRequestOptions(opts...)
 	if raw, ok := strings.CutPrefix(o.Authorization, "agora token="); ok && raw != "" && !strings.HasPrefix(raw, `"`) {
 		o.Authorization = `agora token="` + raw + `"`
 	}
-	base := strings.TrimRight(ResolveBaseURL(o.BaseURL), "/")
+	base := strings.TrimRight(resolveBaseURL(o.ExplicitBaseURL, o.Area), "/")
 	parsedBase, parseErr := url.Parse(base)
 	var originErr error
-	if parseErr != nil || parsedBase == nil || (parsedBase.Scheme != "http" && parsedBase.Scheme != "https") || parsedBase.Host == "" || (parsedBase.Path != "" && parsedBase.Path != "/") || parsedBase.RawQuery != "" || parsedBase.ForceQuery || parsedBase.Fragment != "" || strings.Contains(base, "#") || parsedBase.User != nil {
+	if base == "" {
+		originErr = &ConfigurationError{Message: "The v3 API isn't available in mainland China yet. Use SDK v2.21 for the CN region, or set a v3 base URL."}
+	} else if parseErr != nil || parsedBase == nil || (parsedBase.Scheme != "http" && parsedBase.Scheme != "https") || parsedBase.Host == "" || (parsedBase.Path != "" && parsedBase.Path != "/") || parsedBase.RawQuery != "" || parsedBase.ForceQuery || parsedBase.Fragment != "" || strings.Contains(base, "#") || parsedBase.User != nil {
 		originErr = &ConfigurationError{Message: "v3: base URL must be an http(s) origin without credentials, path, query, or fragment"}
 	}
-	versionPath := apiVersionPath
-	if parsedBase != nil && (parsedBase.Hostname() == "agents.api.agora.io" || parsedBase.Hostname() == "jp.agents.api.agora.io") {
-		versionPath = "/v1/projects/"
+	versionPath := gatewayPath
+	if parsedBase != nil && isProductionHost(parsedBase.Hostname()) {
+		versionPath = productionPath
 	}
 	t := &transport{versionPath: versionPath, appID: appID, baseURL: base, originErr: originErr, options: o, caller: internal.NewCaller(&internal.CallerParams{Client: o.HTTPClient, MaxAttempts: o.MaxAttempts})}
 	return &Client{Agents: &AgentsClient{t}, Secrets: &SecretsClient{t}, Numbers: &NumbersClient{t}, Sessions: &SessionsClient{t}, Campaigns: &CampaignsClient{t}, shared: t}
@@ -167,6 +202,9 @@ func (t *transport) call(ctx context.Context, method, path string, query url.Val
 		if strings.HasPrefix(lower, "x-studio-") || lower == "x-consumer-username" {
 			return Response[any]{}, invalidf("v3: internal header %q is not supported", name)
 		}
+	}
+	if request, ok := body.(SessionStartEphemeralRequest); ok {
+		preview.SetHeader(base, request.Agent.Pipeline)
 	}
 	if body != nil {
 		base.Set("Content-Type", "application/json")
@@ -832,7 +870,9 @@ func (c *SessionsClient) Start(ctx context.Context, body SessionStartRequest, op
 	return response(r, out), nil
 }
 
-// StartEphemeral creates a running session from an inline, unsaved agent.
+// StartEphemeral creates a running session from an inline, unsaved agent. If the
+// pipeline uses an early access provider, the request includes its agora-feature
+// header.
 func (c *SessionsClient) StartEphemeral(ctx context.Context, body SessionStartEphemeralRequest, opts ...SessionWriteOptions) (*Response[Session], error) {
 	if err := validateCreatePipeline(body.Agent.Pipeline, false); err != nil {
 		return nil, err
@@ -1270,10 +1310,10 @@ func validatePreviewPipeline(value any) error {
 	if raw, ok := pipeline["mode"]; ok && string(raw) != "null" {
 		var mode string
 		if err := json.Unmarshal(raw, &mode); err != nil {
-			return &ValidationError{Message: "v3: preview pipeline mode must be a string", Err: err}
+			return &ValidationError{Message: "v3: pipeline mode must be a string", Err: err}
 		}
 		if mode != "cascaded" && mode != "realtime" {
-			return invalid("v3: preview pipeline mode must be cascaded or realtime")
+			return invalid("v3: pipeline mode must be cascaded or realtime")
 		}
 	}
 	return nil
@@ -1292,6 +1332,14 @@ func validateCreatePipeline(p *Pipeline, saved bool) error {
 	if p.Mode == "cascaded" {
 		if p.MLLM != nil {
 			return invalid("v3: cascaded pipeline cannot include mllm")
+		}
+		for _, stage := range []struct {
+			name   string
+			config map[string]any
+		}{{"llm", p.LLM}, {"tts", p.TTS}} {
+			if len(stage.config) == 0 {
+				return invalidf("v3: cascaded pipeline is missing the required %s stage", stage.name)
+			}
 		}
 		if p.TurnDetection != nil {
 			if tdType, ok := p.TurnDetection["type"].(string); ok && tdType != "" {

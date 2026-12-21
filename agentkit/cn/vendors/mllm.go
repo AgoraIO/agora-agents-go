@@ -1,6 +1,6 @@
 package vendors
 
-import Agora "github.com/AgoraIO/agora-agents-go/v2"
+import Agora "github.com/AgoraIO/agora-agents-go/v3"
 
 // QwenOmniOptions configures the mainland China Qwen Omni Realtime MLLM provider.
 type QwenOmniOptions struct {

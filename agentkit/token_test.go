@@ -10,10 +10,9 @@ import (
 	"time"
 
 	"github.com/AgoraIO-Community/go-tokenbuilder/accesstoken2"
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 func assertConvoAIToken(t *testing.T, value, appID, certificate, channel, account string, tokenTTL, privilegeTTL uint32) {
@@ -92,7 +91,7 @@ func TestPlatformSessionAuthorizationContainsConvoAIService(t *testing.T) {
 		}
 		token := strings.TrimSuffix(strings.TrimPrefix(auth, `agora token="`), `"`)
 		if r.Method == http.MethodPost && !strings.HasSuffix(r.URL.Path, ":stop") {
-			var body v3.SessionStartRequest
+			var body platform.SessionStartRequest
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Transport.Token != token {
 				t.Fatal("expected the combined token")
 			}
@@ -106,7 +105,7 @@ func TestPlatformSessionAuthorizationContainsConvoAIService(t *testing.T) {
 		return v3Reply(200, `{"agent_session_id":"session","status":"RUNNING"}`, ""), nil
 	})})
 	ctx := context.Background()
-	if _, err := client.Sessions.List(ctx, v3.SessionListOptions{}); err != nil {
+	if _, err := client.Sessions.List(ctx, platform.SessionListOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	saved := (&SavedAgent{ID: "saved", client: client}).CreateSession(CreateSessionOptions{Channel: "room", AgentUID: "1", RemoteUIDs: []string{"2"}})
@@ -122,7 +121,7 @@ func TestPlatformSessionAuthorizationContainsConvoAIService(t *testing.T) {
 	if err := saved.Stop(ctx); err != nil {
 		t.Fatal(err)
 	}
-	config := NewAgent(client).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{Model: "gpt-5.6-luna"}))
+	config := NewAgent(client).WithLlm(managedLLM()).WithTts(managedTTS())
 	if _, err := config.CreateSession(CreateSessionOptions{Channel: "room", AgentUID: "1", RemoteUIDs: []string{"2"}}).Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +139,7 @@ func TestPlatformPrebuiltAuthorizationIsPreserved(t *testing.T) {
 		}
 		return v3Reply(200, `{"data":{"list":[],"count":0},"has_more":false}`, ""), nil
 	})})
-	if _, err := client.Sessions.List(context.Background(), v3.SessionListOptions{}); err != nil {
+	if _, err := client.Sessions.List(context.Background(), platform.SessionListOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if requests != 1 {
@@ -174,7 +173,7 @@ func TestStringUIDAgentTransportTokenIncludesRTM(t *testing.T) {
 		transportToken = body.Transport.Token
 		return v3Reply(200, `{"agent_session_id":"session","status":"RUNNING"}`, ""), nil
 	})})
-	config := NewAgent(client).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{Model: "gpt-5.6-luna"}))
+	config := NewAgent(client).WithLlm(managedLLM()).WithTts(managedTTS())
 	if _, err := config.CreateSession(CreateSessionOptions{Channel: "room", AgentUID: "agent-a", RemoteUIDs: []string{"user-b"}}).Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
