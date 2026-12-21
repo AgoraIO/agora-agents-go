@@ -76,7 +76,7 @@ func TestMainlandChinaTTSCredentialsReachTheAPI(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var pipelines []map[string]any
-			client := NewAgoraClient(AgoraClientOptions{Area: option.AreaCN, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
+			client := NewAgoraClient(AgoraClientOptions{Area: option.AreaCN, V3: &V3Options{BaseURL: "https://gateway.example.test"}, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
 				var body struct {
 					Pipeline map[string]any
 					Agent    struct{ Pipeline map[string]any }

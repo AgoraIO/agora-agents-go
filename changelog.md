@@ -17,7 +17,8 @@ The SDK now uses the Conversational AI v3 API, with saved agents, secrets, phone
 - **`AgoraClient` fields:** `Agents` is now the saved-agent client. `AgentManagement`, `Telephony`, `PhoneNumbers`, `AgentsClient()` and `AgentManagementClient()` are removed.
 - **Phone calls:** `Telephony` calls → `Agent.Call` or `SavedAgent.Call`, then `Start` and `Stop`.
 - **Phone numbers:** `PhoneNumbers` → `Numbers`, plus `SavedAgent.AssignNumber`.
-- **Host:** regional `api-*.agora.io` hosts → `https://agents.api.agora.io`. `Area` no longer changes the host for AgentKit. Use `AgoraClientOptions.V3.BaseURL` to override it.
+- **Host:** regional `api-*.agora.io` hosts → `https://agents.api.agora.io`. US, EU and AP all use this host. Use `AgoraClientOptions.V3.BaseURL` to override it.
+- **Mainland China:** clients with `AreaCN`, including `agentkit/cn`, return a configuration error for every request unless you set a v3 base URL. The v3 API isn't available there yet, so use v2.21 for the CN region.
 - **Credentials:** calls, numbers and campaigns now need `CustomerID` and `CustomerSecret`. App credentials and tokens still work for RTC sessions.
 
 **Sessions**
@@ -75,6 +76,7 @@ The SDK now uses the Conversational AI v3 API, with saved agents, secrets, phone
 - **Session recovery:** `GetAgentSession` returns a handle for a session ID, for example after a restart.
 - **Session options:** `MaxDuration`, `GracefulStop`, `DataPolicy`, `Values` and `IdempotencyKey`.
 - **Realtime turn detection:** `WithRealtimeTurnDetection`.
+- **Default area:** `AgoraClientOptions.Area` is optional and defaults to `AreaUS`. Leaving it out used to panic.
 - **Vendor options:** API keys for Amazon Bedrock and Vertex AI, voice and audio settings for MiniMax TTS, and `MaxHistory` and headers on realtime vendors that support them.
 - **OpenAPI contract:** the repository includes `openapi.json` and `openapi.yaml` for the v3 API.
 - An MIT license.

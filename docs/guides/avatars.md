@@ -8,7 +8,7 @@ description: Add visual avatars to your agent with token handling and sample rat
 
 Avatars provide a visual representation of your AI agent. The SDK supports LiveAvatar, Generic Avatar, Anam, Akool, deprecated HeyGen integrations, and the CN-only SenseTime and Spatius avatar integrations. Avatar sessions currently require the cascading ASR/LLM/TTS pipeline; MLLM sessions do not support avatars. Vendors that publish an Agora video stream use a separate avatar UID and token from the voice agent.
 
-For mainland China integrations, use `agentkit/cn` with `NewSensetimeAvatar` or `NewSpatiusAvatar` from `agentkit/cn/vendors`. See [CN AgentKit](./cn-agentkit.md) for routing details.
+The v3 API isn't available in mainland China yet, so use SDK v2.21 there. For the CN facade, use `agentkit/cn` with `NewSensetimeAvatar` or `NewSpatiusAvatar` from `agentkit/cn/vendors`. See [CN AgentKit](./cn-agentkit.md) for routing details.
 
 ## Agent Token vs Avatar Token
 

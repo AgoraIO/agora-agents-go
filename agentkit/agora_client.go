@@ -25,7 +25,9 @@ const (
 
 // AgoraClientOptions contains configuration for creating an AgoraClient.
 type AgoraClientOptions struct {
-	// Area is the geographic region for the client (US, EU, AP, CN).
+	// Area is the region of the client. US, EU, AP and an unset area use the
+	// global v3 host. The v3 API isn't available in mainland China yet, so with
+	// CN every request fails unless V3.BaseURL is set. Defaults to US.
 	Area option.Area
 	// AppID is the Agora App ID, used as the path parameter and for token generation.
 	AppID string
@@ -97,6 +99,9 @@ func (c *AgoraClient) HTTPClient() core.HTTPClient {
 //	    Token:          "your-raw-token",
 //	})
 func NewAgoraClient(opts AgoraClientOptions) *AgoraClient {
+	if opts.Area == option.AreaUnknown {
+		opts.Area = option.AreaUS
+	}
 	reqOpts := []option.RequestOption{option.WithArea(opts.Area)}
 	if opts.HTTPClient != nil {
 		reqOpts = append(reqOpts, option.WithHTTPClient(opts.HTTPClient))
@@ -133,9 +138,8 @@ func NewAgoraClient(opts AgoraClientOptions) *AgoraClient {
 	if opts.V3 != nil {
 		explicitV3BaseURL = opts.V3.BaseURL
 	}
-	// Area options set the legacy v2 gateway URL, so always pass the v3 origin
-	// explicitly: the configured value, the environment override, or the default.
-	v3Opts = append(v3Opts, option.WithBaseURL(platform.ResolveBaseURL(explicitV3BaseURL)))
+	// A blank value falls back to the environment override, then to the area's host.
+	v3Opts = append(v3Opts, option.WithBaseURL(explicitV3BaseURL))
 	v3Client := platform.NewClient(opts.AppID, v3Opts...)
 	return &AgoraClient{
 		Area:           opts.Area,
