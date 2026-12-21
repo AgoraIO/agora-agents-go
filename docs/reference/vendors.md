@@ -8,13 +8,13 @@ description: Complete API reference for all vendor constructors and configuratio
 
 Package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`
 
-This reference describes the default/global vendor package. Mainland China vendor constructors live under `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors`.
+This reference describes the default/global vendor package. CN vendor constructors live under `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors`.
 
 ## Newer providers
 
 The cascaded pipeline supports separate speech recognition, language model and speech synthesis stages. Provider availability depends on the project and region.
 
-| Stage | Global | Mainland China |
+| Stage | Global | CN |
 | --- | --- | --- |
 | ASR | `ElevenLabsSTT`, `FishAudioSTT`, `SpekoSTT` | `QwenSTT`, `StepFunSTT` |
 | LLM | `SpekoLLM` through the OpenAI-compatible custom endpoint | |
@@ -22,7 +22,7 @@ The cascaded pipeline supports separate speech recognition, language model and s
 
 Gemini ASR also accepts `gemini-transcribe-live-1` and `gemini-transcribe-1`, which are transcription models in [early access](../guides/preview-endpoint.md).
 
-The v3 API isn't available in mainland China yet, so use SDK v2.21 with the mainland China vendors.
+V3 supports global regions only. If you use `option.AreaCN` or the CN vendors, stay on v2.21.
 
 Use a secret reference for each saved provider key. Speko LLM defaults to model `auto` and reasoning effort `none`. Speko TTS requires a positive sample rate. Soniox accepts speed from 0.7 through 1.3.
 
@@ -1220,7 +1220,7 @@ The following constructors live in `github.com/AgoraIO/agora-agents-go/v3/agentk
 func NewQwenOmni(opts QwenOmniOptions) *QwenOmni
 ```
 
-Panics if `APIKey`, `Model`, or `URL` is empty. Qwen Omni is a mainland China MLLM provider and emits `mllm.vendor = "qwen_omni"`. `TurnDetection` is optional and is omitted from the request when unset.
+Panics if `APIKey`, `Model`, or `URL` is empty. Qwen Omni is a CN MLLM provider and emits `mllm.vendor = "qwen_omni"`. `TurnDetection` is optional and is omitted from the request when unset.
 
 #### QwenOmniOptions
 
@@ -1245,7 +1245,7 @@ Panics if `APIKey`, `Model`, or `URL` is empty. Qwen Omni is a mainland China ML
 func NewFengmingSTT(options ...FengmingSTTOptions) *FengmingSTT
 ```
 
-Options are optional, preserving the existing `NewFengmingSTT()` call. More than one options value causes a panic. Fengming is the Agora-managed default ASR provider for the mainland China AgentKit facade.
+Options are optional, preserving the existing `NewFengmingSTT()` call. More than one options value causes a panic. Fengming is the Agora-managed default ASR provider for the CN AgentKit facade.
 
 REST `asr.language` still comes from `TurnDetectionConfig.Language`. `Keywords` is serialized at the top level as `asr.keywords`. `AdditionalParams` is copied unchanged under `asr.params`; AgentKit does not inspect, remove, or override keys in that map.
 

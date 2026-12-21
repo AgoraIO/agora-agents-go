@@ -156,7 +156,7 @@ c := client.NewClient(
 option.AreaUS      // United States (west + east)
 option.AreaEU      // Europe (west + central)
 option.AreaAP      // Asia-Pacific (southeast + northeast)
-option.AreaCN      // Chinese Mainland (east + north)
+option.AreaCN      // CN region, not available in v3 yet
 option.AreaUnknown // Default
 ```
 

@@ -1,12 +1,12 @@
 package vendors
 
-// QwenSTTOptions configures Qwen ASR for mainland China.
+// QwenSTTOptions configures Qwen ASR for the CN region.
 type QwenSTTOptions struct {
 	APIKey           string
 	AdditionalParams map[string]any
 }
 
-// QwenSTT is the mainland China Qwen ASR provider.
+// QwenSTT is the CN Qwen ASR provider.
 type QwenSTT struct {
 	options QwenSTTOptions
 }
@@ -32,13 +32,13 @@ func (q *QwenSTT) ToConfig() map[string]any {
 	return map[string]any{"vendor": "qwen", "params": params}
 }
 
-// FengmingSTTOptions configures the Agora-managed mainland China Fengming ASR provider.
+// FengmingSTTOptions configures the Agora-managed CN Fengming ASR provider.
 type FengmingSTTOptions struct {
 	Keywords         []string
 	AdditionalParams map[string]interface{}
 }
 
-// FengmingSTT is the Agora-managed mainland China ASR provider.
+// FengmingSTT is the Agora-managed CN ASR provider.
 type FengmingSTT struct {
 	options *FengmingSTTOptions
 }
@@ -84,7 +84,7 @@ type StepFunSTTOptions struct {
 	AdditionalParams map[string]interface{}
 }
 
-// StepFunSTT is the mainland China StepFun ASR provider.
+// StepFunSTT is the CN StepFun ASR provider.
 type StepFunSTT struct {
 	options StepFunSTTOptions
 }

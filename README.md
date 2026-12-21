@@ -27,6 +27,8 @@ go get github.com/AgoraIO/agora-agents-go/v2@latest
 
 See the [v2 documentation](https://github.com/AgoraIO/agora-agents-go/tree/release/v2.x).
 
+> **Global only:** v3 doesn't support `option.AreaCN` or the CN vendors yet. If you use them, stay on v2.
+
 ## Requirements
 
 - Go 1.21+

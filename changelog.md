@@ -18,7 +18,7 @@ The SDK now uses the Conversational AI v3 API, with saved agents, secrets, phone
 - **Phone calls:** `Telephony` calls → `Agent.Call` or `SavedAgent.Call`, then `Start` and `Stop`.
 - **Phone numbers:** `PhoneNumbers` → `Numbers`, plus `SavedAgent.AssignNumber`.
 - **Host:** regional `api-*.agora.io` hosts → `https://agents.api.agora.io`. US, EU and AP all use this host. Use `AgoraClientOptions.V3.BaseURL` to override it.
-- **Mainland China:** clients with `AreaCN`, including `agentkit/cn`, return a configuration error for every request unless you set a v3 base URL. The v3 API isn't available there yet, so use v2.21 for the CN region.
+- **Global regions only:** clients with `AreaCN`, including `agentkit/cn`, return a configuration error for every request unless you set a v3 base URL. V3 doesn't support that region yet, so stay on v2.21 if you use it.
 - **Credentials:** calls, numbers and campaigns now need `CustomerID` and `CustomerSecret`. App credentials and tokens still work for RTC sessions.
 
 **Sessions**

@@ -68,7 +68,7 @@ func TestHostFollowsArea(t *testing.T) {
 				hosts = nil
 				err := run()
 				if tt.host == "" {
-					if !errors.Is(err, platform.ErrConfiguration) || !strings.Contains(err.Error(), "isn't available in mainland China yet") || len(hosts) != 0 {
+					if !errors.Is(err, platform.ErrConfiguration) || !strings.Contains(err.Error(), "supports global regions only") || len(hosts) != 0 {
 						t.Fatalf("%s: err=%v hosts=%v", name, err, hosts)
 					}
 				} else if err != nil || len(hosts) != 1 || hosts[0] != tt.host {

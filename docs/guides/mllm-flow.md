@@ -6,13 +6,13 @@ description: Use multimodal models (OpenAI Realtime, Gemini Live) for real-time 
 
 # MLLM Flow (Multimodal)
 
-For v3, use OpenAI Realtime, Azure OpenAI, Gemini Live, Vertex AI, OpenAI GPT Live or xAI. Qwen Omni is for mainland China, where the v3 API isn't available yet. Rime Prism, Soniox Omnio, Gemini Live Duplex, Fish Audio Realtime-1 Mini, Gemini 4 Live and Gemini Live Translate are [early access](./preview-endpoint.md): use them in ephemeral RTC sessions.
+For v3, use OpenAI Realtime, Azure OpenAI, Gemini Live, Vertex AI, OpenAI GPT Live or xAI. Qwen Omni is a CN vendor, so it isn't available in v3 yet. Rime Prism, Soniox Omnio, Gemini Live Duplex, Fish Audio Realtime-1 Mini, Gemini 4 Live and Gemini Live Translate are [early access](./preview-endpoint.md): use them in ephemeral RTC sessions.
 
 The MLLM flow uses a single multimodal model to process audio input and generate audio output directly, bypassing the ASR -> LLM -> TTS chain. This provides lower latency and more natural conversational behavior.
 
 ## Enabling MLLM Mode
 
-Call `WithMllm(vendor)` to enable MLLM mode. The builder selects the realtime pipeline. Use `agentkit` plus `agentkit/vendors` for global providers, and `agentkit/cn` plus `agentkit/cn/vendors` for mainland China Qwen Omni.
+Call `WithMllm(vendor)` to enable MLLM mode. The builder selects the realtime pipeline. Use `agentkit` plus `agentkit/vendors` for global providers, and `agentkit/cn` plus `agentkit/cn/vendors` for Qwen Omni.
 
 Every MLLM vendor option accepts typed `Tools` and `McpServers`. They serialize at
 `mllm.tools` and `mllm.mcp_servers`
@@ -118,9 +118,9 @@ agent := agentkit.NewAgent(client).WithGreeting("Hey There Sir").WithInstruction
 )
 ```
 
-## Qwen Omni (Mainland China)
+## Qwen Omni (CN)
 
-The v3 API isn't available in mainland China yet, so use SDK v2.21 there. Qwen Omni is exposed only by `agentkit/cn/vendors`. `URL` is required and must be the complete realtime WebSocket endpoint. It supports inline `Tools` and typed `McpServers`.
+V3 supports global regions only. To use Qwen Omni, stay on v2.21. Qwen Omni is exposed only by `agentkit/cn/vendors`. `URL` is required and must be the complete realtime WebSocket endpoint. It supports inline `Tools` and typed `McpServers`.
 
 ```go
 import (

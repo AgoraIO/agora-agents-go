@@ -12,7 +12,7 @@ type ClientOptions struct {
 	// CustomerID and CustomerSecret select Basic authentication instead of Token.
 	CustomerID     string
 	CustomerSecret string
-	// V3 sets the v3 base URL. The v3 API has no mainland China host yet, so
+	// V3 sets the v3 base URL. The v3 API has no CN host yet, so
 	// requests fail without one.
 	V3 *agentkit.V3Options
 }

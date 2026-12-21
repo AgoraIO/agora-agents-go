@@ -2,7 +2,7 @@ package vendors
 
 import Agora "github.com/AgoraIO/agora-agents-go/v3"
 
-// QwenOmniOptions configures the mainland China Qwen Omni Realtime MLLM provider.
+// QwenOmniOptions configures the CN Qwen Omni Realtime MLLM provider.
 type QwenOmniOptions struct {
 	APIKey           string
 	Model            string
@@ -19,7 +19,7 @@ type QwenOmniOptions struct {
 	TurnDetection *Agora.MllmTurnDetection
 }
 
-// QwenOmni is the mainland China Qwen Omni Realtime MLLM provider.
+// QwenOmni is the CN Qwen Omni Realtime MLLM provider.
 type QwenOmni struct {
 	options QwenOmniOptions
 }

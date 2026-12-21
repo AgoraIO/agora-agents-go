@@ -6,7 +6,7 @@ description: Vendor catalog — LLM, TTS, STT, MLLM, and Avatar constructors wit
 
 # Vendors
 
-The default `agentkit/vendors` package provides constructor functions for the global/default vendor catalog. The `agentkit/cn/vendors` package provides constructors for mainland China providers.
+The default `agentkit/vendors` package provides constructor functions for the global/default vendor catalog. The `agentkit/cn/vendors` package provides constructors for CN providers.
 
 ## Package layout
 
@@ -197,7 +197,7 @@ Tavus, Protoface, and LemonSlice use the generic wire configuration with provide
 
 ## CN Vendors (`agentkit/cn/vendors`)
 
-The v3 API isn't available in mainland China yet, so use SDK v2.21 there.
+V3 supports global regions only. If you use `option.AreaCN` or the CN vendors, stay on v2.21.
 
 Use with `agentkit/cn.Agent`. CN LLM constructors share `OpenAIOptions` shape and require `APIKey`, `Model`, and `BaseURL`.
 

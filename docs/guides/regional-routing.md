@@ -13,7 +13,7 @@ AgentKit sessions, saved agents, calls, numbers and campaigns use the v3 host fo
 | `AreaUS` (default), `AreaEU`, `AreaAP` | `https://agents.api.agora.io` |
 | `AreaCN` | None yet |
 
-> **Not available in v3 yet:** the v3 API doesn't cover mainland China. Use SDK v2.21 for the CN region. Without a v3 base URL, every request from a CN client returns a `*platform.ConfigurationError`.
+> **Not available in v3 yet:** V3 supports global regions only. If you use `option.AreaCN` or the CN vendors, stay on v2.21. Without a v3 base URL, every request from a CN client returns a `*platform.ConfigurationError`.
 
 To use another host, set `AgoraClientOptions.V3.BaseURL` or `AGORA_AGENTS_V3_BASE_URL`. `Area` also selects the regional domains described below for the older v2 REST clients.
 
@@ -43,7 +43,7 @@ func main() {
 | `option.AreaUS` | United States (west + east) |
 | `option.AreaEU` | Europe (west + central) |
 | `option.AreaAP` | Asia-Pacific (southeast + northeast) |
-| `option.AreaCN` | Chinese mainland (east + north) |
+| `option.AreaCN` | CN region. Not available in v3 yet |
 
 ## AgentKit packages
 
@@ -53,8 +53,8 @@ Vendor constructors are organized in separate packages:
 |---|---|
 | `agentkit` | Global/default agent builder; supports cascading and MLLM |
 | `agentkit/vendors` | Global/default vendor constructors |
-| `agentkit/cn` | Mainland China facade; sets `option.AreaCN` on the client |
-| `agentkit/cn/vendors` | Mainland China vendor constructors |
+| `agentkit/cn` | CN facade; sets `option.AreaCN` on the client |
+| `agentkit/cn/vendors` | CN vendor constructors |
 
 RTZR STT is a global provider exposed by `agentkit/vendors.NewRTZRSTT`; it is not part of the CN vendor package.
 
@@ -63,7 +63,7 @@ MLLM constructors follow the same boundary:
 | MLLM | Package | Agora routing |
 |---|---|---|
 | Azure OpenAI Realtime | `agentkit/vendors.NewAzureOpenAIRealtime` | Global `agentkit` client with `AreaUS`, `AreaEU`, or `AreaAP` as appropriate |
-| Qwen Omni | `agentkit/cn/vendors.NewQwenOmni` | Mainland China `agentkit/cn` client, which uses `AreaCN` (not available in v3 yet) |
+| Qwen Omni | `agentkit/cn/vendors.NewQwenOmni` | `agentkit/cn` client, which uses `AreaCN` (not available in v3 yet) |
 
 The vendor package selects the provider catalog. Do not combine the global Azure constructor with the CN facade or the CN Qwen Omni constructor with the global facade.
 
@@ -97,7 +97,7 @@ func main() {
 
 If you omit `WithStt()` in the global/default facade, AgentKit falls back to `asr.vendor = "ares"`.
 
-CN example. It needs a v3 base URL, because v3 has no mainland China host yet:
+CN example. It needs a v3 base URL, because v3 has no CN host yet:
 
 ```go
 package main

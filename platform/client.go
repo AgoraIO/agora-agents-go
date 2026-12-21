@@ -100,7 +100,7 @@ func isProductionHost(hostname string) bool {
 
 // NewClient takes the project App ID and standard SDK request options.
 // Base URL overrides are origins; the v3 project path is appended by this client.
-// Without one, option.WithArea selects the host. Mainland China has none yet, so
+// Without one, option.WithArea selects the host. The CN region has none yet, so
 // every operation returns a ConfigurationError there.
 func NewClient(appID string, opts ...option.RequestOption) *Client {
 	o := core.NewRequestOptions(opts...)
@@ -111,7 +111,7 @@ func NewClient(appID string, opts ...option.RequestOption) *Client {
 	parsedBase, parseErr := url.Parse(base)
 	var originErr error
 	if base == "" {
-		originErr = &ConfigurationError{Message: "The v3 API isn't available in mainland China yet. Use SDK v2.21 for the CN region, or set a v3 base URL."}
+		originErr = &ConfigurationError{Message: "The v3 API supports global regions only, so AreaCN isn't available yet. Use SDK v2.21, or set a v3 base URL."}
 	} else if parseErr != nil || parsedBase == nil || (parsedBase.Scheme != "http" && parsedBase.Scheme != "https") || parsedBase.Host == "" || (parsedBase.Path != "" && parsedBase.Path != "/") || parsedBase.RawQuery != "" || parsedBase.ForceQuery || parsedBase.Fragment != "" || strings.Contains(base, "#") || parsedBase.User != nil {
 		originErr = &ConfigurationError{Message: "v3: base URL must be an http(s) origin without credentials, path, query, or fragment"}
 	}

@@ -26,7 +26,7 @@ const (
 // AgoraClientOptions contains configuration for creating an AgoraClient.
 type AgoraClientOptions struct {
 	// Area is the region of the client. US, EU, AP and an unset area use the
-	// global v3 host. The v3 API isn't available in mainland China yet, so with
+	// global v3 host. The v3 API isn't available in the CN region yet, so with
 	// CN every request fails unless V3.BaseURL is set. Defaults to US.
 	Area option.Area
 	// AppID is the Agora App ID, used as the path parameter and for token generation.
