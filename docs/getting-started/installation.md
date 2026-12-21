@@ -20,14 +20,14 @@ go get github.com/AgoraIO/agora-agents-go/v3@latest
 
 The SDK is organized into several packages. Import the ones you need:
 
-Use `go get github.com/AgoraIO/agora-agents-go/v3@COMMIT` with a commit SHA from `release/v3-platform`. Go resolves it to a pseudo-version. Every import path starts with `github.com/AgoraIO/agora-agents-go/v3`.
+Every import path starts with `github.com/AgoraIO/agora-agents-go/v3`.
 
 ```go
 // Root package — type definitions, pointer helpers (Agora.String(), Agora.Bool(), etc.), environments
 Agora "github.com/AgoraIO/agora-agents-go/v3"
 
-// Fern-generated client — low-level API access
-"github.com/AgoraIO/agora-agents-go/v3/client"
+// Platform client — low-level API access
+"github.com/AgoraIO/agora-agents-go/v3/platform"
 
 // Request options — authentication, base URL, retries, HTTP client
 "github.com/AgoraIO/agora-agents-go/v3/option"
@@ -47,17 +47,17 @@ package main
 import (
     "fmt"
 
-    Agora "github.com/AgoraIO/agora-agents-go/v3"
+    "github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 func main() {
-    fmt.Println("Default API endpoint:", Agora.Environments.Default)
+    fmt.Println("Default API endpoint:", platform.ResolveBaseURL(""))
 }
 ```
 
 ```sh
 go run main.go
-# Output: Default API endpoint: https://api.agora.io/api/conversational-ai-agent
+# Output: Default API endpoint: https://agents.api.agora.io
 ```
 
 ## Next Steps
@@ -67,7 +67,7 @@ go run main.go
 
 ## Migrating from a previous module path
 
-From v2, replace `github.com/AgoraIO/agora-agents-go/v2` with `github.com/AgoraIO/agora-agents-go/v3` in all import paths, then run `go mod tidy`. Go treats the two major versions as separate modules, so one program can import both while you migrate. The AgentKit API also changed: follow the [v3 guide](../guides/v3-preview.md).
+From v2, replace `github.com/AgoraIO/agora-agents-go/v2` with `github.com/AgoraIO/agora-agents-go/v3` in all import paths, then run `go mod tidy`. Go treats the two major versions as separate modules, so one program can import both while you migrate. The AgentKit API also changed: see [Upgrade from v2](../guides/v3-preview.md#upgrade-from-v2).
 
 From `github.com/AgoraIO-Conversational-AI/agent-server-sdk-go`, make the same replacement with that path.
 

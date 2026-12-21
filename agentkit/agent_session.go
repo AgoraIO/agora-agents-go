@@ -863,16 +863,11 @@ func (s *AgentSession) Speak(ctx context.Context, req platform.SpeakActionReques
 	if s.backend == sessionBackendV2 {
 		return nil, invalidV3("agentkit: Speak requires a v3 session")
 	}
-	s.mu.RLock()
-	id, status := s.agentID, s.status
-	s.mu.RUnlock()
-	if status != StatusRunning || id == "" {
-		return nil, invalidV3f("cannot speak in %s state", status)
+	id, sessions, err := s.activeV3Session("speak")
+	if err != nil {
+		return nil, err
 	}
-	if s.v3Sessions == nil {
-		return nil, misconfiguredV3("agentkit: v3 sessions client is required")
-	}
-	resp, err := s.v3Sessions.Speak(ctx, id, req)
+	resp, err := sessions.Speak(ctx, id, req)
 	if err != nil {
 		return nil, err
 	}
@@ -884,16 +879,11 @@ func (s *AgentSession) Inject(ctx context.Context, req platform.InjectActionRequ
 	if s.backend == sessionBackendV2 {
 		return nil, invalidV3("agentkit: Inject requires a v3 session")
 	}
-	s.mu.RLock()
-	id, status := s.agentID, s.status
-	s.mu.RUnlock()
-	if status != StatusRunning || id == "" {
-		return nil, invalidV3f("cannot inject in %s state", status)
+	id, sessions, err := s.activeV3Session("inject")
+	if err != nil {
+		return nil, err
 	}
-	if s.v3Sessions == nil {
-		return nil, misconfiguredV3("agentkit: v3 sessions client is required")
-	}
-	resp, err := s.v3Sessions.Inject(ctx, id, req)
+	resp, err := sessions.Inject(ctx, id, req)
 	if err != nil {
 		return nil, err
 	}
@@ -905,16 +895,11 @@ func (s *AgentSession) InterruptWithReceipt(ctx context.Context) (*platform.Sess
 	if s.backend == sessionBackendV2 {
 		return nil, invalidV3("agentkit: InterruptWithReceipt requires a v3 session")
 	}
-	s.mu.RLock()
-	id, status := s.agentID, s.status
-	s.mu.RUnlock()
-	if status != StatusRunning || id == "" {
-		return nil, invalidV3f("cannot interrupt in %s state", status)
+	id, sessions, err := s.activeV3Session("interrupt")
+	if err != nil {
+		return nil, err
 	}
-	if s.v3Sessions == nil {
-		return nil, misconfiguredV3("agentkit: v3 sessions client is required")
-	}
-	resp, err := s.v3Sessions.Interrupt(ctx, id)
+	resp, err := sessions.Interrupt(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -1151,16 +1136,11 @@ func (s *AgentSession) UpdateRealtime(ctx context.Context, changes platform.Sess
 }
 
 func (s *AgentSession) updatePlatform(ctx context.Context, patch platform.SessionPatch) error {
-	s.mu.RLock()
-	id, status := s.agentID, s.status
-	s.mu.RUnlock()
-	if status != StatusRunning || id == "" {
-		return invalidV3f("cannot update v3 session in %s state", status)
+	id, sessions, err := s.activeV3Session("update v3 session")
+	if err != nil {
+		return err
 	}
-	if s.v3Sessions == nil {
-		return misconfiguredV3("agentkit: v3 sessions client is required")
-	}
-	_, err := s.v3Sessions.Update(ctx, id, patch)
+	_, err = sessions.Update(ctx, id, patch)
 	return err
 }
 

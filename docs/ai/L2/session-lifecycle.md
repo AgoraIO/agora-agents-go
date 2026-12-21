@@ -13,7 +13,7 @@ Read when changing start, stop or recovery.
 | GET `/sessions/{agent_session_id}/history` | No query; returns `SessionHistory` (`Sessions.History`, `AgentSession.History`). 403 `HistoryDisabled` for retention `none`, 409 `TaskNotRunning` when not running. Status is not locked to `running` |
 | POST `/sessions/{agent_session_id}:stop` | No body. The low-level result contains the session. |
 
-Use `agentkit.GetAgentSession(ctx, client, sessionID)` to resume control after restart. If the ID is known, `client.Sessions.Stop(ctx, sessionID)` needs no preceding list or get. A local stop transition or a successful response can precede remote completion. The returned status may be `stopping`. Poll by ID if completion matters. Check status casing at the adapter boundary. Preserve 404 and 409 reasons. A timeout does not establish completion.
+Use `agentkit.GetAgentSession(ctx, client, sessionID)` to resume control after restart. If the ID is known, `client.Sessions.Stop(ctx, sessionID)` needs no preceding list or get. The API can report `idle` for a session that exists but isn't running yet. AgentKit maps it to `starting`. A local stop transition or a successful response can precede remote completion. The returned status may be `stopping`. Poll by ID if completion matters. Check status casing at the adapter boundary. Preserve 404 and 409 reasons. A timeout does not establish completion.
 
 For an unknown ID, narrow the list by channel, status and start time and follow opaque cursors. Phone sessions have no RTC channel. Never stop the first result on a name match. Reconcile an ambiguous start before retrying and reuse its idempotency key.
 

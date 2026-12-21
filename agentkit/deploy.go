@@ -1246,9 +1246,20 @@ func clearMissing(old, new map[string]any, path string) map[string]any {
 			continue // resolved credentials can contain server-owned metadata
 		}
 		if nv, ok := new[k]; !ok {
+			if ov == nil {
+				continue // already unset
+			}
+			if path == "pipeline" && (k == "llm" || k == "tts" || k == "mllm") {
+				// The pipeline requires these stages, so an update that omits one keeps the saved stage.
+				continue
+			}
 			new[k] = nil
 		} else if nm, ok := nv.(map[string]any); ok {
 			if om, ok := ov.(map[string]any); ok {
+				if path == "pipeline" && k == "turn_detection" && om["type"] != nm["type"] {
+					// Changing the variant replaces the object: the API clears the old variant's fields.
+					continue
+				}
 				new[k] = clearMissing(om, nm, joinPath(path, k))
 			}
 		}

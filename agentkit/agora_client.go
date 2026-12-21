@@ -40,7 +40,7 @@ type AgoraClientOptions struct {
 	CustomerSecret string
 	// HTTPClient overrides the transport used for requests.
 	HTTPClient core.HTTPClient
-	// V3 configures the v3 origin and staging gateway headers independently.
+	// V3 overrides the Platform API origin.
 	V3 *V3Options
 }
 

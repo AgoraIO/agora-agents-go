@@ -10,14 +10,14 @@ import (
 )
 
 // lifecycleStatus maps a server status to the local one. Statuses this SDK does
-// not know are returned as sent; an empty status uses fallback.
+// not know are returned as sent; an empty status uses fallback. A server "idle"
+// session exists but isn't running yet, so it maps to starting: a local idle
+// means that nothing was started.
 func lifecycleStatus(status string, fallback AgentSessionLifecycle) AgentSessionLifecycle {
 	switch strings.ToLower(status) {
 	case "":
 		return fallback
-	case "idle":
-		return StatusIdle
-	case "starting":
+	case "idle", "starting":
 		return StatusStarting
 	case "running":
 		return StatusRunning
@@ -153,12 +153,25 @@ func (s *AgentSession) checkPreviousSession(ctx context.Context, id string) erro
 		return nil
 	}
 	s.mu.Lock()
-	// A server "idle" would read as "never started" on this handle.
-	if status := lifecycleStatus(response.Body.Status, s.status); status != StatusIdle {
-		s.status = status
-	}
+	s.status = lifecycleStatus(response.Body.Status, s.status)
 	s.mu.Unlock()
 	return invalidV3f("session %s is still active (%s); call Stop again, retry after it ends, or create a new session", id, response.Body.Status)
+}
+
+// activeV3Session returns the session ID and client for an action such as speak
+// or update. A session that is still starting is allowed: the API decides
+// whether it's ready and otherwise returns 409 TaskNotRunning.
+func (s *AgentSession) activeV3Session(action string) (string, *platform.SessionsClient, error) {
+	s.mu.RLock()
+	id, status := s.agentID, s.status
+	s.mu.RUnlock()
+	if id == "" || status != StatusRunning && status != StatusStarting {
+		return "", nil, invalidV3f("cannot %s in %s state", action, status)
+	}
+	if s.v3Sessions == nil {
+		return "", nil, misconfiguredV3("agentkit: v3 sessions client is required")
+	}
+	return id, s.v3Sessions, nil
 }
 
 func (s *AgentSession) markPreviousEnded() {

@@ -2,12 +2,14 @@ package agentkit
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
 	"sync"
 	"testing"
 
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
 	"github.com/AgoraIO/agora-agents-go/v3/option"
 	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
@@ -164,6 +166,7 @@ func TestStartAfterUncertainStopChecksPreviousSession(t *testing.T) {
 		{"failed", rejected(504, "TaskOperationTimeout"), []lifecycleReply{session("one", "failed")}, true, true},
 		{"gone", offline, []lifecycleReply{rejected(404, "TaskNotFound")}, true, true},
 		{"still stopping", session("one", "stopping"), []lifecycleReply{session("one", "stopping")}, false, false},
+		{"not running yet", offline, []lifecycleReply{session("one", "idle")}, false, false},
 		{"still running", offline, []lifecycleReply{session("one", "running")}, false, false},
 		{"lookup failed", offline, unavailable, true, false},
 	} {
@@ -290,6 +293,93 @@ func TestStartResponseStatus(t *testing.T) {
 	}
 	mustStart(t, s)
 	wantCalls(t, api, "start", "start")
+}
+
+func TestServerIdleIsStarting(t *testing.T) {
+	api := &lifecycleAPI{start: []lifecycleReply{session("one", "idle")}, stop: []lifecycleReply{session("one", "stopping")}, get: []lifecycleReply{session("one", "IDLE"), session("one", "idle")}}
+	s := rtcSession(t, api)
+	if s.Status() != StatusIdle || s.Stop(context.Background()) == nil {
+		t.Fatalf("new handle: status=%s", s.Status())
+	}
+	mustStart(t, s)
+	if s.ID() != "one" || s.Status() != StatusStarting {
+		t.Fatalf("id=%q status=%s", s.ID(), s.Status())
+	}
+	if _, err := s.Start(context.Background()); !errors.Is(err, platform.ErrValidation) {
+		t.Fatalf("second start: %v", err)
+	}
+	if _, err := s.GetInfo(context.Background()); err != nil || s.Status() != StatusStarting {
+		t.Fatalf("err=%v status=%s", err, s.Status())
+	}
+	retrieved, err := GetAgentSession(context.Background(), &AgoraClient{Sessions: s.v3Sessions}, "one")
+	if err != nil || retrieved.Status() != StatusStarting {
+		t.Fatalf("retrieved: %v %v", retrieved, err)
+	}
+	if err := s.Stop(context.Background()); err != nil || s.Status() != StatusStopping {
+		t.Fatalf("err=%v status=%s", err, s.Status())
+	}
+	wantCalls(t, api, "start", "get one", "get one", "stop one")
+}
+
+func TestActionsWhileStarting(t *testing.T) {
+	ctx := context.Background()
+	token := "renewed"
+	actions := map[string]func(*AgentSession) error{
+		"POST one:speak": func(s *AgentSession) error { return s.Say(ctx, "Hi", nil, nil) },
+		"POST one:inject": func(s *AgentSession) error {
+			_, err := s.Inject(ctx, platform.InjectActionRequest{Messages: []platform.InjectMessage{{Role: "user", Content: "Hi"}}})
+			return err
+		},
+		"POST one:interrupt": func(s *AgentSession) error { return s.Interrupt(ctx) },
+		"PATCH one":          func(s *AgentSession) error { return s.Update(ctx, &Agora.UpdateAgentsRequestProperties{Token: &token}) },
+	}
+	for want, act := range actions {
+		for _, ready := range []bool{true, false} {
+			var got string
+			client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
+				if strings.HasSuffix(r.URL.Path, "/sessions") {
+					return v3Reply(201, session("one", "idle").body, ""), nil
+				}
+				got = r.Method + " " + r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
+				if !ready {
+					return v3Reply(409, rejected(409, "TaskNotRunning").body, ""), nil
+				}
+				return v3Reply(200, session("one", "idle").body, ""), nil
+			})})
+			s := (&SavedAgent{ID: "saved", client: client}).CreateSession(CreateSessionOptions{Channel: "room", AgentUID: "1", RemoteUIDs: []string{"2"}})
+			if err := act(s); !errors.Is(err, platform.ErrValidation) || got != "" {
+				t.Fatalf("%s before start: %v", want, err)
+			}
+			mustStart(t, s)
+			err := act(s)
+			var apiErr *platform.APIError
+			if got != want || ready && err != nil || !ready && (!errors.As(err, &apiErr) || apiErr.Reason != "TaskNotRunning") {
+				t.Fatalf("%s ready=%v: request=%q err=%v", want, ready, got, err)
+			}
+			if s.Status() != StatusStarting {
+				t.Fatalf("status = %s", s.Status())
+			}
+		}
+	}
+}
+
+func TestSessionUIDsAreStrings(t *testing.T) {
+	for _, uids := range [][]string{{"1002", "1001"}, {"agent-bot", "user-1"}} {
+		var transport map[string]any
+		client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
+			var body struct{ Transport map[string]any }
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Error(err)
+			}
+			transport = body.Transport
+			return v3Reply(201, session("one", "running").body, ""), nil
+		})})
+		mustStart(t, (&SavedAgent{ID: "saved", client: client}).CreateSession(CreateSessionOptions{Channel: "room", AgentUID: uids[0], RemoteUIDs: uids[1:]}))
+		subscribers, _ := transport["subscribe_uids"].([]any)
+		if transport["uid"] != uids[0] || len(subscribers) != 1 || subscribers[0] != uids[1] {
+			t.Fatalf("transport = %v", transport)
+		}
+	}
 }
 
 func TestConcurrentStartAndStop(t *testing.T) {

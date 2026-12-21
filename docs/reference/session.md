@@ -15,42 +15,50 @@ Package: `github.com/AgoraIO/agora-agents-go/v3/agentkit`
 func (a *Agent) CreateSession(opts CreateSessionOptions) *AgentSession
 ```
 
-Creates a session from an `Agent` builder. Pass the agent instance name in `CreateSessionOptions.Name`; if empty, defaults to `agent-<unix_timestamp>`.
+Creates a session from an `Agent` builder.
 
 ### CreateSessionOptions
 
 <!-- snippet: fragment -->
 ```go
 type CreateSessionOptions struct {
-    Name            string
-    Channel         string
-    Token           string
-    AgentUID        string
-    RemoteUIDs      []string
-    IdleTimeout     *int
-    EnableStringUID *bool
-    ExpiresIn       int
-    Preset          []string
-    PipelineID      string
-    Debug           bool
-    Warn            func(string)
+    Name           string
+    Channel        string
+    Token          string
+    AgentUID       string
+    RemoteUIDs     []string
+    IdleTimeout    *int
+    MaxDuration    *int
+    Values         map[string]any
+    Labels         Labels
+    IdempotencyKey string
+    Encryption     *RTCEncryption
+    Geofence       *SessionGeofence
+    AudioScenario  string
+    GracefulStop   *GracefulStopOptions
+    DataPolicy     *SessionDataPolicy
 }
 ```
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `Name` | `string` | No | Agent instance name for `/join` (default: `agent-<unix_timestamp>`) |
+| `Name` | `string` | No | Local name for the session. It isn't sent to the API. |
 | `Channel` | `string` | Yes | Agora channel name |
-| `Token` | `string` | Conditional | Pre-generated RTC token |
-| `AgentUID` | `string` | Yes | Agent's UID in the channel |
-| `RemoteUIDs` | `[]string` | Yes | Remote participant UIDs |
+| `Token` | `string` | No | RTC token. By default the SDK generates one when `AppCertificate` and `AgentUID` are set. |
+| `AgentUID` | `string` | No | Agent's UID in the channel. The API assigns one if you omit it. |
+| `RemoteUIDs` | `[]string` | Yes | Your user's UID. Pass exactly one, of the same kind (numeric or string) as `AgentUID`. |
 | `IdleTimeout` | `*int` | No | Idle timeout in seconds |
-| `EnableStringUID` | `*bool` | No | Enable string UID mode |
-| `ExpiresIn` | `int` | No | Auto-generated token lifetime in seconds |
-| `Preset` | `[]string` | No | Advanced preset value for project-specific routing. Leave unset for normal builder usage. |
-| `PipelineID` | `string` | No | Published AI Studio pipeline ID to send on session start. Overrides `agent.PipelineID()`. |
-| `Debug` | `bool` | No | Enable debug logging of the start request |
-| `Warn` | `func(string)` | No | Custom warning sink; defaults to logger |
+| `MaxDuration` | `*int` | No | Maximum session duration in seconds |
+| `Values` | `map[string]any` | No | Values for the agent's variables |
+| `Labels` | `Labels` | No | Labels returned in session details and notifications |
+| `IdempotencyKey` | `string` | No | Makes `Start` safe to retry for 24 hours |
+| `Encryption` | `*RTCEncryption` | No | RTC media encryption |
+| `Geofence` | `*SessionGeofence` | No | Not supported by the v3 API yet: a start that sets it fails |
+| `AudioScenario` | `string` | No | `aiserver` (default) or `chorus` |
+| `GracefulStop` | `*GracefulStopOptions` | No | Let the agent finish speaking before it stops |
+| `DataPolicy` | `*SessionDataPolicy` | No | Data retention. The default is 30 days. |
+
+`Preset`, `PipelineID`, `ExpiresIn` and `ClientReference` return an error. `EnableStringUID` and `Debug` have no effect.
 
 ## NewAgentSession
 
@@ -59,54 +67,7 @@ type CreateSessionOptions struct {
 func NewAgentSession(opts AgentSessionOptions) *AgentSession
 ```
 
-Creates a new session. If `Name` is empty, defaults to `agent-<unix_timestamp>`. The session starts in `StatusIdle`.
-
-### AgentSessionOptions
-
-<!-- snippet: fragment -->
-```go
-type AgentSessionOptions struct {
-    Client          *agents.Client
-    Agent           AgentRuntime
-    AppID           string
-    AppCertificate  string
-    Name            string
-    Channel         string
-    Token           string
-    AgentUID        string
-    RemoteUIDs      []string
-    IdleTimeout     *int
-    EnableStringUID *bool
-    ExpiresIn       int
-    UseAppCredentialsForREST bool
-    Preset          []string
-    PipelineID      string
-    Debug           bool
-    Warn            func(string)
-}
-```
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `Client` | `*agents.Client` | Yes | Fern-generated agents sub-client (from `c.Agents`) |
-| `Agent` | `AgentRuntime` | Yes | Agent from `NewAgent(client, ...)` |
-| `AppID` | `string` | Yes | Agora App ID |
-| `AppCertificate` | `string` | Conditional | Required if `Token` is not set |
-| `Name` | `string` | No | Agent instance name for `/join` (default: `agent-<unix_timestamp>`) |
-| `Channel` | `string` | Yes | Agora channel name |
-| `Token` | `string` | Conditional | Pre-generated RTC token |
-| `AgentUID` | `string` | Yes | Agent's UID in the channel |
-| `RemoteUIDs` | `[]string` | Yes | Remote participant UIDs |
-| `IdleTimeout` | `*int` | No | Idle timeout in seconds |
-| `EnableStringUID` | `*bool` | No | Enable string UID mode |
-| `ExpiresIn` | `int` | No | Auto-generated token lifetime in seconds |
-| `UseAppCredentialsForREST` | `bool` | No | Generate ConvoAI REST auth headers per request |
-| `Preset` | `[]string` | No | Advanced preset value for project-specific routing. Leave unset for normal builder usage. |
-| `PipelineID` | `string` | No | Published AI Studio pipeline ID to send on session start. Overrides `agent.PipelineID()`. |
-| `Debug` | `bool` | No | Enable debug logging of the start request |
-| `Warn` | `func(string)` | No | Custom warning sink; defaults to logger |
-
-`PipelineID` is sent as the top-level `/join` field `pipeline_id`, not inside `properties`. If unset, `AgentSession.Start()` uses the agent-level value from `WithPipelineID`.
+Low-level constructor for the older v2 REST client. Use `Agent.CreateSession` or `SavedAgent.CreateSession` for v3 sessions.
 
 ## SessionStatus
 
@@ -155,17 +116,15 @@ const (
 func (s *AgentSession) Start(ctx context.Context) (string, error)
 ```
 
-Starts the agent session. Returns the agent ID assigned by the API.
+Starts the session. Returns its `agent_session_id`.
 
 - **Valid from:** `idle`, `stopped`, `error`, `stopping`
 - **After an unconfirmed stop:** retrieves the previous session first. If it has ended, the new start proceeds. If it's still active, `Start` returns an error with its ID. If the lookup fails, RTC sessions start anyway, because the API rejects a second agent on the same channel and UID. Phone calls return an error instead of dialing twice.
 - **After a call attempt that timed out:** returns an error instead of redialing, unless the session has an `IdempotencyKey`
-- **Transitions to:** the status the API returns (success) or `error` (failure). A failed restart keeps the previous session ID, so `Stop` still works.
+- **Transitions to:** the status the API returns, usually `running`, or `starting` if the agent isn't ready yet (success), or `error` (failure). A failed restart keeps the previous session ID, so `Stop` still works.
 - **Emits:** `"started"` on success, `"error"` on failure
 - **Validates:** Avatar config and avatar/TTS sample rate match before making the API call
-- **Sends:** `CreateSessionOptions.Name` as the top-level `/join` `name` field (auto-generated as `agent-<unix_timestamp>` when empty)
-- **Applies:** Explicit `Preset` values when provided and Agora-managed configuration when supported vendor credentials are omitted
-- **Resolves:** `PipelineID` as session-level value first, then agent-level value; sends the resolved value as top-level `/join.pipeline_id`
+- **Applies:** Agora-managed configuration when you omit credentials for a supported vendor
 
 ### Stop
 
@@ -190,7 +149,7 @@ func (s *AgentSession) Say(ctx context.Context, text string, priority *Agora.Spe
 
 Sends text for the agent to speak.
 
-- **Valid from:** `running`
+- **Valid from:** `starting` (after `Start` returns) and `running`. Returns 409 `TaskNotRunning` if the agent isn't ready yet.
 - **Parameters:**
   - `text` — the text to speak
   - `priority` — optional priority level (pass `nil` for default). Use the `agentkit.SpeakPriorityInterrupt.Ptr()`, `agentkit.SpeakPriorityAppend.Ptr()`, or `agentkit.SpeakPriorityIgnore.Ptr()` convenience constants instead of the raw generated enum.
@@ -205,7 +164,7 @@ func (s *AgentSession) Interrupt(ctx context.Context) error
 
 Interrupts the agent's current speech.
 
-- **Valid from:** `running`
+- **Valid from:** `starting` (after `Start` returns) and `running`. Returns 409 `TaskNotRunning` if the agent isn't ready yet.
 
 ### Update
 
@@ -214,9 +173,9 @@ Interrupts the agent's current speech.
 func (s *AgentSession) Update(ctx context.Context, properties *Agora.UpdateAgentsRequestProperties) error
 ```
 
-Updates the agent's properties while running.
+Updates the token, LLM messages, or LLM or realtime `params` of an active session. Other properties return an error.
 
-- **Valid from:** `running`
+- **Valid from:** `starting` (after `Start` returns) and `running`. Returns 409 `TaskNotRunning` if the agent isn't ready yet.
 
 ### GetHistory
 
@@ -268,7 +227,7 @@ type GetAllTurnsOptions struct {
 }
 ```
 
-Retrieves turn-by-turn analytics for the session. `PageIndex` starts at 1. Use `GetAllTurns` to iterate through every page with a default page size of 50 and return the final response with aggregated `Turns`.
+v2 sessions only: v3 sessions return `ErrUnsupportedSessionOperation`. Retrieves turn-by-turn analytics. `PageIndex` starts at 1. Use `GetAllTurns` to iterate through every page with a default page size of 50 and return the final response with aggregated `Turns`.
 
 In each turn's `End.Metadata`, `PlaybackDurationMs` is the actual audio playback duration in milliseconds for `ok` and `interrupted` turns. `IntendedPlaybackDurationMs` is the intended playback duration and is included only for `interrupted` turns. For example, actual playback of `120` with an intended duration of `300` means playback was interrupted before the intended duration elapsed.
 
@@ -286,7 +245,7 @@ func (s *AgentSession) Think(ctx context.Context, text string, onListeningAction
 func (s *AgentSession) ThinkWithOptions(ctx context.Context, text string, opts *ThinkOptions) (*Agora.AgentThinkAgentManagementResponse, error)
 ```
 
-Injects a thought or instruction into a running agent. In v2.7, omitting `on_listening_action` uses the server default `interrupt`. Set `agentkit.ThinkOnListeningActionInject.Ptr()` if you need legacy inject behavior. AgentKit also exposes `ThinkOnThinkingActionInterrupt`, `ThinkOnThinkingActionIgnore`, `ThinkOnSpeakingActionInterrupt`, and `ThinkOnSpeakingActionIgnore` convenience constants.
+v2 sessions only. For v3 sessions, use `Inject`. Injects a thought or instruction into a running agent. Omitting `on_listening_action` uses the server default `interrupt`. Set `agentkit.ThinkOnListeningActionInject.Ptr()` if you need legacy inject behavior. AgentKit also exposes `ThinkOnThinkingActionInterrupt`, `ThinkOnThinkingActionIgnore`, `ThinkOnSpeakingActionInterrupt`, and `ThinkOnSpeakingActionIgnore` convenience constants.
 
 ## Getters
 
@@ -294,7 +253,7 @@ Injects a thought or instruction into a running agent. In v2.7, omitting `on_lis
 ```go
 func (s *AgentSession) ID() string
 ```
-Returns the agent ID (empty string before `Start` succeeds).
+Returns the `agent_session_id` (empty string before `Start` succeeds).
 
 <!-- snippet: fragment -->
 ```go
@@ -318,17 +277,14 @@ Returns the App ID.
 ```go
 func (s *AgentSession) Raw() *agents.Client
 ```
-Returns the generated agents client for direct API access.
+Returns the older v2 REST client. It is nil for v3 sessions.
 
-## Presets and BYOK
+## Agora-managed models and BYOK
 
 Prefer configuring vendors on the `Agent` builder. When you omit credentials for supported Agora-managed global models, AgentKit sends the matching Agora-managed configuration at session start. CN MiniMax TTS is not Agora-managed and always requires `Key`.
 
-`Preset` is an advanced session option for project-specific settings, not for selecting Agora-managed models. Most applications should use the builder instead.
-
 - Omit vendor credentials on the builder for supported Agora-managed global models.
 - Provide vendor API keys when you want BYOK.
-- Pass `Preset` on `agent.CreateSession(...)` only when you need project-specific settings.
 
 ## Event System
 
@@ -361,8 +317,8 @@ type EventHandler func(data interface{})
 
 | Event | Data Type | When |
 |---|---|---|
-| `"started"` | `map[string]string{"agent_id": "..."}` | `Start()` succeeds |
-| `"stopped"` | `map[string]string{"agent_id": "..."}` | `Stop()` succeeds |
+| `"started"` | `map[string]string{"agent_session_id": "..."}` | `Start()` succeeds |
+| `"stopped"` | `map[string]string{"agent_session_id": "..."}` | `Stop()` succeeds |
 | `"error"` | `error` | `Start()` or `Stop()` fails |
 
 Handlers run synchronously. Panics in handlers are recovered and reported through the session warning sink. Register handlers before calling `Start()`.

@@ -10,9 +10,9 @@ Package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`
 
 This reference describes the default/global vendor package. Mainland China vendor constructors live under `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors`.
 
-## Platform Preview providers
+## Newer providers
 
-The cascaded pipeline supports separate speech recognition, language model and speech synthesis stages. The SDK exposes the following v2.20 helpers. Provider availability depends on the project and region.
+The cascaded pipeline supports separate speech recognition, language model and speech synthesis stages. Provider availability depends on the project and region.
 
 | Stage | Global | Mainland China |
 | --- | --- | --- |
@@ -348,8 +348,7 @@ Omitting `CredentialMode` retains BYOK behavior. An explicit mode is serialized 
 func NewGeminiTTS(opts GeminiTTSOptions) *GeminiTTS
 ```
 
-Uses the configured regional production endpoint. Existing v2.11.0 preview calls
-remain compatible and no longer add a preview feature header. Credentials and
+Credentials and
 options serialize inside `tts.params`, with `tts.vendor = "gemini"`.
 
 #### GeminiTTSOptions
@@ -964,19 +963,19 @@ Panics if `APIKey` is empty.
 
 ### NewOpenAIGPTLive
 
-GPT Live v3 uses `mllm.vendor: "openai_gpt_live"`, model `gpt-live-1`, and `wss://api.openai.com/v1/live/sessions`. Sessions use the production regional gateway and do not require a preview feature header.
+GPT Live v3 uses `mllm.vendor: "openai_gpt_live"`, model `gpt-live-1`, and `wss://api.openai.com/v1/live/sessions`.
 
-The SDK omits `params.alpha_selector` by default. Set `AlphaSelector` only when a future preview contract requires an `OpenAI-Alpha` selector. Other tuning defaults remain owned by the provider. Explicit options override entries in `Params`. Zero and false values are preserved.
+The SDK omits `params.alpha_selector` by default. Set `AlphaSelector` only if OpenAI requires an `OpenAI-Alpha` selector. Other tuning defaults remain owned by the provider. Explicit options override entries in `Params`. Zero and false values are preserved.
 
 | Option | Type | Wire parameter / behavior |
 |---|---|---|
 | `APIKey` | string, required | `mllm.api_key` |
 | `URL` | string | `mllm.url`; overrides base/path. Only the legacy `/v1/live` route on OpenAI's host is rewritten to `/v1/live/sessions`. Custom endpoints are preserved. |
 | `Model` | `string` | `params.model`. Defaults to gpt-live-1. |
-| `Voice` | `string` | `params.voice`. Output voice; provider default marin. Custom voice objects require PR #1522; use params after rollout. |
+| `Voice` | `string` | `params.voice`. Output voice; provider default marin. Custom voice objects have no typed option. |
 | `BaseURL` | `string` | `params.base_url`. Host when url is omitted; default wss://api.openai.com. |
 | `Path` | `string` | `params.path`. WebSocket path; default /v1/live/sessions. |
-| `AlphaSelector` | `string` | Optional `params.alpha_selector` for preview contracts; omitted by default. |
+| `AlphaSelector` | `string` | Optional `params.alpha_selector`; omitted by default. |
 | `Headers` | `string` | `params.headers`. Extra provider request headers as a JSON string; protocol headers win. |
 | `OutputIdleEndMs` | `*int` | `params.output_idle_end_ms`. Assistant silence boundary in ms; provider default 600. Zero disables inference. |
 | `InputIdleEndMs` | `*int` | `params.input_idle_end_ms`. Caller silence boundary in ms; provider default 1500. |
@@ -998,7 +997,7 @@ The SDK omits `params.alpha_selector` by default. Set `AlphaSelector` only when 
 | `TurnDetection` | object | Unsupported in v3; ignored with a warning. |
 | `InputAudioTranscription` | object | Legacy Realtime option; rejected for GPT Live v3. |
 
-Backend PR #1522 is not assumed to be deployed, so custom voice objects, `responses_params`, and first-class `context_management` have no typed options. After rollout, opt in through raw `Params`; before rollout, use `Params.session_params.context_management` for context management. Leaving context management unset preserves the provider default.
+Custom voice objects, `responses_params` and `context_management` have no typed options. Set context management through `Params.session_params.context_management`. Leaving context management unset preserves the provider default.
 
 For complete examples and main-body settings, see [GPT Live v3](../guides/openai-gpt-live-v3.md).
 

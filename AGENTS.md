@@ -6,9 +6,9 @@ Start with the [repository card](docs/ai/L0_repo_card.md). Follow the relevant l
 
 ## Release branches
 
-- Keep `main` stable. Open the consolidated `release/v3-platform` PR directly against `main`. Use a dedicated worktree for release work.
+- Keep `main` stable. Use a dedicated worktree for release work.
 - Maintain v2 fixes on `release/v2.x`, which starts at the published `v2.21.0` tag. Target maintenance PRs there. Review relevant provider fixes against the Platform contract before porting them to v3.
-- Use prerelease tags for release candidates. Check package versions, publishing workflows and distribution channels before creating a tag. Pushing a version tag can publish packages.
+- Tag releases as `v3.x.y`. The tag must match the changelog heading and the version in `core/request_option.go`. Check package versions, publishing workflows and distribution channels before creating a tag. Pushing a version tag can publish packages.
 - Before retiring a branch, verify its changes are preserved and check open PR bases, installation instructions, GitHub Actions and Fern targets.
 
-The module path ends in `/v3`, so tags on this line must be `v3.x.y` or a `v3.x.y-` prerelease. Go rejects any other major version. Keep breaking changes out of `/v2`: anyone running `go get -u` would receive them.
+The module path ends in `/v3`, so tags on this line must be `v3.x.y`. Go rejects any other major version. Keep breaking changes out of `/v2`: anyone running `go get -u` would receive them.

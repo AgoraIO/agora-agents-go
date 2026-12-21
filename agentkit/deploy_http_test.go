@@ -1469,3 +1469,63 @@ func TestSaveByIDWithoutNameKeepsStoredName(t *testing.T) {
 		}
 	}
 }
+
+// updatePatch updates an agent saved with the given pipeline and returns the PATCH body.
+func updatePatch(t *testing.T, savedPipeline string, config func(*AgoraClient) *Agent) map[string]any {
+	t.Helper()
+	agent := `{"agent_id":"a1","agent_name":"Support","instructions":null,"messages":null,"pipeline":` + savedPipeline + `}`
+	var patch map[string]any
+	client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method == http.MethodPatch {
+			if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
+				t.Error(err)
+			}
+		}
+		return v3Reply(200, agent, `"v1"`), nil
+	})})
+	if _, err := (&SavedAgent{ID: "a1", Name: "Support", client: client}).Update(context.Background(), config(client)); err != nil {
+		t.Fatal(err)
+	}
+	return patch
+}
+
+func TestUpdateKeepsOmittedStages(t *testing.T) {
+	saved := `{"mode":"cascaded","llm":{"vendor":"openai"},"tts":{"vendor":"minimax"},"avatar":{"vendor":"anam"}}`
+	for omitted, config := range map[string]func(*AgoraClient) *Agent{
+		"llm": func(c *AgoraClient) *Agent { return NewAgent(c).WithTts(managedTTS()) },
+		"tts": func(c *AgoraClient) *Agent { return NewAgent(c).WithLlm(managedLLM()) },
+	} {
+		pipeline, _ := updatePatch(t, saved, config)["pipeline"].(map[string]any)
+		if _, sent := pipeline[omitted]; sent || len(pipeline) != 3 {
+			t.Fatalf("omitted %s: %v", omitted, pipeline)
+		}
+		if avatar, sent := pipeline["avatar"]; !sent || avatar != nil {
+			t.Fatalf("avatar must be cleared: %v", pipeline)
+		}
+	}
+	patch := clearMissing(map[string]any{"mode": "realtime", "mllm": map[string]any{}}, map[string]any{"mode": "realtime"}, "pipeline")
+	if len(patch) != 1 {
+		t.Fatalf("omitted mllm: %v", patch)
+	}
+}
+
+func TestUpdateRealtimeTurnDetection(t *testing.T) {
+	for name, tt := range map[string]struct{ saved, want string }{
+		"same type clears dropped fields": {`{"type":"server_vad","threshold":0.5,"silence_duration_ms":500}`, `{"type":"server_vad","threshold":0.5,"silence_duration_ms":null}`},
+		"unchanged":                       {`{"type":"server_vad","threshold":0.5,"idle_timeout_ms":null}`, `{"type":"server_vad","threshold":0.5}`},
+		"new type replaces":               {`{"type":"semantic_vad","eagerness":"low"}`, `{"type":"server_vad","threshold":0.5}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			patch := updatePatch(t, `{"mode":"realtime","mllm":{"vendor":"openai"},"turn_detection":`+tt.saved+`}`, func(c *AgoraClient) *Agent {
+				return NewAgent(c).WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{APIKey: SecretRef("prod", "openai")})).
+					WithRealtimeTurnDetection(&RealtimeTurnDetection{Type: "server_vad", Threshold: Float64(0.5)})
+			})
+			assertJSONEqual(t, patch["pipeline"].(map[string]any)["turn_detection"], tt.want)
+			for _, field := range []string{"instructions", "messages"} {
+				if _, sent := patch[field]; sent {
+					t.Fatalf("%s sent needlessly: %v", field, patch)
+				}
+			}
+		})
+	}
+}

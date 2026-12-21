@@ -120,13 +120,13 @@ type OpenAIGPTLiveOptions struct {
 	TurnDetection *Agora.MllmTurnDetection
 	// Defaults to gpt-live-1.
 	Model string
-	// Output voice; provider default marin. Custom voice objects require PR #1522; use params after rollout.
+	// Output voice; provider default marin. Custom voice objects have no typed option.
 	Voice string
 	// Host when url is omitted; default wss://api.openai.com.
 	BaseURL string
 	// WebSocket path; default /v1/live/sessions.
 	Path string
-	// Optional OpenAI-Alpha selector for preview contracts. Omitted when empty.
+	// Optional OpenAI-Alpha selector. Omitted when empty.
 	AlphaSelector string
 	// Extra provider request headers as a JSON string; protocol headers win.
 	Headers string
