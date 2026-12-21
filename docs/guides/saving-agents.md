@@ -22,6 +22,8 @@ config := agentkit.NewAgent(client).WithInstructions("You are a helpful voice as
     APIKey: "your-openai-key",
     BaseURL: "https://api.openai.com/v1/chat/completions",
     Model: "gpt-4o-mini",
+})).WithTts(vendors.NewMiniMaxTTS(vendors.MiniMaxTTSOptions{
+    Model: "speech-2.6-turbo", VoiceID: "English_captivating_female1",
 }))
 session := config.CreateSession(agentkit.CreateSessionOptions{
     Name: "support-call",

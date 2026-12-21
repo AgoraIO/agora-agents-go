@@ -1298,6 +1298,14 @@ func validateCreatePipeline(p *Pipeline, saved bool) error {
 		if p.MLLM != nil {
 			return invalid("v3: cascaded pipeline cannot include mllm")
 		}
+		for _, stage := range []struct {
+			name   string
+			config map[string]any
+		}{{"llm", p.LLM}, {"tts", p.TTS}} {
+			if len(stage.config) == 0 {
+				return invalidf("v3: cascaded pipeline is missing the required %s stage", stage.name)
+			}
+		}
 		if p.TurnDetection != nil {
 			if tdType, ok := p.TurnDetection["type"].(string); ok && tdType != "" {
 				return invalid("v3: cascaded pipeline cannot use realtime turn detection")

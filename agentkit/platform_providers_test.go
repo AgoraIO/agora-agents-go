@@ -1,11 +1,15 @@
 package agentkit
 
 import (
+	"context"
 	"encoding/json"
-	cn "github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors"
-	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+	"net/http"
 	"strings"
 	"testing"
+
+	cn "github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 func TestPlatformProviderCredentials(t *testing.T) {
@@ -58,5 +62,51 @@ func TestTencentTTSKeepsSecretsOutOfParams(t *testing.T) {
 	}
 	if params := got["params"].(map[string]any); len(params) != 1 || params["app_id"] != "app" {
 		t.Fatalf("params = %v", params)
+	}
+}
+
+func TestMainlandChinaTTSCredentialsReachTheAPI(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		tts    vendors.TTS
+		fields string
+	}{
+		{"tencent", cn.NewTencentTTS(cn.TencentTTSOptions{AppID: "app", SecretID: SecretRef("cn", "id"), SecretKey: SecretRef("cn", "key")}), `{"secret_id":"$secrets.cn.id","secret_key":"$secrets.cn.key"}`},
+		{"minimax_duplex", cn.NewMiniMaxDuplexTTS(cn.MiniMaxDuplexTTSOptions{Key: SecretRef("cn", "key"), Model: "speech-2.8-turbo", VoiceSetting: &cn.MiniMaxDuplexVoiceSetting{VoiceID: "voice"}}), `{"key":"$secrets.cn.key"}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var pipelines []map[string]any
+			client := NewAgoraClient(AgoraClientOptions{Area: option.AreaCN, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
+				var body struct {
+					Pipeline map[string]any
+					Agent    struct{ Pipeline map[string]any }
+				}
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Fatal(err)
+				}
+				if body.Pipeline == nil {
+					body.Pipeline = body.Agent.Pipeline
+				}
+				pipelines = append(pipelines, body.Pipeline)
+				return v3Reply(201, `{"agent_id":"a1","agent_name":"a","agent_session_id":"s1","status":"running","create_ts":1}`, `"1"`), nil
+			})})
+			agent := NewAgent(client).WithLlm(managedLLM()).WithTts(tt.tts)
+			if _, err := agent.Save(context.Background(), SaveOptions{Name: "a"}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := agent.CreateSession(CreateSessionOptions{Channel: "room", AgentUID: "1", RemoteUIDs: []string{"2"}}).Start(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if len(pipelines) != 2 {
+				t.Fatalf("requests = %d", len(pipelines))
+			}
+			for _, p := range pipelines {
+				stage := p["tts"].(map[string]any)
+				assertJSONEqual(t, stage["credential"], `{"mode":"byok","fields":`+tt.fields+`}`)
+				if params, _ := json.Marshal(stage["params"]); strings.Contains(string(params), "$secrets") {
+					t.Fatalf("params = %s", params)
+				}
+			}
+		})
 	}
 }
