@@ -84,7 +84,7 @@ Low-level `NewAgentSession` accepts the same session fields via `AgentSessionOpt
 | State | Value | Description |
 |---|---|---|
 | `StatusIdle` | `"idle"` | Initial state, ready to start |
-| `StatusStarting` | `"starting"` | `Start()` called, waiting for API response |
+| `StatusStarting` | `"starting"` | `Start()` was called, or the session exists but the agent isn't running yet |
 | `StatusRunning` | `"running"` | Agent is active and processing |
 | `StatusStopping` | `"stopping"` | The API accepted the stop, but the session hasn't ended yet |
 | `StatusStopped` | `"stopped"` | Agent has stopped (can restart) |
@@ -96,8 +96,29 @@ Statuses this SDK version doesn't know are returned as the API sent them. Such a
 
 - `Start()` is valid from: `idle`, `stopped`, `error`, `stopping`. After an unconfirmed stop, it first checks that the previous session has ended.
 - `Stop()` is valid whenever the session hasn't ended, including after a failed stop
-- `Say()`, `Interrupt()`, `Update()` are valid from: `running`
+- `Say()`, `Speak()`, `Inject()`, `Interrupt()` and `Update()` are valid from: `starting` (after `Start()` returns) and `running`
 - `GetHistory()`, `GetInfo()` require a valid agent ID (any state after a successful start)
+
+### Wait until the agent is running
+
+A session can start before the agent is ready. Until it is, `Status()` is `starting`. You can stop it, but not start it again. `Say`, `Speak`, `Inject`, `Interrupt` and `Update` are sent right away, and the API returns 409 `TaskNotRunning` if the agent isn't ready. To avoid that, wait for `running`:
+
+<!-- snippet: fragment -->
+```go
+for session.Status() == agentkit.StatusStarting {
+    select {
+    case <-ctx.Done():
+        return ctx.Err()
+    case <-time.After(500 * time.Millisecond):
+    }
+    if _, err := session.GetInfo(ctx); err != nil {
+        return err
+    }
+}
+if session.Status() != agentkit.StatusRunning {
+    return fmt.Errorf("session is %s", session.Status())
+}
+```
 
 ## Methods
 
@@ -118,7 +139,7 @@ if err != nil {
 fmt.Println("Agent ID:", agentID)
 ```
 
-Transitions: `idle`/`stopped`/`error` -> `starting` -> `running` (or `error`).
+Transitions: `idle`/`stopped`/`error` -> `starting` -> `running` (or `error`). `Start` can return while the session is still `starting`.
 Returns the agent ID string assigned by the API. The `/join` `name` field comes from `CreateSessionOptions.Name`, or `agent-<unix_timestamp>` when that field is empty.
 
 ### Stop

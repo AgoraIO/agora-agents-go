@@ -160,7 +160,7 @@ Starts the agent session. Returns the agent ID assigned by the API.
 - **Valid from:** `idle`, `stopped`, `error`, `stopping`
 - **After an unconfirmed stop:** retrieves the previous session first. If it has ended, the new start proceeds. If it's still active, `Start` returns an error with its ID. If the lookup fails, RTC sessions start anyway, because the API rejects a second agent on the same channel and UID. Phone calls return an error instead of dialing twice.
 - **After a call attempt that timed out:** returns an error instead of redialing, unless the session has an `IdempotencyKey`
-- **Transitions to:** the status the API returns (success) or `error` (failure). A failed restart keeps the previous session ID, so `Stop` still works.
+- **Transitions to:** the status the API returns, usually `running`, or `starting` if the agent isn't ready yet (success), or `error` (failure). A failed restart keeps the previous session ID, so `Stop` still works.
 - **Emits:** `"started"` on success, `"error"` on failure
 - **Validates:** Avatar config and avatar/TTS sample rate match before making the API call
 - **Sends:** `CreateSessionOptions.Name` as the top-level `/join` `name` field (auto-generated as `agent-<unix_timestamp>` when empty)
@@ -190,7 +190,7 @@ func (s *AgentSession) Say(ctx context.Context, text string, priority *Agora.Spe
 
 Sends text for the agent to speak.
 
-- **Valid from:** `running`
+- **Valid from:** `starting` (after `Start` returns) and `running`. Returns 409 `TaskNotRunning` if the agent isn't ready yet.
 - **Parameters:**
   - `text` — the text to speak
   - `priority` — optional priority level (pass `nil` for default). Use the `agentkit.SpeakPriorityInterrupt.Ptr()`, `agentkit.SpeakPriorityAppend.Ptr()`, or `agentkit.SpeakPriorityIgnore.Ptr()` convenience constants instead of the raw generated enum.
@@ -205,7 +205,7 @@ func (s *AgentSession) Interrupt(ctx context.Context) error
 
 Interrupts the agent's current speech.
 
-- **Valid from:** `running`
+- **Valid from:** `starting` (after `Start` returns) and `running`. Returns 409 `TaskNotRunning` if the agent isn't ready yet.
 
 ### Update
 
@@ -216,7 +216,7 @@ func (s *AgentSession) Update(ctx context.Context, properties *Agora.UpdateAgent
 
 Updates the agent's properties while running.
 
-- **Valid from:** `running`
+- **Valid from:** `starting` (after `Start` returns) and `running`. Returns 409 `TaskNotRunning` if the agent isn't ready yet.
 
 ### GetHistory
 
