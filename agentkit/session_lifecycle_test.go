@@ -2,6 +2,7 @@ package agentkit
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -358,6 +359,25 @@ func TestActionsWhileStarting(t *testing.T) {
 			if s.Status() != StatusStarting {
 				t.Fatalf("status = %s", s.Status())
 			}
+		}
+	}
+}
+
+func TestSessionUIDsAreStrings(t *testing.T) {
+	for _, uids := range [][]string{{"1002", "1001"}, {"agent-bot", "user-1"}} {
+		var transport map[string]any
+		client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
+			var body struct{ Transport map[string]any }
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Error(err)
+			}
+			transport = body.Transport
+			return v3Reply(201, session("one", "running").body, ""), nil
+		})})
+		mustStart(t, (&SavedAgent{ID: "saved", client: client}).CreateSession(CreateSessionOptions{Channel: "room", AgentUID: uids[0], RemoteUIDs: uids[1:]}))
+		subscribers, _ := transport["subscribe_uids"].([]any)
+		if transport["uid"] != uids[0] || len(subscribers) != 1 || subscribers[0] != uids[1] {
+			t.Fatalf("transport = %v", transport)
 		}
 	}
 }
