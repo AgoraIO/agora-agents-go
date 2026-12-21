@@ -1,12 +1,12 @@
 ---
 sidebar_position: 9
 title: Low-Level API
-description: Use generated clients for advanced operations while keeping app-credentials auth as the default.
+description: Use the resource clients for operations outside the AgentKit session lifecycle.
 ---
 
 # Low-Level API
 
-For stored Conversational AI v3 configurations, secrets, project-scoped numbers, and sessions, see the [v3 preview guide](./v3-preview.md). That client is handwritten against the staging schema; the clients below are generated for v2.
+The `platform` package covers all v3 operations. AgentKit exposes the same resource clients on `AgoraClient`. See the [v3 guide](./v3-preview.md#low-level-reference-all-36-operations) for every method.
 
 For starting and managing realtime agent sessions, prefer the AgentKit builder:
 
@@ -17,15 +17,15 @@ For starting and managing realtime agent sessions, prefer the AgentKit builder:
 
 That path generates ConvoAI REST auth and RTC join tokens from app credentials, so application code does not need prebuilt REST tokens, RTC tokens, Customer ID, or Customer Secret.
 
-## Generated Clients
+## Resource clients
 
-The SDK also exposes generated clients for API surfaces that are not part of the AgentKit session lifecycle:
+- `client.Agents` for saved agents
+- `client.Sessions` for sessions
+- `client.Secrets` for provider credentials
+- `client.Numbers` for phone numbers
+- `client.Campaigns` for outbound campaigns
 
-- `client.Telephony` for call status and hangup operations
-- `client.PhoneNumbers` for phone-number list, create, retrieve, update, and delete operations
-- `client.AgentManagement` for management actions such as `agent-think`
-
-Use these when you need REST API operations outside the AgentKit session lifecycle. For new session starts, use AgentKit instead of manually constructing `StartAgentsRequest`; AgentKit handles token generation and supported Agora-managed global models.
+Numbers and campaigns need `CustomerID` and `CustomerSecret`.
 
 ## App-Credentials Client
 
@@ -44,9 +44,8 @@ func main() {
         AppCertificate: "your-app-certificate",
     })
 
-    _ = client.Telephony
-    _ = client.PhoneNumbers
-    _ = client.AgentManagement
+    _ = client.Sessions
+    _ = client.Secrets
 }
 ```
 
@@ -71,4 +70,4 @@ idleTimeout := Agora.Int(120)
 greeting := Agora.String("Hello! How can I help?")
 ```
 
-For full generated method signatures, see [reference.md](../../reference.md).
+The older v2 REST clients are still importable. For their method signatures, see [reference.md](../../reference.md).

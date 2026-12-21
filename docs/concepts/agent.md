@@ -50,12 +50,9 @@ These are passed to `agentkit.NewAgent(client, opts ...AgentOption)`:
 
 | Function | Parameter | Description |
 |---|---|---|
-| `WithPipelineID(pipelineID string)` | AI Studio pipeline ID | Default pipeline for sessions created from this agent |
 | `WithInstructions(instructions string)` | System prompt | Set the agent’s behavioral instructions. |
 | `WithGreeting(text string, options ...GreetingOptions)` | Greeting text | Text spoken when a participant joins. |
 | `WithTurnDetectionConfig(td *TurnDetectionConfig)` | Turn detection config | Configure `turn_detection.language` and cascading-flow SOS/EOS detection |
-| `WithSalConfig(sal *SalConfig)` | SAL config | Speech analytics configuration |
-| `WithAdvancedFeatures(af *AdvancedFeatures)` | Feature flags | RTM, tools, and other advanced features |
 | `WithFillerWords(fw *FillerWordsConfig)` | Filler words | Filler words while waiting for LLM |
 
 Set `FillerWordsContent.Mode` to `static` with `Phrases` or `generated` with `Instructions`. See [filler words](../guides/agent-builder-features.md#filler-words).
@@ -96,15 +93,9 @@ agent := agentkit.NewAgent(client).WithInstructions("You are helpful.").WithLlm(
 | `WithTurnDetection(td *TurnDetectionConfig)` | Pointer to config | Configure `turn_detection.language` and cascading-flow SOS/EOS detection; use `TurnDetectionConfig.Interruption` for interruption behavior |
 | `WithInstructions(instructions string)` | String | Set the agent’s behavioral instructions. |
 | `WithGreeting(text string, options ...GreetingOptions)` | String | Text spoken when a participant joins. |
-| `WithSal(sal *SalConfig)` | Pointer to config | Set SAL configuration |
-| `WithAdvancedFeatures(af *AdvancedFeatures)` | Pointer to config | Set advanced features |
 | `WithFillerWords(fw *FillerWordsConfig)` | Pointer to config | Set filler words configuration |
 
 Use `WithInstructions` to set behavior for any model. Configure failure messages and history limits on the provider.
-
-## Session name
-
-The agent instance `name` sent on `/join` is set on `CreateSession`, not on the `Agent` builder. Pass `CreateSessionOptions.Name` when creating a session; if omitted, AgentKit generates `agent-<unix_timestamp>`. See [Session](./session.md).
 
 ## Agent Getters
 
@@ -156,7 +147,6 @@ if err != nil {
 | `UID` | `uint32` | Numeric UID for token generation |
 | `TokenExpirySeconds` | `int` | Token expiry (default: 3600) |
 | `IdleTimeout` | `*int` | Session idle timeout in seconds |
-| `EnableStringUID` | `*bool` | Enable string UIDs |
 
 If `Token` is empty, `ToProperties` generates one from `AppID` + `AppCertificate`. If both are empty, it returns an error.
 

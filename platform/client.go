@@ -1275,10 +1275,10 @@ func validatePreviewPipeline(value any) error {
 	if raw, ok := pipeline["mode"]; ok && string(raw) != "null" {
 		var mode string
 		if err := json.Unmarshal(raw, &mode); err != nil {
-			return &ValidationError{Message: "v3: preview pipeline mode must be a string", Err: err}
+			return &ValidationError{Message: "v3: pipeline mode must be a string", Err: err}
 		}
 		if mode != "cascaded" && mode != "realtime" {
-			return invalid("v3: preview pipeline mode must be cascaded or realtime")
+			return invalid("v3: pipeline mode must be cascaded or realtime")
 		}
 	}
 	return nil
