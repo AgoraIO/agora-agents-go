@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [v3.0.0] — Unreleased
 
 ### Breaking changes
 
@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
-- `platform.SessionsClient.History` and `agentkit.AgentSession.History` read conversation history via `GET /sessions/{agent_session_id}/history` (the 36th GA operation), returning `platform.SessionHistory` with `platform.HistoryMessage` items. `Status` accepts every session status for forward compatibility, `Items` is never nil, and optional timing fields are pointers. `*platform.APIError.IsHistoryDisabled()` detects the 403 `HistoryDisabled` response for sessions started with retention `none`; 404 `TaskNotFound` and 409 `TaskNotRunning` surface as `*platform.APIError` with their reason and request ID. The `openapi.json` / `openapi.yaml` snapshots add the operation, the `SessionHistory` and `HistoryMessage` schemas, and the `Cache-Control` response header.
+- `platform.SessionsClient.History` and `agentkit.AgentSession.History` read conversation history via `GET /sessions/{agent_session_id}/history`, returning `platform.SessionHistory` with `platform.HistoryMessage` items. `Status` accepts every session status for forward compatibility, `Items` is never nil, and optional timing fields are pointers. `*platform.APIError.IsHistoryDisabled()` detects the 403 `HistoryDisabled` response for sessions started with retention `none`; 404 `TaskNotFound` and 409 `TaskNotRunning` surface as `*platform.APIError` with their reason and request ID. The `openapi.json` / `openapi.yaml` snapshots add the operation, the `SessionHistory` and `HistoryMessage` schemas, and the `Cache-Control` response header.
 - Synced the v3 OpenAPI snapshot (`openapi.json` / `openapi.yaml`) with the 2026-11-27 preview API: semantic `pipeline.turn_detection.start_of_speech` now accepts `interrupt_duration_ms` (120–1200, default 160; shorter speech is ignored) and `prefix_padding_ms` (0–5000, default 800; audio kept from before the detected start), matching VAD. `platform.Pipeline.TurnDetection` is an open map, so these fields pass through without a type change.
 
 ### Fixed

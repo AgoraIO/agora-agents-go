@@ -92,7 +92,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${RELEASE_TAG}"
-          FLAGS=(--prerelease=false)
+          FLAGS=(--prerelease=false --latest)
           if [[ "$TAG" == *-* ]]; then
             FLAGS=(--prerelease --latest=false)
           fi
