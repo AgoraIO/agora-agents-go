@@ -6,7 +6,7 @@ description: Manage agents, sessions, secrets, numbers, and campaigns with the v
 
 # Conversational AI v3 preview (P1)
 
-In v3, an **agent** is a saved configuration identified by `agent_id`. A running instance is a **session**, identified by `agent_session_id`. Use `Agent.CreateSession(...).Start(ctx)` to explicitly start an unsaved Platform session. `Save` creates or updates a saved configuration; it does not start a session. The Go import path remains `github.com/AgoraIO/agora-agents-go/v2`: its `/v2` suffix is the module's semantic major version, independent of the REST API version.
+In v3, an **agent** is a saved configuration identified by `agent_id`. A running instance is a **session**, identified by `agent_session_id`. Use `Agent.CreateSession(...).Start(ctx)` to explicitly start an unsaved Platform session. `Save` creates or updates a saved configuration; it does not start a session. The Go import path is `github.com/AgoraIO/agora-agents-go/v3`. Its `/v3` suffix is the module's semantic major version; the REST API path is versioned separately as `v1`.
 
 ## Migrating from v2
 
@@ -311,9 +311,9 @@ import (
     "log"
     "os"
 
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit"
-    "github.com/AgoraIO/agora-agents-go/v2/option"
-    "github.com/AgoraIO/agora-agents-go/v2/v3"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit"
+    "github.com/AgoraIO/agora-agents-go/v3/option"
+    "github.com/AgoraIO/agora-agents-go/v3/v3"
 )
 
 func main() {
@@ -400,7 +400,7 @@ Assignment accepts `number_id`, `agentkit.Number`, `*agentkit.Number`, or a form
 
 ## Low-level reference: all 36 operations
 
-Import `github.com/AgoraIO/agora-agents-go/v2/v3`. `agentkit.AgoraClient` already has the App ID. The root `client.NewClient(...)` has no App ID option: use `api.ForAppID(appID)` before calling its resources, or construct `v3.NewClient(appID, opts...)` directly. An empty App ID or resource ID fails locally before HTTP.
+Import `github.com/AgoraIO/agora-agents-go/v3/v3`. `agentkit.AgoraClient` already has the App ID. The root `client.NewClient(...)` has no App ID option: use `api.ForAppID(appID)` before calling its resources, or construct `v3.NewClient(appID, opts...)` directly. An empty App ID or resource ID fails locally before HTTP.
 
 Every method takes `ctx context.Context` first and returns `(*v3.Response[T], error)`. Below are its **exact remaining arguments**, response body `T`, and relevant headers. A `Response[T]` contains `Body`, a detached `Header http.Header` with all response headers, raw `ETag`, `RequestID` (from `Agora-Request-Id`), and `StatusCode`. Use `response.Header.Get("Location")` or `response.Header.Get("Idempotent-Replayed")` to inspect those headers. `ifMatch` must be the literal ETag, including quotes if the server sent them. `""` omits optional header arguments.
 
@@ -532,13 +532,13 @@ The v3 package is **handwritten against the repository-root `openapi.json` / `op
 
 ## Install the preview
 
-Use the slashless preview branch (Go rejects a slash in a branch version query):
+Install the latest v3 release or prerelease:
 
 ```sh
-go get github.com/AgoraIO/agora-agents-go/v2@v2.14.0-alpha.3
+go get github.com/AgoraIO/agora-agents-go/v3@latest
 ```
 
-The alpha.3 preview uses tag `v2.14.0-alpha.3`, compatible with the existing `/v2` module path. This checkout prepares that release; the command is available after the tag is published. Use `go get github.com/AgoraIO/agora-agents-go/v2@COMMIT` with a commit SHA from `release/v3-platform`. Go resolves it to a pseudo-version.
+The command works once the first `v3` tag is published. Until then, use a commit. Use `go get github.com/AgoraIO/agora-agents-go/v3@COMMIT` with a commit SHA from `release/v3-platform`. Go resolves it to a pseudo-version.
 
 ## Explicit sessions and outbound calls
 

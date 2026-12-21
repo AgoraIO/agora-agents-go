@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
 )
 
 func TestGroqSerializesAsOpenAICompatible(t *testing.T) {

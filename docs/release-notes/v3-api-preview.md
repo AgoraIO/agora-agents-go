@@ -6,13 +6,13 @@ This checkout adds handwritten Go resources for saved agents, secrets, project n
 
 Campaign creation accepts up to 50,000 contacts, data-retention policy, and the current pacing and call-policy fields. Session and campaign create/lifecycle operations support the service's 24-hour idempotency keys.
 
-The preview rollout is currently US-only. The SDK does not enforce a region restriction; confirm that the target project is enabled before using the preview. These APIs are available from a build of the `release/v3-platform` branch; the published `@latest` Go module does not select this branch.
+The preview rollout is currently US-only. The SDK does not enforce a region restriction; confirm that the target project is enabled before using the preview. These APIs are available from a build of the `release/v3-platform` branch; the published `/v2` module does not include them.
 
 ## Documentation feedback fixes (2026-10-28)
 
 Added explicit ephemeral sessions and outbound `Call` helpers; fixed LLM vendor defaults, managed-model gating, Gemini credentials, ARES keywords/default language, Deepgram credentials and ASR language/endpoint mapping. MiniMax has typed voice/audio options and preserves additional nested settings. Saved-number assignment supports inbound end-call policy. Optional session analysis and both secret-key metadata response shapes are decoded. Platform RTC tokens are generated when an explicit UID and certificate permit it; otherwise server token defaults apply. AgentKit now exposes secret-key types, `TurnInterruption`, VAD/semantic constants, and pointer helpers.
 
-Use `go get github.com/AgoraIO/agora-agents-go/v2@COMMIT` with a commit SHA from `release/v3-platform`. Go resolves it to a pseudo-version. The Go module remains `/v2`, so a v3 tag is not a compatible module release.
+Use `go get github.com/AgoraIO/agora-agents-go/v3@COMMIT` with a commit SHA from `release/v3-platform`. Go resolves it to a pseudo-version. The Go module path is now `/v3`. The `/v2` module stays on the published v2 API.
 
 ## Session authentication and provider corrections (2026-10-29)
 

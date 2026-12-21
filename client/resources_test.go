@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/AgoraIO/agora-agents-go/v2/client"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v3/client"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 type transport func(*http.Request) (*http.Response, error)

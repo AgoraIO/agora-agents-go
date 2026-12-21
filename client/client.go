@@ -2,8 +2,8 @@
 package client
 
 import (
-	"github.com/AgoraIO/agora-agents-go/v2/option"
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
+	"github.com/AgoraIO/agora-agents-go/v3/v3"
 )
 
 type Client = v3.Client

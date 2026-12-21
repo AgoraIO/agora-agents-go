@@ -160,9 +160,9 @@ func (r *RequestOptions) cloneHeader() http.Header {
 		headers[canonical] = append(headers[canonical], values...)
 	}
 	headers.Set("X-Fern-Language", "Go")
-	headers.Set("X-Fern-SDK-Name", "github.com/AgoraIO/agora-agents-go/v2")
-	headers.Set("X-Fern-SDK-Version", "v2.14.0-alpha.3")
-	headers.Set("User-Agent", "github.com/AgoraIO/agora-agents-go/v2.14.0-alpha.3")
+	headers.Set("X-Fern-SDK-Name", "github.com/AgoraIO/agora-agents-go/v3")
+	headers.Set("X-Fern-SDK-Version", "v3.0.0-alpha.4")
+	headers.Set("User-Agent", "github.com/AgoraIO/agora-agents-go/v3.0.0-alpha.4")
 	return headers
 }
 

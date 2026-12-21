@@ -38,7 +38,7 @@ Use a unique avatar `AgoraUID`; do not reuse the session `AgentUID`. If you prov
 
 ## Tavus, Protoface, and LemonSlice providers
 
-Import `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`. These provider
+Import `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`. These provider
 wrappers reuse GenericAvatar serialization, the `generic` wire vendor, session
 defaults, token handling, and sample rate behavior. GenericAvatar itself still
 requires an explicit APIBaseURL.
@@ -121,9 +121,9 @@ import (
     "log"
     "time"
 
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit"
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-    "github.com/AgoraIO/agora-agents-go/v2/option"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+    "github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 func main() {
@@ -227,8 +227,8 @@ import (
     "fmt"
     "time"
 
-    agentkit "github.com/AgoraIO/agora-agents-go/v2/agentkit/cn"
-    vendors "github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors"
+    agentkit "github.com/AgoraIO/agora-agents-go/v3/agentkit/cn"
+    vendors "github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors"
 )
 
 func main() {

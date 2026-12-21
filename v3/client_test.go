@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AgoraIO/agora-agents-go/v2/core"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v3/core"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 type httpFunc func(*http.Request) (*http.Response, error)

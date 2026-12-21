@@ -3,10 +3,10 @@ package cn
 import (
 	"slices"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	base "github.com/AgoraIO/agora-agents-go/v2/agentkit"
-	cnvendors "github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors"
-	agentcore "github.com/AgoraIO/agora-agents-go/v2/agentkit/core"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	base "github.com/AgoraIO/agora-agents-go/v3/agentkit"
+	cnvendors "github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors"
+	agentcore "github.com/AgoraIO/agora-agents-go/v3/agentkit/core"
 )
 
 type (

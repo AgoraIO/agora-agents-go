@@ -6,7 +6,7 @@ description: Complete API reference for agentkit.AgentSession — lifecycle meth
 
 # Session Reference
 
-Package: `github.com/AgoraIO/agora-agents-go/v2/agentkit`
+Package: `github.com/AgoraIO/agora-agents-go/v3/agentkit`
 
 ## CreateSession
 

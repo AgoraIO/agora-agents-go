@@ -13,13 +13,13 @@ import (
 	"sync"
 	"time"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	agentcore "github.com/AgoraIO/agora-agents-go/v2/agentkit/core"
-	"github.com/AgoraIO/agora-agents-go/v2/agentmanagement"
-	"github.com/AgoraIO/agora-agents-go/v2/agents"
-	"github.com/AgoraIO/agora-agents-go/v2/core"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	agentcore "github.com/AgoraIO/agora-agents-go/v3/agentkit/core"
+	"github.com/AgoraIO/agora-agents-go/v3/agentmanagement"
+	"github.com/AgoraIO/agora-agents-go/v3/agents"
+	"github.com/AgoraIO/agora-agents-go/v3/core"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
+	"github.com/AgoraIO/agora-agents-go/v3/v3"
 )
 
 // AgentSessionLifecycle is the local client lifecycle state for AgentSession.

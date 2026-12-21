@@ -3,7 +3,7 @@ package agentkit
 import (
 	"fmt"
 
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/v3"
 )
 
 // AgentKit paths that call v3 report local failures with the v3 error

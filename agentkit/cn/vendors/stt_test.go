@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
 )
 
 var _ func(...FengmingSTTOptions) *FengmingSTT = NewFengmingSTT

@@ -6,9 +6,9 @@ description: Complete API reference for all vendor constructors and configuratio
 
 # Vendors Reference
 
-Package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`
+Package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`
 
-This reference describes the default/global vendor package. Mainland China vendor constructors live under `github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors`.
+This reference describes the default/global vendor package. Mainland China vendor constructors live under `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors`.
 
 ## Platform Preview providers
 
@@ -26,8 +26,8 @@ Use a secret reference for each saved provider key. Speko LLM defaults to model 
 
 ## Package layout
 
-- Global/default package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`
-- CN package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors`
+- Global/default package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`
+- CN package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors`
 
 ## SampleRate
 
@@ -295,7 +295,7 @@ Panics if `Voice` is empty. `APIKey`, `Model`, and `BaseURL` are required togeth
 func NewGenericTTS(opts GenericTTSOptions) *GenericTTS
 ```
 
-Available in both `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors` and `github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors`. Panics if `URL` is empty, malformed, lacks a host, or uses a scheme other than HTTP or HTTPS. Supported URLs serialize with `vendor: "generic_http"`.
+Available in both `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors` and `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors`. Panics if `URL` is empty, malformed, lacks a host, or uses a scheme other than HTTP or HTTPS. Supported URLs serialize with `vendor: "generic_http"`.
 
 `AdditionalParams` values are copied into `tts.params` first. Non-empty named fields take precedence over matching additional parameters.
 
@@ -563,7 +563,7 @@ Panics if `APIKey` or `Language` is empty.
 func NewGradiumTTS(opts GradiumTTSOptions) *GradiumTTS
 ```
 
-Panics if `APIKey` is empty. Available only in `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`.
+Panics if `APIKey` is empty. Available only in `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`.
 
 `AdditionalParams` values are copied into `tts.params` first. Non-empty named fields take precedence over matching additional parameters.
 
@@ -586,7 +586,7 @@ Panics if `APIKey` is empty. Available only in `github.com/AgoraIO/agora-agents-
 func NewMistralTTS(opts MistralTTSOptions) *MistralTTS
 ```
 
-Panics if `APIKey` is empty. Available only in `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`.
+Panics if `APIKey` is empty. Available only in `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`.
 
 `AdditionalParams` values are copied into `tts.params` first. Non-empty named fields take precedence over matching additional parameters.
 
@@ -602,7 +602,7 @@ Panics if `APIKey` is empty. Available only in `github.com/AgoraIO/agora-agents-
 
 ### NewTypecastTTS
 
-Package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`
+Package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`
 
 <!-- snippet: fragment -->
 ```go
@@ -818,7 +818,7 @@ Panics if `APIKey` or `Language` is empty.
 
 ### NewAresSTT
 
-Package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`
+Package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`
 
 <!-- snippet: fragment -->
 ```go
@@ -1002,7 +1002,7 @@ For complete examples and main-body settings, see [GPT Live v3](../guides/openai
 
 ### NewAzureOpenAIRealtime
 
-Package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`
+Package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`
 
 <!-- snippet: fragment -->
 ```go
@@ -1126,7 +1126,7 @@ func NewVertexAI(opts VertexAIOptions) *VertexAI
 
 ## CN STT and MLLM Vendors
 
-The following constructors live in `github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors` and are used with `agentkit/cn.Agent`.
+The following constructors live in `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors` and are used with `agentkit/cn.Agent`.
 
 ### NewQwenOmni
 
@@ -1304,13 +1304,13 @@ See [provider examples](../guides/avatars.md#tavus-protoface-and-lemonslice-prov
 
 ## CN Avatar Vendors
 
-CN avatar constructors live in `github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors` and are used with `agentkit/cn.Agent.WithAvatar`.
+CN avatar constructors live in `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors` and are used with `agentkit/cn.Agent.WithAvatar`.
 
 For CN STT, LLM, and TTS constructors, see [Vendors concept — CN Vendors](../concepts/vendors.md#cn-vendors-agentkitcnvendors).
 
 ### NewSensetimeAvatar
 
-Package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors`
+Package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors`
 
 Use with `agentkit/cn.Agent.WithAvatar`. See [Avatars Guide](../guides/avatars.md#sensetime-avatar-example-cn) for a full example.
 
@@ -1360,7 +1360,7 @@ Required TTS sample rate: **not enforced** (`RequiredSampleRate()` returns `0`).
 
 ### NewSpatiusAvatar
 
-Package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors`
+Package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors`
 
 Use with `agentkit/cn.Agent.WithAvatar`.
 

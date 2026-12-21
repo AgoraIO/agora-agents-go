@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/AgoraIO/agora-agents-go/v2/core"
+	"github.com/AgoraIO/agora-agents-go/v3/core"
 )
 
 type authTestHTTPClient func(*http.Request) (*http.Response, error)

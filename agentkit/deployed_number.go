@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/v3"
 )
 
 type AssignNumberOptions struct {

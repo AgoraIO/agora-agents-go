@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
 )
 
 // ElevenLabsSTTOptions configures ElevenLabs ASR for global deployments.

@@ -3,8 +3,8 @@ package agentkit
 import (
 	"testing"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

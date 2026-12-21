@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/AgoraIO/agora-agents-go/v2/option"
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
+	"github.com/AgoraIO/agora-agents-go/v3/v3"
 )
 
 func TestAgentSessionHistoryDelegatesToV3(t *testing.T) {

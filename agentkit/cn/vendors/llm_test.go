@@ -3,7 +3,7 @@ package vendors
 import (
 	"testing"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
 )
 
 func TestDomesticOpenAICompatibleLLMVendorsSetVendorHint(t *testing.T) {

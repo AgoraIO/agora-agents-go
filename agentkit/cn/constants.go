@@ -1,6 +1,6 @@
 package cn
 
-import base "github.com/AgoraIO/agora-agents-go/v2/agentkit"
+import base "github.com/AgoraIO/agora-agents-go/v3/agentkit"
 
 var (
 	SalModeLocking     = base.SalModeLocking

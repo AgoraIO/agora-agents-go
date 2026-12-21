@@ -16,10 +16,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	agentcore "github.com/AgoraIO/agora-agents-go/v2/agentkit/core"
-	"github.com/AgoraIO/agora-agents-go/v2/core"
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	agentcore "github.com/AgoraIO/agora-agents-go/v3/agentkit/core"
+	"github.com/AgoraIO/agora-agents-go/v3/core"
+	"github.com/AgoraIO/agora-agents-go/v3/v3"
 )
 
 var (

@@ -3,8 +3,8 @@ package agentkit_test
 import (
 	"testing"
 
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit"
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
 )
 
 func TestGeminiAndGPTLiveStayOnProduction(t *testing.T) {

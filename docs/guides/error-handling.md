@@ -17,7 +17,7 @@ import (
     "log"
     "net/http"
 
-    core "github.com/AgoraIO/agora-agents-go/v2/core"
+    core "github.com/AgoraIO/agora-agents-go/v3/core"
 )
 
 func main() {

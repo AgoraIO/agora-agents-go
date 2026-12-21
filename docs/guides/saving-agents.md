@@ -6,7 +6,7 @@ description: Use one immutable Agent config with existing sessions or save it fo
 
 # Configure, run, and save agents
 
-Build an `Agent` configuration once, then choose whether to start an existing session or save the configuration for reuse. The Go module path remains `/v2` for its semantic major version. Inline sessions use the ephemeral endpoint. On the `release/v3-platform` branch, `Agent.Save` stores a v3 configuration, and `SavedAgent.CreateSession` starts a session from its saved ID.
+Build an `Agent` configuration once, then choose whether to start an existing session or save the configuration for reuse. The Go module path is `github.com/AgoraIO/agora-agents-go/v3`. Inline sessions use the ephemeral endpoint. On the `release/v3-platform` branch, `Agent.Save` stores a v3 configuration, and `SavedAgent.CreateSession` starts a session from its saved ID.
 
 ## Run a session with inline credentials
 
@@ -50,7 +50,7 @@ if err != nil { return err }
 
 `Save` without `AgentID` creates a stored agent. `saved.Update(ctx, config)` updates it conditionally using the current ETag; a stale ETag returns `agentkit.ErrPreconditionFailed`. `agentkit.GetSavedAgent(ctx, client, agentID)` reloads a handle. Start a session from the saved handle with `saved.CreateSession(opts)`, then use the same `Start`, `GetInfo`, and `Stop` methods as an inline session. `GetInfo` reports the v3 `agent_session_id` separately from the v2 `agent_id`.
 
-For this stored-agent preview, `AgoraClientOptions.V3.BaseURL` optionally overrides the default `https://preview.ai.agora.io` origin. Token007 and Basic authentication are supported; internal Studio headers are rejected. Use the `release/v3-platform` branch build; the normal `@latest` installation command does not select it. See the [advanced v3 guide](./v3-preview.md) for transport, pagination, response headers, and API limits.
+For this stored-agent preview, `AgoraClientOptions.V3.BaseURL` optionally overrides the default `https://preview.ai.agora.io` origin. Token007 and Basic authentication are supported; internal Studio headers are rejected. Use the `release/v3-platform` branch build. See the [advanced v3 guide](./v3-preview.md) for transport, pagination, response headers, and API limits.
 
 ## Store credentials as secret references
 

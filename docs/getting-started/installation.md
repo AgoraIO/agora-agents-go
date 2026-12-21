@@ -13,30 +13,30 @@ description: Install the Agora Conversational AI Go SDK and configure your proje
 ## Install
 
 ```sh
-go get github.com/AgoraIO/agora-agents-go/v2@v2.14.0-alpha.3
+go get github.com/AgoraIO/agora-agents-go/v3@latest
 ```
 
 ## Import Paths
 
 The SDK is organized into several packages. Import the ones you need:
 
-Use `go get github.com/AgoraIO/agora-agents-go/v2@COMMIT` with a commit SHA from `release/v3-platform`. Go resolves it to a pseudo-version. The module import path remains `/v2`.
+Use `go get github.com/AgoraIO/agora-agents-go/v3@COMMIT` with a commit SHA from `release/v3-platform`. Go resolves it to a pseudo-version. Every import path starts with `github.com/AgoraIO/agora-agents-go/v3`.
 
 ```go
 // Root package — type definitions, pointer helpers (Agora.String(), Agora.Bool(), etc.), environments
-Agora "github.com/AgoraIO/agora-agents-go/v2"
+Agora "github.com/AgoraIO/agora-agents-go/v3"
 
 // Fern-generated client — low-level API access
-"github.com/AgoraIO/agora-agents-go/v2/client"
+"github.com/AgoraIO/agora-agents-go/v3/client"
 
 // Request options — authentication, base URL, retries, HTTP client
-"github.com/AgoraIO/agora-agents-go/v2/option"
+"github.com/AgoraIO/agora-agents-go/v3/option"
 
 // Wrapper layer — Agent builder with functional options, session lifecycle
-"github.com/AgoraIO/agora-agents-go/v2/agentkit"
+"github.com/AgoraIO/agora-agents-go/v3/agentkit"
 
 // Vendor constructors — LLM, TTS, STT, MLLM, and Avatar vendors
-"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
+"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
 ```
 
 ## Verify Installation
@@ -47,7 +47,7 @@ package main
 import (
     "fmt"
 
-    Agora "github.com/AgoraIO/agora-agents-go/v2"
+    Agora "github.com/AgoraIO/agora-agents-go/v3"
 )
 
 func main() {
@@ -67,6 +67,8 @@ go run main.go
 
 ## Migrating from a previous module path
 
-In v2.0.0, the repository remains [AgoraIO/agora-agents-go](https://github.com/AgoraIO/agora-agents-go), and the Go module path is `github.com/AgoraIO/agora-agents-go/v2`. Replace `github.com/AgoraIO-Conversational-AI/agent-server-sdk-go` in `go.mod` and in all import paths, then run `go mod tidy`.
+From v2, replace `github.com/AgoraIO/agora-agents-go/v2` with `github.com/AgoraIO/agora-agents-go/v3` in all import paths, then run `go mod tidy`. Go treats the two major versions as separate modules, so one program can import both while you migrate. The AgentKit API also changed: follow the [v3 guide](../guides/v3-preview.md).
 
-For the full change list, see [changelog — v2.0.0](../../changelog.md#v200--2026-05-21).
+From `github.com/AgoraIO-Conversational-AI/agent-server-sdk-go`, make the same replacement with that path.
+
+For the full change list, see the [changelog](../../changelog.md).

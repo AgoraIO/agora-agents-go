@@ -10,10 +10,10 @@ import (
 	"time"
 
 	"github.com/AgoraIO-Community/go-tokenbuilder/accesstoken2"
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
+	"github.com/AgoraIO/agora-agents-go/v3/v3"
 )
 
 func assertConvoAIToken(t *testing.T, value, appID, certificate, channel, account string, tokenTTL, privilegeTTL uint32) {

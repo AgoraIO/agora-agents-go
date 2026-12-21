@@ -5,7 +5,7 @@ import (
 	"maps"
 	neturl "net/url"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
 )
 
 // ensureMcpTransport sets transport to "streamable_http" on each MCP server

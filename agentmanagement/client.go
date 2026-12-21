@@ -4,10 +4,10 @@ package agentmanagement
 
 import (
 	context "context"
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	core "github.com/AgoraIO/agora-agents-go/v2/core"
-	internal "github.com/AgoraIO/agora-agents-go/v2/internal"
-	option "github.com/AgoraIO/agora-agents-go/v2/option"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	core "github.com/AgoraIO/agora-agents-go/v3/core"
+	internal "github.com/AgoraIO/agora-agents-go/v3/internal"
+	option "github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 type Client struct {

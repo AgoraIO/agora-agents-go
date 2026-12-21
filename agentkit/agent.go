@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"time"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	agentcore "github.com/AgoraIO/agora-agents-go/v2/agentkit/core"
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-	sdkcore "github.com/AgoraIO/agora-agents-go/v2/core"
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	agentcore "github.com/AgoraIO/agora-agents-go/v3/agentkit/core"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+	sdkcore "github.com/AgoraIO/agora-agents-go/v3/core"
+	"github.com/AgoraIO/agora-agents-go/v3/v3"
 )
 
 type Message = v3.Message

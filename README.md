@@ -1,9 +1,9 @@
 # Agora Agents Go
 
-Conversational AI v3 P1 preview: [stored agents, secrets, numbers, and sessions](docs/guides/v3-preview.md). The Go module's `/v2` suffix is its semantic major version, not the REST API version.
+Conversational AI v3 P1 preview: [stored agents, secrets, numbers, and sessions](docs/guides/v3-preview.md). The Go module's `/v3` suffix is its semantic major version. The REST API path is versioned separately as `v1`.
 
 [![fern shield](https://img.shields.io/badge/%F0%9F%8C%BF-Built%20with%20Fern-brightgreen)](https://buildwithfern.com?utm_source=github&utm_medium=github&utm_campaign=readme&utm_source=https%3A%2F%2Fgithub.com%2FAgoraIO%2Fagora-agents-go)
-[![Go Reference](https://pkg.go.dev/badge/github.com/AgoraIO/agora-agents-go/v2.svg)](https://pkg.go.dev/github.com/AgoraIO/agora-agents-go/v2)
+[![Go Reference](https://pkg.go.dev/badge/github.com/AgoraIO/agora-agents-go/v3.svg)](https://pkg.go.dev/github.com/AgoraIO/agora-agents-go/v3)
 [![Go Report Card](https://goreportcard.com/badge/github.com/AgoraIO/agora-agents-go)](https://goreportcard.com/report/github.com/AgoraIO/agora-agents-go)
 [![Release](https://img.shields.io/github/v/release/AgoraIO/agora-agents-go?sort=semver)](https://github.com/AgoraIO/agora-agents-go/releases)
 
@@ -14,7 +14,7 @@ and multimodal flows (MLLM) for real-time audio processing.
 ## Install
 
 ```sh
-go get github.com/AgoraIO/agora-agents-go/v2@latest
+go get github.com/AgoraIO/agora-agents-go/v3@latest
 ```
 
 ## Requirements
@@ -27,7 +27,7 @@ Use the same immutable `Agent` configuration to start an existing session or sav
 
 ## Conversational AI v3 P1 preview
 
-This checkout includes a handwritten client for the Conversational AI API v1 path used by the v3 preview. Install these features with `go get github.com/AgoraIO/agora-agents-go/v2@v2.14.0-alpha.3`; the `@latest` installation command above does not select prereleases. Use `go get github.com/AgoraIO/agora-agents-go/v2@COMMIT` with a commit SHA from `release/v3-platform`. Go resolves it to a pseudo-version. The module path remains `/v2` because that suffix is the Go module's semantic major version, not the REST API version. Use `Agent.CreateSession(...).Start(ctx)` for an explicit unsaved Platform session, or `SavedAgent.CreateSession` for a saved agent. `Agent.Call` and `SavedAgent.Call` configure outbound calls.
+This checkout includes a handwritten client for the Conversational AI API v1 path used by the v3 preview. To try a commit before a tagged release, use the commit form. Use `go get github.com/AgoraIO/agora-agents-go/v3@COMMIT` with a commit SHA from `release/v3-platform`. Go resolves it to a pseudo-version. Use `Agent.CreateSession(...).Start(ctx)` for an explicit unsaved Platform session, or `SavedAgent.CreateSession` for a saved agent. `Agent.Call` and `SavedAgent.Call` configure outbound calls.
 
 - `Agent.Save` creates a stored configuration, and `SavedAgent.Update` updates it with an ETag guarded patch. `WithVariable` adds typed template or extraction variables.
 - `AgoraClient.Secrets` and `AgoraClient.Numbers` provide project setup. `agentkit.SecretRef("set", "key")` stores a `$secrets.set.key` reference in the agent configuration; secret values are write-only.
@@ -50,10 +50,10 @@ import (
     "os"
     "time"
 
-    Agora "github.com/AgoraIO/agora-agents-go/v2"
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit"
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-    "github.com/AgoraIO/agora-agents-go/v2/option"
+    Agora "github.com/AgoraIO/agora-agents-go/v3"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+    "github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 const (
@@ -213,7 +213,7 @@ agent := agentkit.NewAgent(client, agentkit.WithTurnDetectionConfig(&agentkit.Tu
 }))
 ```
 
-Migrating from `github.com/AgoraIO-Conversational-AI/agent-server-sdk-go`? Update your module path and imports to `github.com/AgoraIO/agora-agents-go/v2` — see the [v2.0.0 changelog](./changelog.md#v200--2026-05-21) or [installation guide](./docs/getting-started/installation.md#migrating-from-a-previous-module-path).
+Migrating from `github.com/AgoraIO-Conversational-AI/agent-server-sdk-go`? Update your module path and imports to `github.com/AgoraIO/agora-agents-go/v3` — see the [v2.0.0 changelog](./changelog.md#v200--2026-05-21) or [installation guide](./docs/getting-started/installation.md#migrating-from-a-previous-module-path).
 
 ## BYOK
 

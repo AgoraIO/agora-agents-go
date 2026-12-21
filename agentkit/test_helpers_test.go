@@ -1,6 +1,6 @@
 package agentkit
 
-import "github.com/AgoraIO/agora-agents-go/v2/option"
+import "github.com/AgoraIO/agora-agents-go/v3/option"
 
 func testAgoraClient() *AgoraClient {
 	return NewAgoraClient(AgoraClientOptions{

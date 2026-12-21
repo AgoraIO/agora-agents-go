@@ -1,7 +1,7 @@
 package option
 
 import (
-	core "github.com/AgoraIO/agora-agents-go/v2/core"
+	core "github.com/AgoraIO/agora-agents-go/v3/core"
 )
 
 // WithToken sets the Authorization header to "agora token=<token>" for ConvoAI REST API auth.

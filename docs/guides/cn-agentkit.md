@@ -18,8 +18,8 @@ import (
     "fmt"
     "time"
 
-    agentkit "github.com/AgoraIO/agora-agents-go/v2/agentkit/cn"
-    vendors "github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors"
+    agentkit "github.com/AgoraIO/agora-agents-go/v3/agentkit/cn"
+    vendors "github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors"
 )
 
 func main() {
@@ -79,10 +79,10 @@ agent := agentkit.NewAgent(client).WithMllm(
 
 ## Package Layout
 
-- Global/default package: `github.com/AgoraIO/agora-agents-go/v2/agentkit`
-- Global/default vendors: `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`
-- CN facade: `github.com/AgoraIO/agora-agents-go/v2/agentkit/cn`
-- CN vendors: `github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors`
+- Global/default package: `github.com/AgoraIO/agora-agents-go/v3/agentkit`
+- Global/default vendors: `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`
+- CN facade: `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn`
+- CN vendors: `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors`
 
 ## Supported Surfaces
 

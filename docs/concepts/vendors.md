@@ -10,8 +10,8 @@ The default `agentkit/vendors` package provides constructor functions for the gl
 
 ## Package layout
 
-- Global/default package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`
-- CN package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors`
+- Global/default package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`
+- CN package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors`
 
 ## Vendor Interfaces
 

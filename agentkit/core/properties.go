@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/v3"
 )
 
 // ErrSecretRefNotSupported prevents v3 secret references from reaching v2 join.

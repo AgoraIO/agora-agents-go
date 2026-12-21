@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 func TestCampaignEightOperations(t *testing.T) {

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Breaking changes
+
+- **Go module path** — The module is now `github.com/AgoraIO/agora-agents-go/v3`. Replace `/v2` with `/v3` in every import path and run `go mod tidy`. The `/v2` module remains available for v2 maintenance releases, and both can be imported in one program during a migration. This line now uses standard `v3.x.y` tags, replacing the earlier `v2.14.0-alpha` compatibility versions.
+
 ### Added
 
 - `v3.SessionsClient.History` and `agentkit.AgentSession.History` read conversation history via `GET /sessions/{agent_session_id}/history` (the 36th GA operation), returning `v3.SessionHistory` with `v3.HistoryMessage` items. `Status` accepts every session status for forward compatibility, `Items` is never nil, and optional timing fields are pointers. `*v3.APIError.IsHistoryDisabled()` detects the 403 `HistoryDisabled` response for sessions started with retention `none`; 404 `TaskNotFound` and 409 `TaskNotRunning` surface as `*v3.APIError` with their reason and request ID. The `openapi.json` / `openapi.yaml` snapshots add the operation, the `SessionHistory` and `HistoryMessage` schemas, and the `Cache-Control` response header.

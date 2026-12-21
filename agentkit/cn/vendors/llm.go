@@ -1,6 +1,6 @@
 package vendors
 
-import Agora "github.com/AgoraIO/agora-agents-go/v2"
+import Agora "github.com/AgoraIO/agora-agents-go/v3"
 
 type OpenAIOptions struct {
 	APIKey            string

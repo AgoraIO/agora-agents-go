@@ -9,7 +9,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/AgoraIO/agora-agents-go/v2/core"
+	"github.com/AgoraIO/agora-agents-go/v3/core"
 )
 
 // Redaction for debug session logging.

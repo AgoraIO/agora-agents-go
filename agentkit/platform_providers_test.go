@@ -2,8 +2,8 @@ package agentkit
 
 import (
 	"encoding/json"
-	cn "github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors"
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
+	cn "github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
 	"strings"
 	"testing"
 )

@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strconv"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	basecore "github.com/AgoraIO/agora-agents-go/v2/core"
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	basecore "github.com/AgoraIO/agora-agents-go/v3/core"
+	"github.com/AgoraIO/agora-agents-go/v3/v3"
 )
 
 type VariableDefinition = v3.VariableDefinition

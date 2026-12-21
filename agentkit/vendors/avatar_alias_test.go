@@ -6,9 +6,9 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit"
-	agentcore "github.com/AgoraIO/agora-agents-go/v2/agentkit/core"
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit"
+	agentcore "github.com/AgoraIO/agora-agents-go/v3/agentkit/core"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
 )
 
 // External consumer checks preserve constructor names and Avatar compatibility.

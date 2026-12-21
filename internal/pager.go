@@ -3,7 +3,7 @@ package internal
 import (
 	"context"
 
-	"github.com/AgoraIO/agora-agents-go/v2/core"
+	"github.com/AgoraIO/agora-agents-go/v3/core"
 )
 
 // PagerMode represents the different types of pagination modes.

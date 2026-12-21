@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	"github.com/AgoraIO-Community/go-tokenbuilder/accesstoken2"
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
+	"github.com/AgoraIO/agora-agents-go/v3/v3"
 )
 
 type clientAuthTransport func(*http.Request) (*http.Response, error)

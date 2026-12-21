@@ -11,4 +11,4 @@ Start with the [repository card](docs/ai/L0_repo_card.md). Follow the relevant l
 - Use prerelease tags for release candidates. Check package versions, publishing workflows and distribution channels before creating a tag. Pushing a version tag can publish packages.
 - Before retiring a branch, verify its changes are preserved and check open PR bases, installation instructions, GitHub Actions and Fern targets.
 
-While the module path ends in `/v2`, use a compatible v2 prerelease tag. A tag such as `v3.0.0-rc.1` requires the module and import paths to move to `/v3` first.
+The module path ends in `/v3`, so tags on this line must be `v3.x.y` or a `v3.x.y-` prerelease. Go rejects any other major version. Keep breaking changes out of `/v2`: anyone running `go get -u` would receive them.

@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"strings"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
 )
 
 type OpenAIRealtimeOptions struct {
