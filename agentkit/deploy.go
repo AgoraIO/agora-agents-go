@@ -1175,7 +1175,7 @@ func clearMissing(old, new map[string]any, path string) map[string]any {
 		}
 		if path == "" && k == "pipeline" {
 			if _, ok := new[k]; !ok {
-				// Clause GA forbids pipeline: null on PATCH /agents/{id}; omit to keep unchanged.
+				// The v3 API rejects pipeline: null on PATCH /agents/{id}; omit to keep unchanged.
 				continue
 			}
 		}
@@ -1215,7 +1215,7 @@ func credentialMergePatch(value any, module, oldVendor string) any {
 		return value
 	}
 	if credential["mode"] == "managed" {
-		// Managed credentials have no fields. Clause GA rejects
+		// Managed credentials have no fields. The v3 API rejects
 		// "fields": null on PATCH; a {"mode":"managed"} credential replaces any
 		// previous BYOK credential as a whole.
 		delete(credential, "fields")

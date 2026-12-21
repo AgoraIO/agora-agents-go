@@ -132,7 +132,7 @@ session := agent.CreateSession(agentkit.CreateSessionOptions{
 
 Region constants now use lowercase values. Choose `global`, `north_america`, `europe`, `asia`, `india`, or `japan`. Only `global` allows excluding one non-global region.
 
-**Rollout pending.** The engineering OpenAPI file omits this field. Confirm backend support before relying on regional restrictions.
+**Rollout pending.** The published API contract omits this field. Confirm backend support before relying on regional restrictions.
 
 ## RTC media encryption
 

@@ -1445,7 +1445,7 @@ func TestCustomLLMGenericTTSAresSarvamAndMiniMaxV3Mapping(t *testing.T) {
 	ref := SecretRef("prod", "key")
 	// Custom LLM without model + Generic HTTP TTS + ARES keywords
 	agent := NewAgent(c).
-		WithStt(vendors.NewAresSTT(vendors.AresSTTOptions{Keywords: []string{"Agora", "Clause"}})).
+		WithStt(vendors.NewAresSTT(vendors.AresSTTOptions{Keywords: []string{"Agora", "Convo"}})).
 		WithLlm(vendors.NewCustomLLM(vendors.CustomLLMOptions{APIKey: ref, BaseURL: "https://custom.example.com/v1/chat/completions"})).
 		WithTts(vendors.NewGenericTTS(vendors.GenericTTSOptions{URL: "https://tts.example.com/synthesize", APIKey: ref, Headers: map[string]string{"X-Client": "go"}}))
 	created, err := agent.toV3("Custom")
