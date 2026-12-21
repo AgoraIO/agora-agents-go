@@ -11,7 +11,7 @@ import (
 )
 
 func TestAgentSessionHistoryDelegatesToV3(t *testing.T) {
-	const sessionPath = "/conversational-ai/v1/projects/app/sessions/run"
+	const sessionPath = "/v1/projects/app/sessions/run"
 	var calls []string
 	historyCode, historyBody := 200, `{"agent_session_id":"run","status":"running","start_ts":1737111452,"items":[{"role":"user","content":"Is my order ready?","turn_id":1,"audio_processing_delay_ms":38},{"role":"assistant","content":"Let me check.","turn_id":1}]}`
 	client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {

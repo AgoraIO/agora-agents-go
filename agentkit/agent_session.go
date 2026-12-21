@@ -18,6 +18,7 @@ import (
 	"github.com/AgoraIO/agora-agents-go/v3/agentmanagement"
 	"github.com/AgoraIO/agora-agents-go/v3/agents"
 	"github.com/AgoraIO/agora-agents-go/v3/core"
+	"github.com/AgoraIO/agora-agents-go/v3/internal/preview"
 	"github.com/AgoraIO/agora-agents-go/v3/option"
 	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
@@ -109,8 +110,12 @@ type AgentSession struct {
 	v3Revision     uint64
 	v3ReadSequence uint64
 	v3WritePending bool
-	mu             sync.RWMutex
-	handlers       map[string][]EventHandler
+	// v3Ended is true once the API has confirmed that agentID is no longer active.
+	v3Ended bool
+	// phoneStartUncertain is true after a call attempt that may have dialed.
+	phoneStartUncertain bool
+	mu                  sync.RWMutex
+	handlers            map[string][]EventHandler
 }
 
 type AgentSessionOptions struct {
@@ -378,33 +383,18 @@ func (s *AgentSession) v3StartRequestParts() (platform.SessionTransport, *platfo
 }
 
 func (s *AgentSession) startV3(ctx context.Context) (string, error) {
-	s.mu.Lock()
-	if s.idempotencyKey != "" && s.startSucceeded {
-		s.mu.Unlock()
-		return "", invalidV3("agentkit: a session handle cannot reuse its IdempotencyKey after a successful start; create a new handle with a new key")
+	previousID, err := s.beginV3Start(ctx)
+	if err != nil {
+		return "", err
 	}
-	if s.status != StatusIdle && s.status != StatusStopped && s.status != StatusError {
-		status := s.status
-		s.mu.Unlock()
-		return "", invalidV3f("cannot start session in %s state", status)
-	}
-	if s.generatedRTCToken && s.refreshRTCToken && s.idempotencyKey == "" {
-		s.token = ""
-		s.refreshRTCToken = false
-	}
-	s.status = StatusStarting
-	s.agentID = ""
-	s.v3Revision++
-	s.v3WritePending = true
-	s.mu.Unlock()
 	transport, lifecycle, dataPolicy, err := s.v3StartRequestParts()
 	if err != nil {
-		s.setV3StartFailure(err)
+		s.failV3Start(previousID, err)
 		return "", err
 	}
 	if s.v3Sessions == nil {
 		err = misconfiguredV3("agentkit: v3 sessions client is required")
-		s.setV3StartFailure(err)
+		s.failV3Start(previousID, err)
 		return "", err
 	}
 	writeOptions := platform.SessionWriteOptions{IdempotencyKey: s.idempotencyKey}
@@ -444,17 +434,19 @@ func (s *AgentSession) startV3(ctx context.Context) (string, error) {
 		}
 	}
 	if err != nil {
-		s.setV3StartFailure(err)
+		s.failV3Start(previousID, err)
 		return "", err
 	}
 	if response == nil || response.Body.AgentSessionID == "" {
 		err = platform.ContractViolation(response, errors.New("session response has no agent_session_id"))
-		s.setV3StartFailure(err)
+		s.failV3Start(previousID, err)
 		return "", err
 	}
 	s.mu.Lock()
 	s.agentID = response.Body.AgentSessionID
 	s.status = lifecycleStatus(response.Body.Status, StatusRunning)
+	s.v3Ended = sessionEnded(response.Body.Status)
+	s.phoneStartUncertain = false
 	s.startSucceeded = true
 	s.refreshRTCToken = true
 	s.v3WritePending = false
@@ -462,34 +454,6 @@ func (s *AgentSession) startV3(ctx context.Context) (string, error) {
 	s.mu.Unlock()
 	s.emit("started", map[string]string{"agent_session_id": response.Body.AgentSessionID})
 	return response.Body.AgentSessionID, nil
-}
-
-func (s *AgentSession) setV3StartFailure(err error) {
-	s.mu.Lock()
-	s.status = StatusError
-	s.v3WritePending = false
-	s.v3Revision++
-	s.mu.Unlock()
-	s.emit("error", err)
-}
-
-func lifecycleStatus(status string, fallback AgentSessionLifecycle) AgentSessionLifecycle {
-	switch strings.ToLower(status) {
-	case "idle":
-		return StatusIdle
-	case "starting":
-		return StatusStarting
-	case "running":
-		return StatusRunning
-	case "stopping":
-		return StatusStopping
-	case "stopped":
-		return StatusStopped
-	case "failed", "error":
-		return StatusError
-	default:
-		return fallback
-	}
 }
 
 func (s *AgentSession) requireV2Operation(name string) error {
@@ -705,14 +669,23 @@ func (s *AgentSession) Start(ctx context.Context) (string, error) {
 		s.emit("error", err)
 		return "", err
 	}
-	ApplyPreviewShape(resolvedProperties)
-
-	previewFeatures := RequiredPreviewFeatures(resolvedProperties)
-	s.mu.Lock()
-	s.routingOpts = previewRequestOptions(previewFeatures, s.httpClient, s.debug)
-	s.mu.Unlock()
+	if required := preview.Requirements(resolvedProperties); len(required) > 0 {
+		err := invalidV3f("agentkit: %s requires a session created with agent.CreateSession(...)", required[0].Name)
+		s.mu.Lock()
+		s.status = StatusError
+		s.mu.Unlock()
+		s.emit("error", err)
+		return "", err
+	}
 
 	if s.debug {
+		httpClient := s.httpClient
+		if httpClient == nil {
+			httpClient = http.DefaultClient
+		}
+		s.mu.Lock()
+		s.routingOpts = []option.RequestOption{option.WithHTTPClient(&debugHTTPClient{inner: httpClient})}
+		s.mu.Unlock()
 		debugPayload := map[string]interface{}{
 			"name":       s.name,
 			"properties": RedactSecrets(resolvedProperties),
@@ -885,106 +858,16 @@ func (s *AgentSession) Stop(ctx context.Context) error {
 	return nil
 }
 
-func (s *AgentSession) stopV3(ctx context.Context) error {
-	s.mu.Lock()
-	if s.status != StatusRunning && s.status != StatusStarting {
-		status := s.status
-		s.mu.Unlock()
-		return invalidV3f("cannot stop session in %s state", status)
-	}
-
-	if s.agentID == "" {
-		s.mu.Unlock()
-		return invalidV3("no agent_session_id available")
-	}
-	s.status = StatusStopping
-	s.v3Revision++
-	s.v3WritePending = true
-	revision := s.v3Revision
-	id := s.agentID
-	s.mu.Unlock()
-	if s.v3Sessions == nil {
-		err := misconfiguredV3("agentkit: v3 sessions client is required")
-		s.mu.Lock()
-		s.status = StatusError
-		s.v3WritePending = false
-		s.v3Revision++
-		s.mu.Unlock()
-		return err
-	}
-	_, err := s.v3Sessions.Stop(ctx, id)
-	if err != nil {
-		s.mu.Lock()
-		if s.agentID == id && s.v3Revision == revision {
-			s.status = sessionStatusAfterStopError(err)
-			s.v3WritePending = false
-			s.v3Revision++
-		}
-		s.mu.Unlock()
-		s.emit("error", err)
-		return err
-	}
-	s.mu.Lock()
-	if s.agentID == id && s.v3Revision == revision {
-		s.status = StatusStopped
-		s.v3WritePending = false
-		s.v3Revision++
-	}
-	s.mu.Unlock()
-	s.emit("stopped", map[string]string{"agent_session_id": id})
-	return nil
-}
-
-func sessionStatusAfterStopError(err error) AgentSessionLifecycle {
-	var v3API *platform.APIError
-	if errors.As(err, &v3API) {
-		if v3API.StatusCode != http.StatusConflict {
-			return StatusError
-		}
-		switch v3API.Reason {
-		case "TaskNotRunning":
-			return StatusStopped
-		case "TaskConflict":
-			return StatusStopping
-		default:
-			return StatusError
-		}
-	}
-	var apiErr *core.APIError
-	if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusConflict || apiErr.Unwrap() == nil {
-		return StatusError
-	}
-	var payload struct {
-		Reason string `json:"reason"`
-	}
-	if json.Unmarshal([]byte(apiErr.Unwrap().Error()), &payload) != nil {
-		return StatusError
-	}
-	switch payload.Reason {
-	case "TaskNotRunning":
-		return StatusStopped
-	case "TaskConflict":
-		return StatusStopping
-	default:
-		return StatusError
-	}
-}
-
 // Speak dispatches literal text for a running v3 session via POST .../sessions/{id}:speak.
 func (s *AgentSession) Speak(ctx context.Context, req platform.SpeakActionRequest) (*platform.SessionActionReceipt, error) {
 	if s.backend == sessionBackendV2 {
 		return nil, invalidV3("agentkit: Speak requires a v3 session")
 	}
-	s.mu.RLock()
-	id, status := s.agentID, s.status
-	s.mu.RUnlock()
-	if status != StatusRunning || id == "" {
-		return nil, invalidV3f("cannot speak in %s state", status)
+	id, sessions, err := s.activeV3Session("speak")
+	if err != nil {
+		return nil, err
 	}
-	if s.v3Sessions == nil {
-		return nil, misconfiguredV3("agentkit: v3 sessions client is required")
-	}
-	resp, err := s.v3Sessions.Speak(ctx, id, req)
+	resp, err := sessions.Speak(ctx, id, req)
 	if err != nil {
 		return nil, err
 	}
@@ -996,16 +879,11 @@ func (s *AgentSession) Inject(ctx context.Context, req platform.InjectActionRequ
 	if s.backend == sessionBackendV2 {
 		return nil, invalidV3("agentkit: Inject requires a v3 session")
 	}
-	s.mu.RLock()
-	id, status := s.agentID, s.status
-	s.mu.RUnlock()
-	if status != StatusRunning || id == "" {
-		return nil, invalidV3f("cannot inject in %s state", status)
+	id, sessions, err := s.activeV3Session("inject")
+	if err != nil {
+		return nil, err
 	}
-	if s.v3Sessions == nil {
-		return nil, misconfiguredV3("agentkit: v3 sessions client is required")
-	}
-	resp, err := s.v3Sessions.Inject(ctx, id, req)
+	resp, err := sessions.Inject(ctx, id, req)
 	if err != nil {
 		return nil, err
 	}
@@ -1017,16 +895,11 @@ func (s *AgentSession) InterruptWithReceipt(ctx context.Context) (*platform.Sess
 	if s.backend == sessionBackendV2 {
 		return nil, invalidV3("agentkit: InterruptWithReceipt requires a v3 session")
 	}
-	s.mu.RLock()
-	id, status := s.agentID, s.status
-	s.mu.RUnlock()
-	if status != StatusRunning || id == "" {
-		return nil, invalidV3f("cannot interrupt in %s state", status)
+	id, sessions, err := s.activeV3Session("interrupt")
+	if err != nil {
+		return nil, err
 	}
-	if s.v3Sessions == nil {
-		return nil, misconfiguredV3("agentkit: v3 sessions client is required")
-	}
-	resp, err := s.v3Sessions.Interrupt(ctx, id)
+	resp, err := sessions.Interrupt(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -1263,16 +1136,11 @@ func (s *AgentSession) UpdateRealtime(ctx context.Context, changes platform.Sess
 }
 
 func (s *AgentSession) updatePlatform(ctx context.Context, patch platform.SessionPatch) error {
-	s.mu.RLock()
-	id, status := s.agentID, s.status
-	s.mu.RUnlock()
-	if status != StatusRunning || id == "" {
-		return invalidV3f("cannot update v3 session in %s state", status)
+	id, sessions, err := s.activeV3Session("update v3 session")
+	if err != nil {
+		return err
 	}
-	if s.v3Sessions == nil {
-		return misconfiguredV3("agentkit: v3 sessions client is required")
-	}
-	_, err := s.v3Sessions.Update(ctx, id, patch)
+	_, err = sessions.Update(ctx, id, patch)
 	return err
 }
 
@@ -1374,6 +1242,7 @@ func (s *AgentSession) GetInfo(ctx context.Context) (*Agora.GetAgentsResponse, e
 		s.mu.Lock()
 		if s.agentID == id && s.v3Revision == revision && s.v3ReadSequence == sequence && !s.v3WritePending {
 			s.status = lifecycleStatus(response.Body.Status, s.status)
+			s.v3Ended = sessionEnded(response.Body.Status)
 		}
 		s.mu.Unlock()
 		return body, nil

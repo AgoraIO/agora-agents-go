@@ -152,7 +152,7 @@ stt := vendors.NewDeepgramSTT(vendors.DeepgramSTTOptions{
 agent = agent.WithStt(stt)
 ```
 
-> **Gemini Live routing** — All Gemini Live model IDs use the production gateway. `GeminiLivePreviewURL` remains exported for source compatibility, but does not opt requests into preview routing. See [Preview Endpoint](../guides/preview-endpoint.md).
+> **Early access** — Rime Prism, Soniox Omnio, Gemini Live Duplex, Fish Audio Realtime-1 Mini, some Gemini models and Gradium speaker lists work in ephemeral sessions only. The SDK handles their routing. See [Early Access Providers](../guides/preview-endpoint.md).
 
 ## MLLM Vendors
 
@@ -196,6 +196,8 @@ agent = agent.WithMllm(mllm)
 Tavus, Protoface, and LemonSlice use the generic wire configuration with provider URL defaults. LemonSlice also defaults the avatar ID to `lemonslice` and requires exactly one image or agent selector; its optional aspect ratio accepts `2x3`, `9x16`, or `1x1`. See the [Avatar Integration guide](../guides/avatars.md) for defaults, typed fields, and additional-parameter compatibility.
 
 ## CN Vendors (`agentkit/cn/vendors`)
+
+The v3 API isn't available in mainland China yet, so use SDK v2.21 there.
 
 Use with `agentkit/cn.Agent`. CN LLM constructors share `OpenAIOptions` shape and require `APIKey`, `Model`, and `BaseURL`.
 

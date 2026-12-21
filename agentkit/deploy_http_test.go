@@ -12,7 +12,6 @@ import (
 
 	Agora "github.com/AgoraIO/agora-agents-go/v3"
 	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
-	"github.com/AgoraIO/agora-agents-go/v3/core"
 	"github.com/AgoraIO/agora-agents-go/v3/option"
 	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
@@ -196,7 +195,7 @@ func TestSavePreservesCascadedInteractionLanguage(t *testing.T) {
 				return v3Reply(201, `{"agent_id":"id","agent_name":"French","create_ts":1,"update_ts":1}`, "e1"), nil
 			})})
 			language := Agora.AsrLanguage("fr-FR")
-			a := NewAgent(c).WithTurnDetection(&TurnDetectionConfig{Language: &language})
+			a := NewAgent(c).WithTurnDetection(&TurnDetectionConfig{Language: &language}).WithLlm(managedLLM()).WithTts(managedTTS())
 			if withVendor {
 				a = a.WithStt(vendors.NewDeepgramSTT(vendors.DeepgramSTTOptions{APIKey: SecretRef("prod", "asr"), Model: "nova-3"}))
 			}
@@ -261,7 +260,7 @@ func TestV3ManualSpeechBoundaries(t *testing.T) {
 			}
 			return v3Reply(201, `{"agent_id":"id","agent_name":"Manual","create_ts":1,"update_ts":1}`, "e1"), nil
 		})})
-	a := NewAgent(c).WithTurnDetection(&TurnDetectionConfig{
+	a := NewAgent(c).WithLlm(managedLLM()).WithTts(managedTTS()).WithTurnDetection(&TurnDetectionConfig{
 		StartOfSpeech: &StartOfSpeechConfig{Type: StartOfSpeechModeManual},
 		EndOfSpeech:   &EndOfSpeechConfig{Type: EndOfSpeechModeManual},
 		Interruption:  &TurnInterruption{Mode: "start_of_speech"},
@@ -291,7 +290,7 @@ func TestSaveVendorHistoryAndFailureMessage(t *testing.T) {
 		}
 		return v3Reply(201, `{"agent_id":"id","agent_name":"Support","create_ts":1,"update_ts":1}`, "e1"), nil
 	})})
-	agent := NewAgent(c).WithLlm(vendors.NewSpekoLLM(vendors.SpekoLLMOptions{APIKey: SecretRef("prod", "speko"), MaxHistory: Agora.Int(12), FailureMessage: "Please try again."}))
+	agent := NewAgent(c).WithLlm(vendors.NewSpekoLLM(vendors.SpekoLLMOptions{APIKey: SecretRef("prod", "speko"), MaxHistory: Agora.Int(12), FailureMessage: "Please try again."})).WithTts(managedTTS())
 	if _, err := agent.Save(context.Background(), SaveOptions{Name: "Support"}); err != nil {
 		t.Fatal(err)
 	}
@@ -353,7 +352,7 @@ func TestSaveGreetingOptions(t *testing.T) {
 				}
 				return v3Reply(201, `{"agent_id":"id","agent_name":"Greeting","create_ts":1,"update_ts":1}`, "e1"), nil
 			})})
-			a := NewAgent(c).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{APIKey: SecretRef("prod", "openai"), BaseURL: "https://api.openai.com/v1/chat/completions", Model: "gpt-4o-mini"})).WithGreeting("Hello", tc.config)
+			a := NewAgent(c).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{APIKey: SecretRef("prod", "openai"), BaseURL: "https://api.openai.com/v1/chat/completions", Model: "gpt-4o-mini"})).WithTts(managedTTS()).WithGreeting("Hello", tc.config)
 			_, err := a.Save(context.Background(), SaveOptions{Name: "Greeting"})
 			if tc.bad {
 				if !errors.Is(err, ErrUnsupportedField) || calls != 0 {
@@ -394,7 +393,7 @@ func TestSaveUnicodeDescriptionsAndEmptyMessages(t *testing.T) {
 			})})
 			a := NewAgent(c, WithVariable("outcome", VariableDefinition{Type: "str", Extract: true, Description: description})).WithInstructions("").WithMessages([]Message{{Role: "user", Content: ""}}).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
 				APIKey: SecretRef("prod", "openai"), BaseURL: "https://api.openai.com/v1/chat/completions", Model: "gpt-4o-mini",
-			}))
+			})).WithTts(managedTTS())
 			if _, err := a.Save(context.Background(), SaveOptions{Name: "Unicode"}); err != nil {
 				t.Fatal(err)
 			}
@@ -727,7 +726,7 @@ func TestSavedAgentCreateSessionUsesV3SessionLifecycle(t *testing.T) {
 	if err != nil || info.GetAgentSessionID() == nil || *info.GetAgentSessionID() != "sess1" || info.GetAgentID() != nil || info.GetStatus() == nil || string(*info.GetStatus()) != "running" || session.Status() != StatusRunning {
 		t.Fatalf("session info: %#v err=%v", info, err)
 	}
-	if err := session.Stop(context.Background()); err != nil || session.Status() != StatusStopped || calls != 3 {
+	if err := session.Stop(context.Background()); err != nil || session.Status() != StatusStopping || calls != 3 {
 		t.Fatalf("session stop: status=%q err=%v calls=%d", session.Status(), err, calls)
 	}
 	if _, err := session.Start(context.Background()); err == nil || calls != 3 {
@@ -865,6 +864,7 @@ func TestAgentConfigWithSecretRefStartsEphemeralV3Session(t *testing.T) {
 		WithSilence(SilenceConfig{TimeoutMs: 60000, Action: SilenceActionSpeak, Content: "Hello?"}).
 		WithTurnDetection(&TurnDetectionConfig{Interruption: &TurnInterruption{Mode: "keywords", Keywords: []string{"stop", "wait"}}}).
 		WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{MaxHistory: Agora.Int(12), FailureMessage: "Please try again.", APIKey: SecretRef("prod", "openai"), Model: "gpt-4o", BaseURL: "https://api.openai.com/v1/chat/completions"})).
+		WithTts(managedTTS()).
 		WithVariable("priority", VariableDefinition{Type: "str", Description: "Main priority"})
 	session := config.CreateSession(CreateSessionOptions{
 		Channel: "support", AgentUID: "1001", RemoteUIDs: []string{"1002"},
@@ -891,34 +891,6 @@ func TestAgentConfigWithSecretRefStartsEphemeralV3Session(t *testing.T) {
 	}
 	if calls != 5 {
 		t.Fatalf("expected start, speak, inject, interrupt, and info requests: %d", calls)
-	}
-}
-
-func TestV3SessionCanStopStartingAndPropagatesStopErrors(t *testing.T) {
-	for _, tc := range []struct {
-		code   int
-		reason string
-		status AgentSessionLifecycle
-	}{{404, "TaskNotFound", StatusError}, {409, "TaskNotRunning", StatusStopped}, {409, "TaskConflict", StatusStopping}} {
-		t.Run(tc.reason, func(t *testing.T) {
-			calls := 0
-			c := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", V3: &V3Options{BaseURL: "https://stage.example"}, HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
-				calls++
-				if calls == 1 {
-					return v3Reply(200, `{"agent_session_id":"session1","status":"STARTING","create_ts":1}`, ""), nil
-				}
-				return v3Reply(tc.code, `{"detail":"stop rejected","reason":"`+tc.reason+`"}`, ""), nil
-			})})
-			session := (&SavedAgent{ID: "agent1", client: c}).CreateSession(CreateSessionOptions{Channel: "room", AgentUID: "1001", RemoteUIDs: []string{"1002"}})
-			if _, err := session.Start(context.Background()); err != nil || session.Status() != StatusStarting {
-				t.Fatalf("start state: %q %v", session.Status(), err)
-			}
-			err := session.Stop(context.Background())
-			var apiErr *core.APIError
-			if !errors.As(err, &apiErr) || apiErr.StatusCode != tc.code || calls != 2 || session.Status() != tc.status {
-				t.Fatalf("stop error/state: err=%v status=%q calls=%d", err, session.Status(), calls)
-			}
-		})
 	}
 }
 
@@ -990,7 +962,7 @@ func TestAvatarOnlySecretReferenceSelectsEphemeralSession(t *testing.T) {
 	calls := 0
 	client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
 		calls++
-		if r.URL.Path != "/conversational-ai/v1/projects/app/sessions/ephemeral" {
+		if r.URL.Path != "/v1/projects/app/sessions/ephemeral" {
 			t.Fatalf("avatar reference routed to %s", r.URL.Path)
 		}
 		var body struct {
@@ -1067,7 +1039,7 @@ func TestSessionInfoCannotOverwriteCompletedStopOrRestart(t *testing.T) {
 					return v3Reply(200, fmt.Sprintf(`{"agent_session_id":"first","status":%q}`, status), ""), nil
 				}
 				if strings.HasSuffix(r.URL.Path, ":stop") {
-					return v3Reply(200, `{}`, ""), nil
+					return v3Reply(200, `{"agent_session_id":"first","status":"stopped"}`, ""), nil
 				}
 				starts++
 				id := "first"
@@ -1116,7 +1088,7 @@ func TestRestartDoesNotControlPreviousSessionWhileAwaitingIdentity(t *testing.T)
 		}
 		if strings.HasSuffix(r.URL.Path, ":stop") {
 			stops++
-			return v3Reply(200, `{}`, ""), nil
+			return v3Reply(200, `{"agent_session_id":"first","status":"stopped"}`, ""), nil
 		}
 		starts++
 		id := "first"
@@ -1171,7 +1143,7 @@ func TestInfoDuringStopCannotSupersedeWriteAndConflictCanBePolled(t *testing.T) 
 					if conflict {
 						return v3Reply(409, `{"reason":"TaskConflict"}`, ""), nil
 					}
-					return v3Reply(200, `{}`, ""), nil
+					return v3Reply(200, `{"agent_session_id":"s","status":"stopped"}`, ""), nil
 				}
 				return v3Reply(200, `{"agent_session_id":"s","status":"RUNNING","create_ts":1}`, ""), nil
 			})})
@@ -1197,7 +1169,7 @@ func TestInfoDuringStopCannotSupersedeWriteAndConflictCanBePolled(t *testing.T) 
 			close(releaseStop)
 			err := <-stopDone
 			if conflict {
-				if err == nil || session.Status() != StatusStopping {
+				if err != nil || session.Status() != StatusStopping {
 					t.Fatalf("conflict state: %v %s", err, session.Status())
 				}
 			} else if err != nil || session.Status() != StatusStopped {
@@ -1366,8 +1338,8 @@ func TestRealtimeSavedAndInline(t *testing.T) {
 
 func TestBlankV3BaseURLUsesV3OriginNotAreaGateway(t *testing.T) {
 	for _, tc := range []struct{ name, option, env, wantHost string }{
-		{"blank option and env", "", "", "preview.ai.agora.io"},
-		{"whitespace option and env", "  ", " ", "preview.ai.agora.io"},
+		{"blank option and env", "", "", "agents.api.agora.io"},
+		{"whitespace option and env", "  ", " ", "agents.api.agora.io"},
 		{"blank option with env override", " ", "https://env.example", "env.example"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1445,7 +1417,7 @@ func TestCustomLLMGenericTTSAresSarvamAndMiniMaxV3Mapping(t *testing.T) {
 	ref := SecretRef("prod", "key")
 	// Custom LLM without model + Generic HTTP TTS + ARES keywords
 	agent := NewAgent(c).
-		WithStt(vendors.NewAresSTT(vendors.AresSTTOptions{Keywords: []string{"Agora", "Clause"}})).
+		WithStt(vendors.NewAresSTT(vendors.AresSTTOptions{Keywords: []string{"Agora", "Convo"}})).
 		WithLlm(vendors.NewCustomLLM(vendors.CustomLLMOptions{APIKey: ref, BaseURL: "https://custom.example.com/v1/chat/completions"})).
 		WithTts(vendors.NewGenericTTS(vendors.GenericTTSOptions{URL: "https://tts.example.com/synthesize", APIKey: ref, Headers: map[string]string{"X-Client": "go"}}))
 	created, err := agent.toV3("Custom")
@@ -1471,5 +1443,89 @@ func TestCustomLLMGenericTTSAresSarvamAndMiniMaxV3Mapping(t *testing.T) {
 	minimaxCreated, err := minimaxAgent.toV3("MiniMax")
 	if err != nil || minimaxCreated.Pipeline.TTS["params"].(map[string]any)["voice_setting"].(map[string]any)["speed"] != 1.15 {
 		t.Fatalf("minimax tts: %#v err=%v", minimaxCreated.Pipeline, err)
+	}
+}
+
+func TestSaveByIDWithoutNameKeepsStoredName(t *testing.T) {
+	for _, tt := range []struct{ name, want string }{{"", ""}, {"Renamed", "Renamed"}} {
+		var patch map[string]any
+		client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
+			if r.Method == http.MethodPatch {
+				if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
+					t.Fatal(err)
+				}
+			}
+			return v3Reply(200, `{"agent_id":"id","agent_name":"Support","instructions":"Old","create_ts":1,"update_ts":1}`, `"1"`), nil
+		})})
+		if _, err := NewAgent(client).WithInstructions("New").Save(context.Background(), SaveOptions{AgentID: "id", Name: tt.name}); err != nil {
+			t.Fatal(err)
+		}
+		if patch["instructions"] != "New" {
+			t.Fatalf("patch = %v", patch)
+		}
+		got, sent := patch["agent_name"]
+		if tt.want == "" && sent && got != "Support" || tt.want != "" && got != tt.want {
+			t.Fatalf("name %q: agent_name = %v", tt.name, got)
+		}
+	}
+}
+
+// updatePatch updates an agent saved with the given pipeline and returns the PATCH body.
+func updatePatch(t *testing.T, savedPipeline string, config func(*AgoraClient) *Agent) map[string]any {
+	t.Helper()
+	agent := `{"agent_id":"a1","agent_name":"Support","instructions":null,"messages":null,"pipeline":` + savedPipeline + `}`
+	var patch map[string]any
+	client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", Token: "token", HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method == http.MethodPatch {
+			if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
+				t.Error(err)
+			}
+		}
+		return v3Reply(200, agent, `"v1"`), nil
+	})})
+	if _, err := (&SavedAgent{ID: "a1", Name: "Support", client: client}).Update(context.Background(), config(client)); err != nil {
+		t.Fatal(err)
+	}
+	return patch
+}
+
+func TestUpdateKeepsOmittedStages(t *testing.T) {
+	saved := `{"mode":"cascaded","llm":{"vendor":"openai"},"tts":{"vendor":"minimax"},"avatar":{"vendor":"anam"}}`
+	for omitted, config := range map[string]func(*AgoraClient) *Agent{
+		"llm": func(c *AgoraClient) *Agent { return NewAgent(c).WithTts(managedTTS()) },
+		"tts": func(c *AgoraClient) *Agent { return NewAgent(c).WithLlm(managedLLM()) },
+	} {
+		pipeline, _ := updatePatch(t, saved, config)["pipeline"].(map[string]any)
+		if _, sent := pipeline[omitted]; sent || len(pipeline) != 3 {
+			t.Fatalf("omitted %s: %v", omitted, pipeline)
+		}
+		if avatar, sent := pipeline["avatar"]; !sent || avatar != nil {
+			t.Fatalf("avatar must be cleared: %v", pipeline)
+		}
+	}
+	patch := clearMissing(map[string]any{"mode": "realtime", "mllm": map[string]any{}}, map[string]any{"mode": "realtime"}, "pipeline")
+	if len(patch) != 1 {
+		t.Fatalf("omitted mllm: %v", patch)
+	}
+}
+
+func TestUpdateRealtimeTurnDetection(t *testing.T) {
+	for name, tt := range map[string]struct{ saved, want string }{
+		"same type clears dropped fields": {`{"type":"server_vad","threshold":0.5,"silence_duration_ms":500}`, `{"type":"server_vad","threshold":0.5,"silence_duration_ms":null}`},
+		"unchanged":                       {`{"type":"server_vad","threshold":0.5,"idle_timeout_ms":null}`, `{"type":"server_vad","threshold":0.5}`},
+		"new type replaces":               {`{"type":"semantic_vad","eagerness":"low"}`, `{"type":"server_vad","threshold":0.5}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			patch := updatePatch(t, `{"mode":"realtime","mllm":{"vendor":"openai"},"turn_detection":`+tt.saved+`}`, func(c *AgoraClient) *Agent {
+				return NewAgent(c).WithMllm(vendors.NewOpenAIRealtime(vendors.OpenAIRealtimeOptions{APIKey: SecretRef("prod", "openai")})).
+					WithRealtimeTurnDetection(&RealtimeTurnDetection{Type: "server_vad", Threshold: Float64(0.5)})
+			})
+			assertJSONEqual(t, patch["pipeline"].(map[string]any)["turn_detection"], tt.want)
+			for _, field := range []string{"instructions", "messages"} {
+				if _, sent := patch[field]; sent {
+					t.Fatalf("%s sent needlessly: %v", field, patch)
+				}
+			}
+		})
 	}
 }

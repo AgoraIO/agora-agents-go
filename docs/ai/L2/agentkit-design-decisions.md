@@ -1,6 +1,6 @@
-# GrillMe decisions
+# AgentKit design decisions
 
-Read before changing builder ownership, aliases or defaults. These are the Go consequences of the shared decisions in the Fern configuration repository.
+Read before changing builder ownership, aliases or defaults. The Python and TypeScript SDKs follow the same decisions.
 
 ## Configuration and identity
 

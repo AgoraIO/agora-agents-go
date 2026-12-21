@@ -63,10 +63,10 @@ if err := client.StopAgent(ctx, agentID); err != nil {
 
 ## Raw Responses
 
-The generated clients expose `WithRawResponse` for advanced debugging of status codes and headers. Keep session lifecycle code on AgentKit unless you specifically need to call a generated REST method.
+Every method on the resource clients returns the status code, headers and request ID with the decoded body:
 
 ```go
-resp, err := client.Agents.WithRawResponse.Get(ctx, req)
+resp, err := client.Sessions.Get(ctx, sessionID)
 if err != nil {
     return err
 }
@@ -76,6 +76,6 @@ fmt.Println(resp.Header)
 fmt.Println(resp.Body)
 ```
 
-## Generated-Client Options
+## Client Options
 
-Generated-client request options such as `option.WithMaxAttempts`, `option.WithHTTPHeader`, and `option.WithQueryParameters` are available for low-level REST calls. They are advanced tools and are not needed for the AgentKit session flow.
+Request options such as `option.WithMaxAttempts`, `option.WithHTTPHeader`, and `option.WithQueryParameters` are available for low-level REST calls. They are advanced tools and are not needed for the AgentKit session flow.

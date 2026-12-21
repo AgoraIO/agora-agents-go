@@ -28,7 +28,7 @@ func TestCampaignEightOperations(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		prefix := "/conversational-ai/v1/projects/project/campaigns"
+		prefix := "/v1/projects/project/campaigns"
 		switch count {
 		case 1:
 			if r.Method != "POST" || r.URL.Path != prefix || r.Header.Get("Idempotency-Key") != "create-key" {

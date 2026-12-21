@@ -1,118 +1,39 @@
 package agentkit
 
 import (
-	"net/http"
-	"strings"
-
-	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
-	"github.com/AgoraIO/agora-agents-go/v3/core"
-	"github.com/AgoraIO/agora-agents-go/v3/option"
+	"github.com/AgoraIO/agora-agents-go/v3/internal/preview"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
-// Preview endpoint support.
-//
-// Preview providers are detected from the resolved start body. AgentSession
-// then pins their gate header and base URL to every request in that session.
-//
-// Preview registrations are temporary. When a provider ships on the production
-// gateway, remove its registration and move its implementation into the
-// corresponding production vendor module.
+// PreviewFeatureHeader names the request header that turns on early access
+// providers. The SDK sets it when it starts an ephemeral session that needs it.
+const PreviewFeatureHeader = preview.Header
 
-// PreviewAPIBaseURL is the base URL that serves the preview providers.
-const PreviewAPIBaseURL = "https://partner.ai.agora.io/preview/api/conversational-ai-agent"
+// Values of PreviewFeatureHeader. The SDK selects them automatically.
+const (
+	// PreviewFeatureGemini covers Gemini speech recognition and Live preview
+	// models, and Gemini Live Duplex.
+	PreviewFeatureGemini = preview.FeatureGemini
+	// PreviewFeatureFishAudio covers Fish Audio Realtime-1 Mini.
+	PreviewFeatureFishAudio = preview.FeatureFishAudio
+	// PreviewFeatureSonioxOmnio covers Soniox Omnio.
+	PreviewFeatureSonioxOmnio = preview.FeatureAvatarActions
+	// PreviewFeatureRimePrism covers Rime Prism, not Rime TTS.
+	PreviewFeatureRimePrism = preview.FeatureAvatarActions
+	// PreviewFeatureGradiumSpeakers covers Gradium TTS with a speaker list.
+	PreviewFeatureGradiumSpeakers = preview.FeatureAvatarActions
+)
 
-// PreviewFeatureHeader opts a request into a preview provider family.
-//
-// This is the header the preview gateway routes on. A request that reaches the
-// gateway without it is not rejected — it is routed to the production
-// environment, where the preview providers do not exist.
-const PreviewFeatureHeader = "agora-feature"
-
-// PreviewFeatureGeminiLive is retained for source compatibility with former
-// Gemini preview integrations. Gemini ASR, Live, and TTS use production routing
-// and no longer request this feature.
-const PreviewFeatureGeminiLive = "gemini-live"
-
-// PreviewFeatureLiveModels is retained for source compatibility with the
-// former OpenAI GPT Live preview integration. GPT Live uses production
-// routing and no longer requests this feature.
-const PreviewFeatureLiveModels = "live-models"
-
-// previewGateClient pins the gate header onto every request.
-//
-// The header is applied here rather than via option.WithHTTPHeader because that
-// option replaces the entire header map: a per-call option.WithHTTPHeader would
-// otherwise silently drop the gate and route the request to production.
-type previewGateClient struct {
-	inner    core.HTTPClient
-	features string
+// RequiredPreviewFeatures returns the early access features a pipeline needs.
+// Its asr, mllm and tts stages are read as they appear in a request body.
+func RequiredPreviewFeatures(pipeline map[string]interface{}) []string {
+	return preview.Features(pipeline)
 }
 
-func (p *previewGateClient) Do(req *http.Request) (*http.Response, error) {
-	req.Header.Set(PreviewFeatureHeader, p.features)
-	return p.inner.Do(req)
-}
-
-func previewRequestOptions(features []string, inner core.HTTPClient, debug bool) []option.RequestOption {
-	if len(features) == 0 && !debug {
-		return nil
+// rejectPreviewProviders keeps early access providers out of saved agents.
+func rejectPreviewProviders(pipeline *platform.Pipeline) error {
+	if required := preview.Requirements(pipeline); len(required) > 0 {
+		return invalidV3f("agentkit: %s is currently available for ephemeral sessions only. Use agent.CreateSession(...).Start(ctx) to start a session without saving the agent.", required[0].Name)
 	}
-	if inner == nil {
-		inner = http.DefaultClient
-	}
-	if debug {
-		inner = &debugHTTPClient{inner: inner}
-	}
-	if len(features) == 0 {
-		return []option.RequestOption{option.WithHTTPClient(inner)}
-	}
-	return []option.RequestOption{
-		option.WithBaseURL(PreviewAPIBaseURL),
-		option.WithHTTPClient(&previewGateClient{inner: inner, features: strings.Join(features, ",")}),
-	}
-}
-
-// previewASRVendors are served only by the preview endpoint.
-const PreviewFeatureGemini = "gemini"
-
-var previewASRVendors = map[string]string{"gemini": PreviewFeatureGemini}
-
-// ApplyPreviewShape is retained for source compatibility with the former
-// Gemini preview integration. Gemini Live requests now keep the production
-// greeting shape and are never rewritten for preview routing.
-func ApplyPreviewShape(properties map[string]interface{}) {
-	_ = properties
-}
-
-// RequiredPreviewFeatures returns the preview features a start request needs.
-//
-// Derived from the request body rather than from the vendor types, so
-// hand-written configs are covered too.
-func RequiredPreviewFeatures(properties map[string]interface{}) []string {
-	return requiredPreviewFeatures(properties, previewASRVendors)
-}
-
-func requiredPreviewFeatures(properties map[string]interface{}, previewVendors map[string]string) []string {
-	var features []string
-	add := func(feature string) {
-		for _, existing := range features {
-			if existing == feature {
-				return
-			}
-		}
-		features = append(features, feature)
-	}
-
-	if asr, ok := properties["asr"].(map[string]interface{}); ok {
-		if vendor, ok := asr["vendor"].(string); ok {
-			if feature, found := previewVendors[vendor]; found {
-				params, _ := asr["params"].(map[string]any)
-				model, _ := params["model"].(string)
-				if vendor != "gemini" || vendors.IsGeminiASRPreviewModel(model) {
-					add(feature)
-				}
-			}
-		}
-	}
-	return features
+	return nil
 }

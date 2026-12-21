@@ -120,13 +120,13 @@ type OpenAIGPTLiveOptions struct {
 	TurnDetection *Agora.MllmTurnDetection
 	// Defaults to gpt-live-1.
 	Model string
-	// Output voice; provider default marin. Custom voice objects require PR #1522; use params after rollout.
+	// Output voice; provider default marin. Custom voice objects have no typed option.
 	Voice string
 	// Host when url is omitted; default wss://api.openai.com.
 	BaseURL string
 	// WebSocket path; default /v1/live/sessions.
 	Path string
-	// Optional OpenAI-Alpha selector for preview contracts. Omitted when empty.
+	// Optional OpenAI-Alpha selector. Omitted when empty.
 	AlphaSelector string
 	// Extra provider request headers as a JSON string; protocol headers win.
 	Headers string
@@ -470,7 +470,9 @@ func (x *XaiGrok) ToConfig() map[string]interface{} {
 type GeminiLiveOptions struct {
 	APIKey string
 	Model  string
-	// ThinkingLevel is sent only for the 3.8 extended-thinking model.
+	// ThinkingLevel is sent only for the models that accept it:
+	// models/gemini-3.8-live-extended-thinking, gemini-4-live and
+	// models/gemini-live-1.
 	ThinkingLevel string
 	// LanguageCodes is sent as params.language_codes for Gemini 3.8.
 	LanguageCodes    []string
@@ -491,6 +493,12 @@ type GeminiLiveOptions struct {
 	// McpServers configures MCP servers available to Gemini Live.
 	McpServers    []*Agora.McpServer
 	TurnDetection *Agora.MllmTurnDetection
+	// TranslateTo is the target language for gemini-4-live-translate, sent as
+	// params.translate_to. The provider accepts only listed codes: es and pt-BR
+	// work, es-ES doesn't. A rejected code ends the session with a 1007.
+	TranslateTo string
+	// EchoTargetLanguage is sent as params.echo_target_language when set.
+	EchoTargetLanguage *bool
 }
 
 type GeminiLive struct {
@@ -506,6 +514,9 @@ func NewGeminiLive(opts GeminiLiveOptions) *GeminiLive {
 	if opts.Model == "" {
 		opts.Model = GeminiLiveDefaultModel
 	}
+	if IsGeminiLiveDuplexModel(opts.Model) {
+		panic("GeminiLive does not support " + opts.Model + "; it only works on the Interactions API. Use NewGeminiLiveDuplex")
+	}
 	switch opts.ThinkingLevel {
 	case "", GeminiThinkingLevelLow, GeminiThinkingLevelMedium, GeminiThinkingLevelHigh:
 	default:
@@ -515,7 +526,7 @@ func NewGeminiLive(opts GeminiLiveOptions) *GeminiLive {
 }
 
 func (g *GeminiLive) ToConfig() map[string]interface{} {
-	if g.options.Model == GeminiLiveModel38Live || g.options.Model == GeminiLiveModel38LiveExtendedThinking {
+	if _, ok := geminiLiveModels[strings.TrimSpace(g.options.Model)]; ok {
 		return buildGemini38Config(g.options)
 	}
 	params := map[string]interface{}{}
@@ -540,6 +551,12 @@ func (g *GeminiLive) ToConfig() map[string]interface{} {
 	}
 	if g.options.HttpOptions != nil {
 		params["http_options"] = g.options.HttpOptions
+	}
+	if g.options.TranslateTo != "" {
+		params["translate_to"] = g.options.TranslateTo
+	}
+	if g.options.EchoTargetLanguage != nil {
+		params["echo_target_language"] = *g.options.EchoTargetLanguage
 	}
 
 	config := map[string]interface{}{

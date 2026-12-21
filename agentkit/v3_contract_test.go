@@ -237,7 +237,7 @@ func TestMcpServersPreserveEmptyAllowedToolsAndDefaultTransport(t *testing.T) {
 		Token: "token",
 		HTTPClient: v3HTTPFunc(func(r *http.Request) (*http.Response, error) {
 			raw, _ := io.ReadAll(r.Body)
-			if r.URL.Path == "/conversational-ai/v1/projects/app/agents" {
+			if r.URL.Path == "/v1/projects/app/agents" {
 				savedRaw = raw
 				return v3Reply(201, `{"agent_id":"a1","agent_name":"MCP Agent","create_ts":1,"update_ts":1,"pipeline":{"mode":"realtime","mllm":{"vendor":"openai_gpt_live","model":"gpt-4o-realtime-preview","credential":{"mode":"byok"}}}}`, `"1"`), nil
 			}

@@ -85,7 +85,7 @@ func TestGeminiTTSProductionLifecycle(t *testing.T) {
 					t.Fatalf("requests = %d", len(rec.requests))
 				}
 				for _, req := range rec.requests {
-					if !strings.HasPrefix(req.URL.String(), "https://preview.ai.agora.io/conversational-ai/v1/") || req.Header.Get(PreviewFeatureHeader) != "" {
+					if !strings.HasPrefix(req.URL.String(), "https://agents.api.agora.io/v1/") || req.Header.Get(PreviewFeatureHeader) != "" {
 						t.Fatalf("wrong route: %s %v", req.URL, req.Header)
 					}
 				}
@@ -100,7 +100,7 @@ func TestGeminiTTSProductionLifecycle(t *testing.T) {
 				if err := client.StopAgent(ctx, "agent-1"); err != nil {
 					t.Fatal(err)
 				}
-				if req := rec.requests[4]; !strings.HasPrefix(req.URL.String(), "https://preview.ai.agora.io/conversational-ai/v1/") ||
+				if req := rec.requests[4]; !strings.HasPrefix(req.URL.String(), "https://agents.api.agora.io/v1/") ||
 					req.Header.Get(PreviewFeatureHeader) != "" {
 					t.Fatalf("shared client route = %s %v", req.URL, req.Header)
 				}

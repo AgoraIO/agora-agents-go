@@ -45,13 +45,13 @@ func TestCRUDHeadersPathsAndNoWriteRetry(t *testing.T) {
 }
 
 func TestDefaultOriginAuthAndInternalHeaderFiltering(t *testing.T) {
-	if got := NewClient("app").shared.baseURL; got != "https://preview.ai.agora.io" {
+	if got := NewClient("app").shared.baseURL; got != "https://agents.api.agora.io" {
 		t.Fatalf("default base URL = %q", got)
 	}
 	calls := 0
 	c := NewClient("app", option.WithToken("token"), option.WithHTTPClient(httpFunc(func(r *http.Request) (*http.Response, error) {
 		calls++
-		if r.URL.Path != "/conversational-ai/v1/projects/app/agents" {
+		if r.URL.Path != "/v1/projects/app/agents" {
 			t.Fatalf("path=%s", r.URL.Path)
 		}
 		if r.Header.Get("Authorization") != `agora token="token"` {
@@ -418,8 +418,8 @@ func TestBlankBaseURLValuesMeanUnset(t *testing.T) {
 	for _, tc := range []struct {
 		name, explicit, env, want string
 	}{
-		{"blank option and env use default", "", "", "https://preview.ai.agora.io"},
-		{"whitespace option and env use default", "  ", " \t", "https://preview.ai.agora.io"},
+		{"blank option and env use default", "", "", "https://agents.api.agora.io"},
+		{"whitespace option and env use default", "  ", " \t", "https://agents.api.agora.io"},
 		{"blank option falls back to env", " ", "https://env.example.test", "https://env.example.test"},
 		{"env is trimmed", "", "  https://env.example.test/  ", "https://env.example.test"},
 		{"explicit option wins and is trimmed", " https://opt.example.test ", "https://env.example.test", "https://opt.example.test"},
@@ -435,5 +435,18 @@ func TestBlankBaseURLValuesMeanUnset(t *testing.T) {
 				t.Fatalf("base URL = %q (err %v), want %q", client.shared.baseURL, client.shared.originErr, tc.want)
 			}
 		})
+	}
+}
+
+func TestProjectPathFollowsHost(t *testing.T) {
+	for origin, want := range map[string]string{
+		"":                            "https://agents.api.agora.io/v1/projects/app/agents",
+		"https://preview.ai.agora.io": "https://preview.ai.agora.io/conversational-ai/v1/projects/app/agents",
+	} {
+		t.Setenv("AGORA_AGENTS_V3_BASE_URL", "")
+		got, err := NewClient("app", option.WithBaseURL(origin)).shared.path("agents")
+		if err != nil || got != want {
+			t.Fatalf("origin %q: %q, %v; want %q", origin, got, err, want)
+		}
 	}
 }
