@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - A failed `Stop` can be retried, and no longer lets `Start` abandon a session that may still be running. `Start` checks the previous session first, and a failed restart keeps its ID.
 - A phone call whose start timed out isn't dialed again unless the session has an `IdempotencyKey`.
+- Tencent TTS sends `SecretID` as a credential on v3 requests. It was previously left in the provider parameters.
 - Saving an agent by ID without a name keeps its stored name. It was previously renamed to `agent-<timestamp>`.
 - The README quick start passes the end user's UID and no longer sets options that v3 sessions reject.
 - Retries now stop waiting as soon as the request context is cancelled or its deadline passes. The retrier previously slept out the full back-off (up to 60 seconds with `Retry-After`) before returning the context error.

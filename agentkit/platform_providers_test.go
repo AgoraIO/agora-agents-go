@@ -45,3 +45,18 @@ func TestGeminiASRPreviewRouting(t *testing.T) {
 		}
 	}
 }
+
+func TestTencentTTSKeepsSecretsOutOfParams(t *testing.T) {
+	config := cn.NewTencentTTS(cn.TencentTTSOptions{AppID: "app", SecretID: SecretRef("cn", "id"), SecretKey: SecretRef("cn", "key")}).ToConfig()
+	got, bad := convertModule("tts", config)
+	if len(bad) > 0 {
+		t.Fatal(bad)
+	}
+	fields := got["credential"].(map[string]any)["fields"].(map[string]string)
+	if len(fields) != 2 || fields["secret_id"] != SecretRef("cn", "id") || fields["secret_key"] != SecretRef("cn", "key") {
+		t.Fatalf("credential fields = %v", fields)
+	}
+	if params := got["params"].(map[string]any); len(params) != 1 || params["app_id"] != "app" {
+		t.Fatalf("params = %v", params)
+	}
+}

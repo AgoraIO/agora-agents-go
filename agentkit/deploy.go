@@ -822,6 +822,12 @@ func convertModule(name string, input map[string]interface{}) (map[string]any, [
 			delete(params, k)
 		}
 	}
+	if name == "tts" && vendor == "tencent" {
+		if value, ok := params["secret_id"].(string); ok && value != "" {
+			fields["secret_id"] = value
+			delete(params, "secret_id")
+		}
+	}
 	for _, k := range []string{"access_key_id", "secret_access_key", "aws_access_key_id", "aws_secret_access_key", "access_key", "secret_key", "adc_credentials_string", "credentials"} {
 		if value, ok := params[k].(string); ok && value != "" {
 			fieldName := credentialFieldName(name, vendor, k)
@@ -1271,6 +1277,8 @@ func knownCredentialFields(module, vendor string) []string {
 			return []string{"credentials"}
 		case "sarvam":
 			return []string{"api_subscription_key"}
+		case "tencent":
+			return []string{"secret_id", "secret_key"}
 		default:
 			return []string{"api_key"}
 		}
