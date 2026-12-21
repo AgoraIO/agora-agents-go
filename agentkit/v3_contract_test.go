@@ -180,9 +180,19 @@ func TestSavedAgentUpdateOmitsReadOnlyTTSModel(t *testing.T) {
 	if updated.ETag != `"v2"` {
 		t.Fatalf("etag = %q", updated.ETag)
 	}
-	ttsPatch := patchBody["pipeline"].(map[string]any)["tts"].(map[string]any)
+	pipeline := patchBody["pipeline"].(map[string]any)
+	ttsPatch := pipeline["tts"].(map[string]any)
 	if _, hasModel := ttsPatch["model"]; hasModel {
 		t.Fatalf("pipeline.tts patch must omit read-only model field: %#v", ttsPatch)
+	}
+	// Only the read-only field is dropped: every writable model setting is still sent.
+	if got := ttsPatch["params"].(map[string]any)["model"]; got != "speech-2.6-turbo" {
+		t.Fatalf("pipeline.tts.params.model = %#v, want speech-2.6-turbo", got)
+	}
+	for stage, want := range map[string]string{"asr": "nova-3", "llm": "gpt-4.1-mini"} {
+		if got := pipeline[stage].(map[string]any)["model"]; got != want {
+			t.Fatalf("pipeline.%s.model = %#v, want %s; patch: %#v", stage, got, want, pipeline[stage])
+		}
 	}
 }
 
