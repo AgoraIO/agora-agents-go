@@ -115,10 +115,10 @@ func startConversation(ctx context.Context) (string, error) {
         Params: map[string]interface{}{
             "max_tokens": 1024,
             "temperature": 0.7,
-            "top_p": 0.95,
+            "top_p": 0.9,
         },
     })).WithTts(vendors.NewMiniMaxTTS(vendors.MiniMaxTTSOptions{
-        Model:   "speech_2_6_turbo",
+        Model:   "speech-2.6-turbo",
         VoiceID: "English_captivating_female1",
     }))
 
@@ -172,7 +172,7 @@ agent := agentkit.NewAgent(client, agentkit.WithTurnDetectionConfig(&agentkit.Tu
 })).WithTts(vendors.NewMiniMaxTTS(vendors.MiniMaxTTSOptions{
     Key:     os.Getenv("MINIMAX_API_KEY"),
     GroupID: os.Getenv("MINIMAX_GROUP_ID"),
-    Model:   "speech_2_6_turbo",
+    Model:   "speech-2.6-turbo",
     VoiceID: "English_captivating_female1",
     URL:     "wss://api-uw.minimax.io/ws/v1/t2a_v2",
 }))

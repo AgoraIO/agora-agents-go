@@ -38,6 +38,7 @@ The SDK now uses the Conversational AI v3 API, with saved agents, secrets, phone
 
 **Settings that moved**
 
+- **Agora-managed MiniMax models:** `speech_2_6_turbo` and `speech_2_8_turbo` → `speech-2.6-turbo` and `speech-2.8-turbo`. The v3 API rejects the underscore spelling.
 - **Instructions:** vendor `Instructions`, `Prompt` and system messages → `Agent.WithInstructions`.
 - **Messages:** vendor `SystemMessages` and `Messages` → `Agent.WithMessages`, with user and assistant messages only.
 - **Greeting:** vendor `GreetingMessage` → `Agent.WithGreeting`. `WithGreetingConfigs` and `GreetingConfigs` → `GreetingOptions{On, DelayMs}`.

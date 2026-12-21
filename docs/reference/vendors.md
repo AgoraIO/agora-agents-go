@@ -472,7 +472,7 @@ Omitting `CredentialMode` retains BYOK behavior. An explicit mode is serialized 
 func NewMiniMaxTTS(opts MiniMaxTTSOptions) *MiniMaxTTS
 ```
 
-Panics if `Model` is empty. `Key` is optional for supported Agora-managed global/default MiniMax models (`speech-2.6-turbo`, `speech_2_6_turbo`, `speech-2.8-turbo`, `speech_2_8_turbo`). BYOK requires `Key`, `GroupID`, `VoiceID`, and `URL`. In Agora-managed mode, `GroupID`, `VoiceID`, and `URL` are optional overrides.
+Panics if `Model` is empty. `Key` is optional for supported Agora-managed global/default MiniMax models (`speech-2.6-turbo`, `speech-2.6-turbo`, `speech-2.8-turbo`, `speech-2.8-turbo`). BYOK requires `Key`, `GroupID`, `VoiceID`, and `URL`. In Agora-managed mode, `GroupID`, `VoiceID`, and `URL` are optional overrides.
 
 #### MiniMaxTTSOptions
 

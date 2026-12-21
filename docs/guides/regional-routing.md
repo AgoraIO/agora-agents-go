@@ -90,7 +90,7 @@ func main() {
     ).WithLlm(
         vendors.NewOpenAI(vendors.OpenAIOptions{Model: "gpt-4o-mini"}),
     ).WithTts(
-        vendors.NewMiniMaxTTS(vendors.MiniMaxTTSOptions{Model: "speech_2_6_turbo", VoiceID: "English_captivating_female1"}),
+        vendors.NewMiniMaxTTS(vendors.MiniMaxTTSOptions{Model: "speech-2.6-turbo", VoiceID: "English_captivating_female1"}),
     )
 }
 ```
