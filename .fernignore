@@ -25,3 +25,8 @@ go.sum
 .fern/replay.lock
 .fern/replay.yml
 .gitattributes
+
+# Maintainer and coding agent instructions
+AGENTS.md
+CLAUDE.md
+RELEASING.md
