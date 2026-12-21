@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 func TestGeminiTTSProductionLifecycle(t *testing.T) {
@@ -57,11 +57,11 @@ func TestGeminiTTSProductionLifecycle(t *testing.T) {
 				if _, err := session.Start(ctx); err != nil {
 					t.Fatal(err)
 				}
-				if err := session.Say(ctx, "hello", nil, nil); !errors.Is(err, ErrUnsupportedSessionOperation) {
-					t.Fatalf("expected unsupported v3 operation, got %v", err)
+				if err := session.Say(ctx, "hello", nil, nil); err != nil {
+					t.Fatalf("expected v3 :speak to succeed, got %v", err)
 				}
-				if err := session.Interrupt(ctx); !errors.Is(err, ErrUnsupportedSessionOperation) {
-					t.Fatalf("expected unsupported v3 operation, got %v", err)
+				if err := session.Interrupt(ctx); err != nil {
+					t.Fatalf("expected v3 :interrupt to succeed, got %v", err)
 				}
 				if _, err := session.ThinkWithOptions(ctx, "think", nil); !errors.Is(err, ErrUnsupportedSessionOperation) {
 					t.Fatalf("expected unsupported v3 operation, got %v", err)
@@ -81,11 +81,11 @@ func TestGeminiTTSProductionLifecycle(t *testing.T) {
 				if err := session.Stop(ctx); err != nil {
 					t.Fatal(err)
 				}
-				if len(rec.requests) != 4 {
+				if len(rec.requests) != 6 {
 					t.Fatalf("requests = %d", len(rec.requests))
 				}
 				for _, req := range rec.requests {
-					if !strings.HasPrefix(req.URL.String(), "https://preview.ai.agora.io/conversational-ai/v1/") || req.Header.Get(PreviewFeatureHeader) != "" {
+					if !strings.HasPrefix(req.URL.String(), "https://agents.api.agora.io/v1/") || req.Header.Get(PreviewFeatureHeader) != "" {
 						t.Fatalf("wrong route: %s %v", req.URL, req.Header)
 					}
 				}
@@ -100,7 +100,7 @@ func TestGeminiTTSProductionLifecycle(t *testing.T) {
 				if err := client.StopAgent(ctx, "agent-1"); err != nil {
 					t.Fatal(err)
 				}
-				if req := rec.requests[4]; !strings.HasPrefix(req.URL.String(), "https://preview.ai.agora.io/conversational-ai/v1/") ||
+				if req := rec.requests[4]; !strings.HasPrefix(req.URL.String(), "https://agents.api.agora.io/v1/") ||
 					req.Header.Get(PreviewFeatureHeader) != "" {
 					t.Fatalf("shared client route = %s %v", req.URL, req.Header)
 				}

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 func TestPlatformProviderMappingsFromDocs(t *testing.T) {
@@ -146,7 +146,7 @@ func TestInlineAndSavedSessionsAfterSave(t *testing.T) {
 		return v3Reply(200, `{"agent_session_id":"session","status":"RUNNING"}`, ""), nil
 	})
 	client := NewAgoraClient(AgoraClientOptions{Area: option.AreaUS, AppID: "app", CustomerID: "id", CustomerSecret: "secret", HTTPClient: httpClient})
-	config := NewAgent(client).WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{Model: "gpt-5.6-luna"}))
+	config := NewAgent(client).WithLlm(managedLLM()).WithTts(managedTTS())
 	saved, err := config.Save(context.Background(), SaveOptions{Name: "Support"})
 	if err != nil {
 		t.Fatal(err)
@@ -283,14 +283,14 @@ func TestInboundEndCallPolicy(t *testing.T) {
 }
 
 func TestSessionAnalysisAndSecretKeyMetadata(t *testing.T) {
-	var response v3.Session
+	var response platform.Session
 	if err := json.Unmarshal([]byte(`{"agent_session_id":"s","analysis":{"status":"completed","result":{"resolved":true},"complete_ts":123}}`), &response); err != nil {
 		t.Fatal(err)
 	}
 	if response.Analysis == nil || response.Analysis.Result["resolved"] != true {
 		t.Fatal(response)
 	}
-	var secret v3.SecretSet
+	var secret platform.SecretSet
 	if err := json.Unmarshal([]byte(`{"name":"prod","keys":["old",{"key":"new","create_ts":1,"update_ts":2}]}`), &secret); err != nil {
 		t.Fatal(err)
 	}
@@ -343,7 +343,7 @@ func TestUnkeyedPlatformSessionRefreshesGeneratedToken(t *testing.T) {
 	if _, err := session.Start(context.Background()); err != nil || tokens[0] == "old-generated" {
 		t.Fatal(tokens, err)
 	}
-	session.status = StatusStopped
+	session.status, session.v3Ended = StatusStopped, true
 	fail = true
 	if _, err := session.Start(context.Background()); err == nil {
 		t.Fatal("expected failure")

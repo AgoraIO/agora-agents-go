@@ -6,7 +6,8 @@ changelog.md
 
 # Wrapper layer - custom code that should not be overwritten
 agentkit/
-v3/
+platform/
+internal/preview/
 client/client.go
 agents/start_map.go
 
@@ -37,4 +38,6 @@ option/request_option.go
 internal/caller.go
 internal/caller_auth_test.go
 internal/retrier.go
+internal/retrier_cancel_test.go
 agent_session_info.go
+LICENSE

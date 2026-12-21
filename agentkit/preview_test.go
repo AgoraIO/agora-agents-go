@@ -12,10 +12,10 @@ import (
 	"sync"
 	"testing"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 // Wire-shape expectations are copied from the TypeScript suite so the three
@@ -69,7 +69,7 @@ func TestUnifiedGeminiLiveModelNames(t *testing.T) {
 					t.Fatal("non-thinking Gemini model must omit thinking_level")
 				}
 			}
-			features := requiredPreviewFeatures(map[string]interface{}{"mllm": config}, nil)
+			features := RequiredPreviewFeatures(map[string]interface{}{"mllm": config})
 			if len(features) != 0 {
 				t.Fatalf("features = %v, want production routing", features)
 			}
@@ -77,7 +77,7 @@ func TestUnifiedGeminiLiveModelNames(t *testing.T) {
 				"vendor": "gemini", "api_key": previewAPIKey, "url": vendors.GeminiLivePreviewURL,
 				"params": map[string]interface{}{"model": tt.model},
 			}}
-			features = requiredPreviewFeatures(manual, nil)
+			features = RequiredPreviewFeatures(manual)
 			if len(features) != 0 {
 				t.Fatalf("manual features = %v, want production routing", features)
 			}
@@ -89,17 +89,8 @@ func TestGeminiUnknownModelUsesProductionRouting(t *testing.T) {
 	config := vendors.NewGeminiLive(vendors.GeminiLiveOptions{
 		APIKey: previewAPIKey, Model: "future-live-model", URL: vendors.GeminiLivePreviewURL,
 	}).ToConfig()
-	config["greeting_message"] = "Hello"
-	properties := map[string]interface{}{"mllm": config}
-	ApplyPreviewShape(properties)
-	if got := RequiredPreviewFeatures(properties); len(got) != 0 {
-		t.Fatalf("legacy Gemini production features = %v", got)
-	}
-	if config["greeting_message"] != "Hello" {
-		t.Fatalf("unknown production model greeting_message = %v", config["greeting_message"])
-	}
-	if _, exists := config["greeting"]; exists {
-		t.Fatal("preview greeting field was added to production request")
+	if got := RequiredPreviewFeatures(map[string]interface{}{"mllm": config}); len(got) != 0 {
+		t.Fatalf("unknown Gemini model features = %v", got)
 	}
 }
 
@@ -315,14 +306,14 @@ func TestGeminiASRSessionLifecycleUsesProductionRouting(t *testing.T) {
 	_, _ = session.GetTurns(ctx)
 	_ = session.Stop(ctx)
 
-	if len(rec.requests) != 4 {
-		t.Fatalf("captured %d requests, want 4 lifecycle requests", len(rec.requests))
+	if len(rec.requests) != 6 {
+		t.Fatalf("captured %d requests, want 6 lifecycle requests", len(rec.requests))
 	}
 	for i, req := range rec.requests {
 		if got := req.Header.Get(PreviewFeatureHeader); got != "" {
 			t.Errorf("request %d: %s = %q, want no preview gate", i, PreviewFeatureHeader, got)
 		}
-		if strings.HasPrefix(req.URL.String(), PreviewAPIBaseURL) {
+		if !strings.HasPrefix(req.URL.String(), "https://agents.api.agora.io/v1/projects/") {
 			t.Errorf("request %d unexpectedly used preview host: %s", i, req.URL)
 		}
 	}
@@ -332,7 +323,7 @@ func TestV3SessionPreservesConfiguredHeaders(t *testing.T) {
 	rec := &recordingClient{}
 	custom := make(http.Header)
 	custom.Set("x-custom", "kept")
-	client := v3.NewClient("app", option.WithHTTPClient(rec), option.WithHTTPHeader(custom))
+	client := platform.NewClient("app", option.WithHTTPClient(rec), option.WithHTTPHeader(custom))
 	if _, err := client.Sessions.Stop(context.Background(), "agent-1"); err != nil {
 		t.Fatal(err)
 	}
@@ -354,7 +345,7 @@ func TestStopAgentRemainsProductionOnly(t *testing.T) {
 	if got := rec.requests[0].Header.Get(PreviewFeatureHeader); got != "" {
 		t.Errorf("%s = %q, want no preview gate", PreviewFeatureHeader, got)
 	}
-	if strings.HasPrefix(rec.requests[0].URL.String(), PreviewAPIBaseURL) {
+	if !strings.HasPrefix(rec.requests[0].URL.String(), "https://agents.api.agora.io/v1/projects/") {
 		t.Errorf("StopAgent unexpectedly used preview host: %s", rec.requests[0].URL)
 	}
 }
@@ -374,7 +365,7 @@ func TestGASessionRemainsOnProductionRouting(t *testing.T) {
 	if got := rec.requests[0].Header.Get(PreviewFeatureHeader); got != "" {
 		t.Errorf("%s = %q, want no preview gate", PreviewFeatureHeader, got)
 	}
-	if strings.HasPrefix(rec.requests[0].URL.String(), PreviewAPIBaseURL) {
+	if !strings.HasPrefix(rec.requests[0].URL.String(), "https://agents.api.agora.io/v1/projects/") {
 		t.Errorf("GA session unexpectedly used preview host: %s", rec.requests[0].URL)
 	}
 }
@@ -407,22 +398,17 @@ func TestRequiredPreviewFeaturesLeavesGPTLiveOnGA(t *testing.T) {
 }
 
 func TestDebugHTTPClientLogsFinalRedactedRequest(t *testing.T) {
-	// The debug client must be below the preview gate: users need to see the
-	// actual endpoint and feature header, not the partial request assembled by
-	// AgentSession before routing options run.
 	recorder := &recordingClient{}
-	client := &previewGateClient{
-		features: PreviewFeatureLiveModels,
-		inner:    &debugHTTPClient{inner: recorder},
-	}
+	client := &debugHTTPClient{inner: recorder}
 	body := `{"appid":"secret-app-id","properties":{"mllm":{"api_key":"secret-api-key"}}}`
-	req, err := http.NewRequest(http.MethodPost, PreviewAPIBaseURL+"/v1/projects/apps/app-1/agents?key=url-secret", strings.NewReader(body))
+	req, err := http.NewRequest(http.MethodPost, "https://agents.example/v1/projects/apps/app-1/agents?key=url-secret", strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
 	req.Header.Set("Authorization", "Bearer secret-token")
 	req.Header.Set("X-Goog-Api-Key", "google-secret")
 	req.Header.Set("X-Request-ID", "trace-123")
+	req.Header.Set(PreviewFeatureHeader, PreviewFeatureGemini)
 
 	var output bytes.Buffer
 	previousOutput := log.Writer()
@@ -443,8 +429,8 @@ func TestDebugHTTPClientLogsFinalRedactedRequest(t *testing.T) {
 	}
 	for _, want := range []string{
 		`"method":"POST"`,
-		PreviewAPIBaseURL + "/v1/projects/apps/%5BREDACTED%5D/agents",
-		`"agora-feature":["live-models"]`,
+		"https://agents.example/v1/projects/apps/%5BREDACTED%5D/agents",
+		`"agora-feature":["gemini"]`,
 		`"x-request-id":["trace-123"]`,
 		`"api_key":"[REDACTED]"`,
 	} {
@@ -520,11 +506,11 @@ func TestGPTLiveV3SessionLifecycleUsesProductionRouting(t *testing.T) {
 	if _, err := session.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := session.Say(ctx, "hello", nil, nil); !errors.Is(err, ErrUnsupportedSessionOperation) {
-		t.Fatalf("expected unsupported v3 operation, got %v", err)
+	if err := session.Say(ctx, "hello", nil, nil); err != nil {
+		t.Fatalf("expected v3 :speak to dispatch, got %v", err)
 	}
-	if err := session.Interrupt(ctx); !errors.Is(err, ErrUnsupportedSessionOperation) {
-		t.Fatalf("expected unsupported v3 operation, got %v", err)
+	if err := session.Interrupt(ctx); err != nil {
+		t.Fatalf("expected v3 :interrupt to dispatch, got %v", err)
 	}
 	if _, err := session.GetHistory(ctx); !errors.Is(err, ErrUnsupportedSessionOperation) {
 		t.Fatalf("expected unsupported v3 operation, got %v", err)
@@ -532,14 +518,14 @@ func TestGPTLiveV3SessionLifecycleUsesProductionRouting(t *testing.T) {
 	if err := session.Stop(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if len(rec.requests) != 2 {
+	if len(rec.requests) != 4 {
 		t.Fatalf("got %d requests", len(rec.requests))
 	}
 	for i, req := range rec.requests {
 		if got := req.Header.Get(PreviewFeatureHeader); got != "" {
 			t.Errorf("request %d: %s = %q, want no preview gate", i, PreviewFeatureHeader, got)
 		}
-		if strings.HasPrefix(req.URL.String(), PreviewAPIBaseURL) {
+		if !strings.HasPrefix(req.URL.String(), "https://agents.api.agora.io/v1/projects/") {
 			t.Errorf("request %d unexpectedly used preview host: %s", i, req.URL)
 		}
 	}
@@ -558,7 +544,7 @@ func TestGPTLiveV3SessionLifecycleUsesProductionRouting(t *testing.T) {
 		mllm["tools"],
 		`[{"type":"function","execution":{"mode":"sync"},"name":"lookup","description":"Lookup a product","parameters":{"type":"object","properties":{}},"server":{"method":"POST","url":"https://tools.example.com/lookup"}}]`,
 	)
-	assertJSONEqual(t, mllm["mcp_servers"], `[{"name":"catalog","endpoint":"https://mcp.example.com"}]`)
+	assertJSONEqual(t, mllm["mcp_servers"], `[{"name":"catalog","endpoint":"https://mcp.example.com","transport":"streamable_http"}]`)
 }
 
 func TestGeminiLiveStartRequestUsesProduction(t *testing.T) {
@@ -576,7 +562,7 @@ func TestGeminiLiveStartRequestUsesProduction(t *testing.T) {
 	if got := rec.requests[0].Header.Get(PreviewFeatureHeader); got != "" {
 		t.Fatalf("Gemini 3.8 preview feature = %q", got)
 	}
-	if strings.HasPrefix(rec.requests[0].URL.String(), PreviewAPIBaseURL) {
+	if !strings.HasPrefix(rec.requests[0].URL.String(), "https://agents.api.agora.io/v1/projects/") {
 		t.Fatalf("Gemini 3.8 used preview host: %s", rec.requests[0].URL)
 	}
 	var body map[string]interface{}
@@ -609,7 +595,7 @@ func TestLegacyGeminiModelUsesProductionRouting(t *testing.T) {
 	if got := rec.requests[0].Header.Get(PreviewFeatureHeader); got != "" {
 		t.Fatalf("legacy Gemini production feature = %q", got)
 	}
-	if strings.HasPrefix(rec.requests[0].URL.String(), PreviewAPIBaseURL) {
+	if !strings.HasPrefix(rec.requests[0].URL.String(), "https://agents.api.agora.io/v1/projects/") {
 		t.Fatalf("legacy Gemini unexpectedly used preview host: %s", rec.requests[0].URL)
 	}
 	var body map[string]interface{}

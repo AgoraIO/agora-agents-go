@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/AgoraIO/agora-agents-go/v2/client"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v3/client"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 type transport func(*http.Request) (*http.Response, error)
@@ -32,7 +32,7 @@ func TestProjectResources(t *testing.T) {
 	if _, err := c.Sessions.Get(ctx, "run"); err != nil {
 		t.Fatal(err)
 	}
-	const prefix = "GET /conversational-ai/v1/projects/app/"
+	const prefix = "GET /v1/projects/app/"
 	if len(paths) != 2 || paths[0] != prefix+"agents/saved" || paths[1] != prefix+"sessions/run" {
 		t.Fatalf("unexpected requests %v", paths)
 	}

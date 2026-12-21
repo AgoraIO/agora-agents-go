@@ -1,4 +1,4 @@
-package v3
+package platform
 
 import (
 	"context"
@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AgoraIO/agora-agents-go/v2/core"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v3/core"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 type httpFunc func(*http.Request) (*http.Response, error)
@@ -45,13 +45,13 @@ func TestCRUDHeadersPathsAndNoWriteRetry(t *testing.T) {
 }
 
 func TestDefaultOriginAuthAndInternalHeaderFiltering(t *testing.T) {
-	if got := NewClient("app").shared.baseURL; got != "https://preview.ai.agora.io" {
+	if got := NewClient("app").shared.baseURL; got != "https://agents.api.agora.io" {
 		t.Fatalf("default base URL = %q", got)
 	}
 	calls := 0
 	c := NewClient("app", option.WithToken("token"), option.WithHTTPClient(httpFunc(func(r *http.Request) (*http.Response, error) {
 		calls++
-		if r.URL.Path != "/conversational-ai/v1/projects/app/agents" {
+		if r.URL.Path != "/v1/projects/app/agents" {
 			t.Fatalf("path=%s", r.URL.Path)
 		}
 		if r.Header.Get("Authorization") != `agora token="token"` {
@@ -121,7 +121,7 @@ func TestBaseURLOverrideMustBeOrigin(t *testing.T) {
 }
 
 func TestUnsupportedCreationIdempotencyHeaderRejectedBeforeHTTP(t *testing.T) {
-	for _, resource := range []string{"agents", "secrets", "numbers"} {
+	for _, resource := range []string{"agents", "numbers"} {
 		t.Run(resource, func(t *testing.T) {
 			calls := 0
 			client := NewClient("app", option.WithHTTPHeader(http.Header{"Idempotency-Key": []string{"unsupported"}}), option.WithHTTPClient(httpFunc(func(*http.Request) (*http.Response, error) {
@@ -132,8 +132,6 @@ func TestUnsupportedCreationIdempotencyHeaderRejectedBeforeHTTP(t *testing.T) {
 			switch resource {
 			case "agents":
 				_, err = client.Agents.Create(context.Background(), AgentCreate{AgentName: "Agent"})
-			case "secrets":
-				_, err = client.Secrets.Create(context.Background(), SecretCreate{Name: "set"}, "")
 			case "numbers":
 				_, err = client.Numbers.Create(context.Background(), NumberCreate{}, "")
 			}
@@ -235,8 +233,8 @@ func TestTypedCreatePreservesRequiredNullAndEmptyFields(t *testing.T) {
 			if err := json.Unmarshal(body["inbound"], &inbound); err != nil {
 				t.Fatal(err)
 			}
-			if got, ok := inbound["agent"]; !ok || string(got) != "null" {
-				t.Fatalf("required nullable agent was omitted: %s", body["inbound"])
+			if got, ok := inbound["agent_id"]; !ok || string(got) != "null" {
+				t.Fatalf("required nullable agent_id was omitted: %s", body["inbound"])
 			}
 			return reply(201, `{"number_id":"n1","number":"+12025550123","create_ts":1}`, nil), nil
 		case 2:
@@ -253,7 +251,7 @@ func TestTypedCreatePreservesRequiredNullAndEmptyFields(t *testing.T) {
 			return nil, nil
 		}
 	})))
-	if _, err := c.Numbers.Create(ctx, NumberCreate{Number: "+12025550123", SipTrunk: SipTrunk{Hostname: "sip.example"}, Inbound: &Inbound{CallPolicy: map[string]any{"max_call_duration_seconds": 900}}}, ""); err != nil {
+	if _, err := c.Numbers.Create(ctx, NumberCreate{Number: "+12025550123", SipTrunk: SipTrunk{Hostname: "sip.example"}, Inbound: &Inbound{CallPolicy: map[string]any{"max_call_duration_ms": 900000}}}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := c.Agents.Create(ctx, AgentCreate{AgentName: "Greeting", Greeting: Greeting{Mode: "text", Text: ""}}); err != nil {
@@ -271,15 +269,20 @@ func TestResponsePreservesDetachedRawHeaders(t *testing.T) {
 	header.Set("Location", "/secrets/test")
 	header.Set("Idempotent-Replayed", "true")
 	header["X-Multi"] = []string{"first", "second"}
+	var receivedIdempotencyKey string
 	c := NewClient("app", option.WithBaseURL("https://staging.example"), option.WithHTTPClient(httpFunc(func(r *http.Request) (*http.Response, error) {
+		receivedIdempotencyKey = r.Header.Get("Idempotency-Key")
 		return reply(201, `{"name":"test","keys":["key"],"create_ts":1,"update_ts":1}`, header), nil
 	})))
-	if _, err := c.Secrets.Create(context.Background(), SecretCreate{Name: "test"}, "once"); err == nil {
-		t.Fatal("secret idempotency key should be rejected")
+	if _, err := c.Secrets.Create(context.Background(), SecretCreate{Name: "test", Secrets: map[string]string{"key": "value"}}, "has space"); err == nil {
+		t.Fatal("invalid secret idempotency key should be rejected")
 	}
-	got, err := c.Secrets.Create(context.Background(), SecretCreate{Name: "test", Secrets: map[string]string{"key": "value"}}, "")
+	got, err := c.Secrets.Create(context.Background(), SecretCreate{Name: "test", Secrets: map[string]string{"key": "value"}}, "once-key")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if receivedIdempotencyKey != "once-key" {
+		t.Fatalf("secret Idempotency-Key header = %q, want %q", receivedIdempotencyKey, "once-key")
 	}
 	if got.Header.Get("Location") != "/secrets/test" || got.Header.Get("Idempotent-Replayed") != "true" || got.ETag != "e1" || got.RequestID != "request-1" || got.StatusCode != 201 {
 		t.Fatalf("response headers lost: %#v", got)
@@ -415,8 +418,8 @@ func TestBlankBaseURLValuesMeanUnset(t *testing.T) {
 	for _, tc := range []struct {
 		name, explicit, env, want string
 	}{
-		{"blank option and env use default", "", "", "https://preview.ai.agora.io"},
-		{"whitespace option and env use default", "  ", " \t", "https://preview.ai.agora.io"},
+		{"blank option and env use default", "", "", "https://agents.api.agora.io"},
+		{"whitespace option and env use default", "  ", " \t", "https://agents.api.agora.io"},
 		{"blank option falls back to env", " ", "https://env.example.test", "https://env.example.test"},
 		{"env is trimmed", "", "  https://env.example.test/  ", "https://env.example.test"},
 		{"explicit option wins and is trimmed", " https://opt.example.test ", "https://env.example.test", "https://opt.example.test"},
@@ -432,5 +435,18 @@ func TestBlankBaseURLValuesMeanUnset(t *testing.T) {
 				t.Fatalf("base URL = %q (err %v), want %q", client.shared.baseURL, client.shared.originErr, tc.want)
 			}
 		})
+	}
+}
+
+func TestProjectPathFollowsHost(t *testing.T) {
+	for origin, want := range map[string]string{
+		"":                            "https://agents.api.agora.io/v1/projects/app/agents",
+		"https://preview.ai.agora.io": "https://preview.ai.agora.io/conversational-ai/v1/projects/app/agents",
+	} {
+		t.Setenv("AGORA_AGENTS_V3_BASE_URL", "")
+		got, err := NewClient("app", option.WithBaseURL(origin)).shared.path("agents")
+		if err != nil || got != want {
+			t.Fatalf("origin %q: %q, %v; want %q", origin, got, err, want)
+		}
 	}
 }

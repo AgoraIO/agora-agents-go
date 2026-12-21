@@ -6,12 +6,12 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 // ErrSecretRefNotSupported prevents v3 secret references from reaching v2 join.
-// It also matches v3.ErrValidation.
-var ErrSecretRefNotSupported error = &v3.ValidationError{Message: "use secret references with Save or an ephemeral session"}
+// It also matches platform.ErrValidation.
+var ErrSecretRefNotSupported error = &platform.ValidationError{Message: "use secret references with Save or an ephemeral session"}
 
 func hasSecretRef(v any) bool {
 	if v == nil {
@@ -198,8 +198,7 @@ func resolveAsrConfig(profile Profile, base *BaseAgent, turnDetection map[string
 	}
 	// Unconditional: turn detection is the single source of truth for the
 	// interaction language, so a vendor-level Language would be silently
-	// discarded here. Do not add one to a vendor options struct — see
-	// docs/guides/preview-endpoint.md#the-vendor-type-is-not-the-whole-wire-shape.
+	// discarded here. Do not add one to a vendor options struct.
 	asrConfig["language"] = turnDetection["language"]
 	return asrConfig
 }
@@ -234,11 +233,6 @@ func resolveTurnDetectionConfig(base *BaseAgent) (map[string]interface{}, error)
 }
 
 // buildMllmConfigMap fills agent-level values the vendor left unset.
-//
-// The keys below are production wire spellings. A route that spells one of them
-// differently needs a rename entry in agentkit/preview_client.go, or the value
-// lands in a field the provider ignores and fails silently. See
-// docs/guides/preview-endpoint.md#the-vendor-type-is-not-the-whole-wire-shape.
 func buildMllmConfigMap(base *BaseAgent) map[string]interface{} {
 	mllmConfig := CloneConfig(base.MLLM)
 	if base.Messages != nil {
@@ -252,7 +246,7 @@ func buildMllmConfigMap(base *BaseAgent) map[string]interface{} {
 	return mllmConfig
 }
 
-func historyMaps(messages []v3.Message) []map[string]interface{} {
+func historyMaps(messages []platform.Message) []map[string]interface{} {
 	var history []map[string]interface{}
 	for _, m := range messages {
 		history = append(history, map[string]any{"role": m.Role, "content": m.Content})

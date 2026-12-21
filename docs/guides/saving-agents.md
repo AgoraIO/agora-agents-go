@@ -1,16 +1,16 @@
 ---
 sidebar_position: 9
 title: Configure, run, and save agents
-description: Use one immutable Agent config with existing sessions or save it for later updates and number assignment.
+description: Run one immutable Agent config directly, or save it for later updates and number assignment.
 ---
 
 # Configure, run, and save agents
 
-Build an `Agent` configuration once, then choose whether to start an existing session or save the configuration for reuse. The Go module path remains `/v2` for its semantic major version. Inline sessions use the ephemeral endpoint. On the `release/v3-platform` branch, `Agent.Save` stores a v3 configuration, and `SavedAgent.CreateSession` starts a session from its saved ID.
+Build an `Agent` configuration once, then run it directly or save it for reuse. Sessions from an inline configuration are ephemeral. `Agent.Save` stores the configuration, and `SavedAgent.CreateSession` starts a session from its saved ID.
 
 ## Run a session with inline credentials
 
-For an existing v2 session, configure the provider with its credential and start a session as usual. The snippets assume `ctx context.Context` and imports for `agentkit`, `agentkit/vendors`, and `option`.
+Configure the provider with its credential and start a session. The snippets assume `ctx context.Context` and imports for `agentkit`, `agentkit/vendors`, and `option`.
 
 ```go
 client := agentkit.NewAgoraClient(agentkit.AgoraClientOptions{
@@ -22,10 +22,14 @@ config := agentkit.NewAgent(client).WithInstructions("You are a helpful voice as
     APIKey: "your-openai-key",
     BaseURL: "https://api.openai.com/v1/chat/completions",
     Model: "gpt-4o-mini",
+})).WithTts(vendors.NewMiniMaxTTS(vendors.MiniMaxTTSOptions{
+    Model: "speech-2.6-turbo", VoiceID: "English_captivating_female1",
 }))
 session := config.CreateSession(agentkit.CreateSessionOptions{
     Name: "support-call",
     Channel: "support-call-room",
+    AgentUID: "1",
+    RemoteUIDs: []string{"1002"}, // your user's UID
 })
 agentSessionID, err := session.Start(ctx)
 if err != nil { return err }
@@ -48,13 +52,13 @@ saved, err = saved.Update(ctx, updatedConfig)
 if err != nil { return err }
 ```
 
-`Save` without `AgentID` creates a stored agent. `saved.Update(ctx, config)` updates it conditionally using the current ETag; a stale ETag returns `agentkit.ErrPreconditionFailed`. `agentkit.GetSavedAgent(ctx, client, agentID)` reloads a handle. Start a session from the saved handle with `saved.CreateSession(opts)`, then use the same `Start`, `GetInfo`, and `Stop` methods as an inline session. `GetInfo` reports the v3 `agent_session_id` separately from the v2 `agent_id`.
+`Save` without `AgentID` creates a stored agent. `saved.Update(ctx, config)` updates it conditionally using the current ETag; a stale ETag returns `agentkit.ErrPreconditionFailed`. `agentkit.GetSavedAgent(ctx, client, agentID)` reloads a handle. Start a session from the saved handle with `saved.CreateSession(opts)`, then use the same `Start`, `GetInfo`, and `Stop` methods as an inline session. An update that leaves out the LLM, TTS or realtime vendor keeps the saved one.
 
-For this stored-agent preview, `AgoraClientOptions.V3.BaseURL` optionally overrides the default `https://preview.ai.agora.io` origin. Token007 and Basic authentication are supported; internal Studio headers are rejected. Use the `release/v3-platform` branch build; the normal `@latest` installation command does not select it. See the [advanced v3 guide](./v3-preview.md) for transport, pagination, response headers, and API limits.
+`AgoraClientOptions.V3.BaseURL` optionally overrides the default `https://agents.api.agora.io` origin. Token007 and Basic authentication are supported; internal Studio headers are rejected. See the [v3 guide](./v3-preview.md) for transport, pagination, response headers, and API limits.
 
 ## Store credentials as secret references
 
-These examples also assume `client *agentkit.AgoraClient`, `openAIKey string`, and the `agentkit/vendors` import. Create a project secret set with the version-neutral `client.Secrets` accessor, then use `SecretRef` in the provider config. Secret values are write-only: keep them in your secret manager and supply them on create or update.
+These examples also assume `client *agentkit.AgoraClient`, `openAIKey string`, and the `agentkit/vendors` import. Create a project secret set with the `client.Secrets` accessor, then use `SecretRef` in the provider config. Secret values are write-only: keep them in your secret manager and supply them on create or update.
 
 ```go
 _, err := client.Secrets.Create(ctx, agentkit.SecretCreate{
@@ -72,11 +76,11 @@ saved, err := storedConfig.Save(ctx, agentkit.SaveOptions{Name: "Realtime suppor
 if err != nil { return err }
 ```
 
-Create the secret set before saving the agent that references it. `SecretRef("production", "openai")` produces `$secrets.production.openai`. When an inline config contains a secret reference or variable, `CreateSession` selects the v3 ephemeral session endpoint automatically. The v2 session path still requires inline credentials and returns `ErrSecretRefNotSupported` for a secret reference.
+Create the secret set before saving the agent that references it. `SecretRef("production", "openai")` produces `$secrets.production.openai`. Ephemeral sessions accept secret references too.
 
 ## Create and assign a number
 
-Project numbers use the version-neutral `client.Numbers` accessor. After creating a number, assign it through the saved-agent handle:
+Project numbers use the `client.Numbers` accessor. After creating a number, assign it through the saved-agent handle:
 
 ```go
 number, err := client.Numbers.Create(ctx, agentkit.NumberCreate{
@@ -85,9 +89,9 @@ number, err := client.Numbers.Create(ctx, agentkit.NumberCreate{
 }, "")
 if err != nil { return err }
 
-maxCall := 900
+maxCallMS := 900000
 _, err = saved.AssignNumber(ctx, number.Body, agentkit.AssignNumberOptions{
-    MaxCallDurationSeconds: &maxCall,
+    MaxCallDurationMS: &maxCallMS,
 })
 if err != nil { return err }
 ```

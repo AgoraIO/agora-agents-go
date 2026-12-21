@@ -1,6 +1,6 @@
 package vendors
 
-import core "github.com/AgoraIO/agora-agents-go/v2/agentkit/core"
+import core "github.com/AgoraIO/agora-agents-go/v3/agentkit/core"
 
 type SampleRate = core.SampleRate
 

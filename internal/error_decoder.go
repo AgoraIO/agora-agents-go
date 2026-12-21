@@ -8,7 +8,7 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/AgoraIO/agora-agents-go/v2/core"
+	"github.com/AgoraIO/agora-agents-go/v3/core"
 )
 
 // ErrorCodes maps HTTP status codes to error constructors.

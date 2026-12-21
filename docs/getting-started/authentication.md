@@ -18,8 +18,8 @@ Create `AgoraClient` with `AppID` and `AppCertificate`, then let `AgentSession` 
 package main
 
 import (
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit"
-    "github.com/AgoraIO/agora-agents-go/v2/option"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit"
+    "github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 func main() {

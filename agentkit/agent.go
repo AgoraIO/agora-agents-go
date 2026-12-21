@@ -7,14 +7,14 @@ import (
 	"fmt"
 	"time"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	agentcore "github.com/AgoraIO/agora-agents-go/v2/agentkit/core"
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-	sdkcore "github.com/AgoraIO/agora-agents-go/v2/core"
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	agentcore "github.com/AgoraIO/agora-agents-go/v3/agentkit/core"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+	sdkcore "github.com/AgoraIO/agora-agents-go/v3/core"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
-type Message = v3.Message
+type Message = platform.Message
 type TurnInterruption = agentcore.TurnInterruption
 type TurnDetectionConfig = agentcore.TurnDetectionConfig
 type SalConfig = agentcore.SalConfig
@@ -24,9 +24,24 @@ type StartOfSpeechConfig = agentcore.StartOfSpeechConfig
 type StartOfSpeechMode = agentcore.StartOfSpeechMode
 type EndOfSpeechConfig = agentcore.EndOfSpeechConfig
 type EndOfSpeechMode = agentcore.EndOfSpeechMode
-type RTCEncryption = v3.RTCEncryption
-type SessionGeofence = v3.Geofence
-type SessionDataPolicy = v3.DataPolicy
+type RTCEncryption = platform.RTCEncryption
+type SessionGeofence = platform.Geofence
+type SessionDataPolicy = platform.DataPolicy
+type TransferRule = platform.TransferRule
+type SpeakActionRequest = platform.SpeakActionRequest
+type InjectActionRequest = platform.InjectActionRequest
+type InjectMessage = platform.InjectMessage
+type InjectBusyPolicy = platform.InjectBusyPolicy
+type SessionActionReceipt = platform.SessionActionReceipt
+type RealtimeTurnDetection = platform.RealtimeTurnDetection
+type RealtimeServerVad = platform.RealtimeServerVad
+type RealtimeSemanticVad = platform.RealtimeSemanticVad
+type RealtimeAgoraVad = platform.RealtimeAgoraVad
+type SessionMllmParams = platform.SessionMllmParams
+type MllmHTTPOptions = platform.MllmHTTPOptions
+type CascadedPipeline = platform.CascadedPipeline
+type RealtimePipeline = platform.RealtimePipeline
+type Failure = platform.Failure
 type McpServersItem = agentcore.McpServersItem
 type SilenceConfig = agentcore.SilenceConfig
 type SilenceAction = agentcore.SilenceAction
@@ -126,6 +141,9 @@ func (a *Agent) WithSilence(config SilenceConfig) *Agent {
 func WithTurnDetectionConfig(td *TurnDetectionConfig) AgentOption {
 	return agentcore.WithTurnDetectionConfig(td)
 }
+func WithRealtimeTurnDetection(td *RealtimeTurnDetection) AgentOption {
+	return agentcore.WithRealtimeTurnDetection(td)
+}
 func WithSalConfig(sal *SalConfig) AgentOption          { return agentcore.WithSalConfig(sal) }
 func WithFillerWords(fw *FillerWordsConfig) AgentOption { return agentcore.WithFillerWords(fw) }
 
@@ -182,6 +200,12 @@ func (a *Agent) WithAvatar(vendor agentcore.AvatarVendorConfig) *Agent {
 func (a *Agent) WithTurnDetection(td *TurnDetectionConfig) *Agent {
 	clone := a.base.Clone()
 	clone.TurnDetection = td
+	return &Agent{base: clone}
+}
+
+func (a *Agent) WithRealtimeTurnDetection(td *RealtimeTurnDetection) *Agent {
+	clone := a.base.Clone()
+	WithRealtimeTurnDetection(td)(clone)
 	return &Agent{base: clone}
 }
 
@@ -242,10 +266,11 @@ func (a *Agent) AvatarRequiredSampleRate() *vendors.SampleRate {
 	sr := vendors.SampleRate(*a.base.AvatarRequiredSampleRate)
 	return &sr
 }
-func (a *Agent) Avatar() map[string]interface{}      { return a.base.Avatar }
-func (a *Agent) TurnDetection() *TurnDetectionConfig { return a.base.TurnDetection }
-func (a *Agent) Sal() *SalConfig                     { return a.base.Sal }
-func (a *Agent) FillerWords() *FillerWordsConfig     { return a.base.FillerWords }
+func (a *Agent) Avatar() map[string]interface{}                { return a.base.Avatar }
+func (a *Agent) TurnDetection() *TurnDetectionConfig           { return a.base.TurnDetection }
+func (a *Agent) RealtimeTurnDetection() *RealtimeTurnDetection { return a.base.RealtimeTurnDetection }
+func (a *Agent) Sal() *SalConfig                               { return a.base.Sal }
+func (a *Agent) FillerWords() *FillerWordsConfig               { return a.base.FillerWords }
 
 // CreateSessionOptions configures a new AgentSession before Start.
 type CreateSessionOptions struct {
@@ -390,8 +415,8 @@ func Int(value int) *int             { return &value }
 func Float64(value float64) *float64 { return &value }
 func String(value string) *string    { return &value }
 
-type CallPolicy = v3.CampaignCallPolicy
-type EndCallPolicy = v3.CampaignEndCallPolicy
+type CallPolicy = platform.CampaignCallPolicy
+type EndCallPolicy = platform.CampaignEndCallPolicy
 
 // CallOptions configures an outbound telephone session. From is a registered number ID.
 // RTC-only options must be omitted; Call returns a session to start with Start(ctx).
@@ -412,13 +437,13 @@ func configureCall(session *AgentSession, opts CallOptions) *AgentSession {
 	if opts.Channel != "" || opts.Token != "" || opts.AgentUID != "" || len(opts.RemoteUIDs) > 0 || opts.Encryption != nil || opts.Geofence != nil || opts.AudioScenario != "" || opts.EnableStringUID != nil {
 		session.initErr = invalidV3("agentkit: telephone calls do not accept RTC options")
 	}
-	transport := v3.SessionTransport{Type: "telephony", From: opts.From, To: opts.To, CallPolicy: opts.CallPolicy}
+	transport := platform.SessionTransport{Type: "telephony", From: opts.From, To: opts.To, CallPolicy: opts.CallPolicy}
 	encoded, err := json.Marshal(transport)
 	if err != nil {
 		session.initErr = err
 		return session
 	}
-	var copied v3.SessionTransport
+	var copied platform.SessionTransport
 	if err = json.Unmarshal(encoded, &copied); err != nil {
 		session.initErr = err
 		return session

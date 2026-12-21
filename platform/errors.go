@@ -1,4 +1,4 @@
-package v3
+package platform
 
 import (
 	"bytes"
@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/AgoraIO/agora-agents-go/v2/core"
+	"github.com/AgoraIO/agora-agents-go/v3/core"
 )
 
 // Category sentinels. Every error returned by a v3 operation matches exactly
@@ -19,11 +19,11 @@ import (
 // timeout, and ErrPreconditionFailed additionally matches 412 API errors.
 //
 //	switch {
-//	case errors.Is(err, v3.ErrValidation):    // fix the input; nothing was sent
-//	case errors.Is(err, v3.ErrConfiguration): // fix the client setup
-//	case errors.Is(err, v3.ErrTimeout):       // retry with a longer deadline
-//	case errors.Is(err, v3.ErrConnection):    // network failure; maybe retry
-//	case errors.Is(err, v3.ErrAPI):           // inspect *v3.APIError
+//	case errors.Is(err, platform.ErrValidation):    // fix the input; nothing was sent
+//	case errors.Is(err, platform.ErrConfiguration): // fix the client setup
+//	case errors.Is(err, platform.ErrTimeout):       // retry with a longer deadline
+//	case errors.Is(err, platform.ErrConnection):    // network failure; maybe retry
+//	case errors.Is(err, platform.ErrAPI):           // inspect *platform.APIError
 //	}
 var (
 	// ErrValidation matches input rejected locally before any HTTP request.
@@ -46,7 +46,7 @@ var (
 )
 
 // Error is implemented by every categorized error returned by v3 operations
-// and by AgentKit paths that call v3. Use errors.As with a v3.Error target to
+// and by AgentKit paths that call v3. Use errors.As with a platform.Error target to
 // catch any of them.
 type Error interface {
 	error
@@ -272,8 +272,25 @@ func (e *APIError) Is(target error) bool { return target == ErrAPI }
 // Category returns ErrAPI.
 func (e *APIError) Category() error { return ErrAPI }
 
+// IsConflict reports whether this error is an HTTP 409 Conflict response.
+func (e *APIError) IsConflict() bool {
+	return e != nil && e.StatusCode == http.StatusConflict
+}
+
+// IsIdempotencyConflict reports whether this error is a 409 IdempotencyKeyConflict response.
+func (e *APIError) IsIdempotencyConflict() bool {
+	return e.IsConflict() && e.Reason == "IdempotencyKeyConflict"
+}
+
+// IsHistoryDisabled reports whether this error is a 403 HistoryDisabled
+// response: the session was started with data_policy.retention "none", so
+// its conversation history cannot be read.
+func (e *APIError) IsHistoryDisabled() bool {
+	return e != nil && e.StatusCode == http.StatusForbidden && e.Reason == "HistoryDisabled"
+}
+
 // PreconditionFailedError reports a 412 response. Cause is the *APIError, so
-// errors.As matches *v3.APIError and *core.APIError through it. Conditional
+// errors.As matches *platform.APIError and *core.APIError through it. Conditional
 // writes can reload the current resource with Latest. It matches
 // ErrPreconditionFailed and ErrAPI.
 type PreconditionFailedError struct {

@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -16,7 +16,7 @@ func startPresetValidationSession(t *testing.T, agent *Agent, opts CreateSession
 	t.Helper()
 
 	httpClient := &captureStartHTTPClient{}
-	rawClient := v3.NewClient("app",
+	rawClient := platform.NewClient("app",
 		option.WithBaseURL("https://api.example.test"),
 		option.WithHTTPClient(httpClient),
 	)

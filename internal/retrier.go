@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"context"
 	"crypto/rand"
 	"math/big"
 	"net/http"
@@ -111,7 +112,11 @@ func (r *Retrier) run(
 			return nil, err
 		}
 
-		time.Sleep(delay)
+		// Wait for the back-off, but return as soon as the caller cancels the
+		// request context instead of sleeping out the full delay.
+		if err := sleepContext(request.Context(), delay); err != nil {
+			return nil, err
+		}
 
 		return r.run(
 			fn,
@@ -124,6 +129,19 @@ func (r *Retrier) run(
 	}
 
 	return response, nil
+}
+
+// sleepContext waits for delay or until ctx is done, whichever comes first.
+// It returns ctx.Err() when the context ends before the delay elapses.
+func sleepContext(ctx context.Context, delay time.Duration) error {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
 }
 
 // shouldRetry returns true if the request should be retried based on the given

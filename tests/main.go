@@ -6,10 +6,10 @@ import (
 	"os"
 	"time"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit"
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 const (
@@ -39,7 +39,8 @@ func startConversation(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	expiresIn, err := agentkit.ExpiresInHours(1)
+	// The UID your end user joins the channel with. The agent listens to this user only.
+	userUID, err := requireEnv("AGORA_USER_UID")
 	if err != nil {
 		return "", err
 	}
@@ -86,9 +87,8 @@ func startConversation(ctx context.Context) (string, error) {
 		Name:          fmt.Sprintf("conversation-%d", time.Now().UnixMilli()),
 		Channel:       fmt.Sprintf("demo-channel-%d", time.Now().UnixMilli()),
 		AgentUID:      "123456",
-		RemoteUIDs:    []string{"*"},
+		RemoteUIDs:    []string{userUID},
 		IdleTimeout:   intPtr(30),
-		ExpiresIn:     expiresIn,
 		Debug:         true,
 	})
 

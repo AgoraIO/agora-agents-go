@@ -6,12 +6,12 @@ import (
 	"slices"
 	"strconv"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
-	basecore "github.com/AgoraIO/agora-agents-go/v2/core"
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	basecore "github.com/AgoraIO/agora-agents-go/v3/core"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
-type VariableDefinition = v3.VariableDefinition
+type VariableDefinition = platform.VariableDefinition
 
 type SampleRate int
 
@@ -59,7 +59,7 @@ type BaseAgent struct {
 	PipelineID               string
 	Instructions             string
 	InstructionsSet          bool
-	Messages                 []v3.Message
+	Messages                 []platform.Message
 	Greeting                 string
 	LLM                      map[string]interface{}
 	TTS                      map[string]interface{}
@@ -70,6 +70,7 @@ type BaseAgent struct {
 	AvatarRequiredSampleRate *SampleRate
 	Silence                  *SilenceConfig
 	TurnDetection            *TurnDetectionConfig
+	RealtimeTurnDetection    *platform.RealtimeTurnDetection
 	GreetingOptions          GreetingOptions
 	Sal                      *SalConfig
 	FillerWords              *FillerWordsConfig
@@ -122,7 +123,7 @@ func WithPipelineID(pipelineID string) AgentOption {
 	}
 }
 
-func WithMessages(messages []v3.Message) AgentOption {
+func WithMessages(messages []platform.Message) AgentOption {
 	snapshot := slices.Clone(messages)
 	return func(a *BaseAgent) { a.Messages = snapshot }
 }
@@ -168,6 +169,45 @@ func WithTurnDetectionConfig(td *TurnDetectionConfig) AgentOption {
 	}
 }
 
+func WithRealtimeTurnDetection(td *platform.RealtimeTurnDetection) AgentOption {
+	copied := cloneRealtimeTurnDetection(td)
+	return func(a *BaseAgent) {
+		a.RealtimeTurnDetection = cloneRealtimeTurnDetection(copied)
+	}
+}
+
+func cloneRealtimeTurnDetection(td *platform.RealtimeTurnDetection) *platform.RealtimeTurnDetection {
+	if td == nil {
+		return nil
+	}
+	copied := *td
+	if td.Threshold != nil {
+		v := *td.Threshold
+		copied.Threshold = &v
+	}
+	if td.InterruptDurationMS != nil {
+		v := *td.InterruptDurationMS
+		copied.InterruptDurationMS = &v
+	}
+	if td.SpeakingInterruptDurationMs != nil {
+		v := *td.SpeakingInterruptDurationMs
+		copied.SpeakingInterruptDurationMs = &v
+	}
+	if td.PrefixPaddingMS != nil {
+		v := *td.PrefixPaddingMS
+		copied.PrefixPaddingMS = &v
+	}
+	if td.SilenceDurationMS != nil {
+		v := *td.SilenceDurationMS
+		copied.SilenceDurationMS = &v
+	}
+	if td.IdleTimeoutMS != nil {
+		v := *td.IdleTimeoutMS
+		copied.IdleTimeoutMS = &v
+	}
+	return &copied
+}
+
 func WithSalConfig(sal *SalConfig) AgentOption {
 	return func(a *BaseAgent) {
 		a.Sal = sal
@@ -182,6 +222,7 @@ func WithFillerWords(fw *FillerWordsConfig) AgentOption {
 
 func (a *BaseAgent) Clone() *BaseAgent {
 	clone := *a
+	clone.RealtimeTurnDetection = cloneRealtimeTurnDetection(a.RealtimeTurnDetection)
 	if a.Variables != nil {
 		clone.Variables = make(map[string]VariableDefinition, len(a.Variables))
 		for k, v := range a.Variables {

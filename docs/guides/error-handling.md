@@ -17,11 +17,11 @@ import (
     "log"
     "net/http"
 
-    core "github.com/AgoraIO/agora-agents-go/v2/core"
+    core "github.com/AgoraIO/agora-agents-go/v3/core"
 )
 
 func main() {
-    resp, err := client.Agents.Start(ctx, req)
+    resp, err := client.Sessions.Get(ctx, sessionID)
     if err != nil {
         var apiErr *core.APIError
         if errors.As(err, &apiErr) {
@@ -45,27 +45,14 @@ func main() {
 | `Header` | `http.Header` | Response headers |
 | `Error()` | `string` | Combined status and message |
 
-## v2.7 Reason Codes
+## Reason codes
 
-v2.7 error responses may include a provider-specific `reason` field in the JSON body. The generated `core.APIError` preserves the raw response body in `Error()`, so you can parse it when you need machine-readable handling:
+The API explains most failures with a `reason`. Read it from `*platform.APIError`:
 
 ```go
-type agentErrorBody struct {
-    Message string `json:"message"`
-    Reason  string `json:"reason"`
-}
-
-var apiErr *core.APIError
-if errors.As(err, &apiErr) {
-    var body agentErrorBody
-    if json.Unmarshal([]byte(apiErr.Unwrap().Error()), &body) == nil {
-        switch body.Reason {
-        case "invalid_vendor_config":
-            // Prompt the user to verify vendor credentials or model fields.
-        case "token_expired":
-            // Regenerate the session or avatar token and retry.
-        }
-    }
+var apiErr *platform.APIError
+if errors.As(err, &apiErr) && apiErr.Reason == "TaskNotRunning" {
+    // The agent isn't running: it's still starting or has already stopped.
 }
 ```
 
@@ -87,6 +74,6 @@ if err != nil {
 }
 ```
 
-Use this for both the agentkit layer (e.g. `session.Start()`, `session.Stop()`) and direct client calls (`client.Agents.Start(...)`).
+Use this for both the agentkit layer (e.g. `session.Start()`, `session.Stop()`) and direct client calls (`client.Sessions.Stop(...)`).
 
-The v3 preview package has its own error categories (validation, configuration, connection, timeout, and API); see [v3 preview errors](v3-preview.md#errors).
+Errors from v3 also have a category: validation, configuration, connection, timeout or API. See [v3 errors](v3-preview.md#errors).

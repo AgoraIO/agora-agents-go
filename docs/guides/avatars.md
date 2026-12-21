@@ -8,7 +8,7 @@ description: Add visual avatars to your agent with token handling and sample rat
 
 Avatars provide a visual representation of your AI agent. The SDK supports LiveAvatar, Generic Avatar, Anam, Akool, deprecated HeyGen integrations, and the CN-only SenseTime and Spatius avatar integrations. Avatar sessions currently require the cascading ASR/LLM/TTS pipeline; MLLM sessions do not support avatars. Vendors that publish an Agora video stream use a separate avatar UID and token from the voice agent.
 
-For mainland China integrations, use `agentkit/cn` with `NewSensetimeAvatar` or `NewSpatiusAvatar` from `agentkit/cn/vendors`. See [CN AgentKit](./cn-agentkit.md) for routing details.
+The v3 API isn't available in mainland China yet, so use SDK v2.21 there. For the CN facade, use `agentkit/cn` with `NewSensetimeAvatar` or `NewSpatiusAvatar` from `agentkit/cn/vendors`. See [CN AgentKit](./cn-agentkit.md) for routing details.
 
 ## Agent Token vs Avatar Token
 
@@ -38,7 +38,7 @@ Use a unique avatar `AgoraUID`; do not reuse the session `AgentUID`. If you prov
 
 ## Tavus, Protoface, and LemonSlice providers
 
-Import `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`. These provider
+Import `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`. These provider
 wrappers reuse GenericAvatar serialization, the `generic` wire vendor, session
 defaults, token handling, and sample rate behavior. GenericAvatar itself still
 requires an explicit APIBaseURL.
@@ -121,9 +121,9 @@ import (
     "log"
     "time"
 
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit"
-    "github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-    "github.com/AgoraIO/agora-agents-go/v2/option"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit"
+    "github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+    "github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 func main() {
@@ -227,8 +227,8 @@ import (
     "fmt"
     "time"
 
-    agentkit "github.com/AgoraIO/agora-agents-go/v2/agentkit/cn"
-    vendors "github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors"
+    agentkit "github.com/AgoraIO/agora-agents-go/v3/agentkit/cn"
+    vendors "github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors"
 )
 
 func main() {

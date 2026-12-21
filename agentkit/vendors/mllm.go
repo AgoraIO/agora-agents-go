@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"strings"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
 )
 
 type OpenAIRealtimeOptions struct {
@@ -15,6 +15,8 @@ type OpenAIRealtimeOptions struct {
 	Voice                   string
 	InputAudioTranscription map[string]interface{}
 	URL                     string
+	Headers                 map[string]string
+	MaxHistory              *int
 	FailureMessage          string
 	InputModalities         []string
 	OutputModalities        []string
@@ -77,6 +79,12 @@ func (o *OpenAIRealtime) ToConfig() map[string]interface{} {
 	if o.options.FailureMessage != "" {
 		config["failure_message"] = o.options.FailureMessage
 	}
+	if o.options.Headers != nil {
+		config["headers"] = o.options.Headers
+	}
+	if o.options.MaxHistory != nil {
+		config["max_history"] = *o.options.MaxHistory
+	}
 	if o.options.InputModalities != nil {
 		config["input_modalities"] = o.options.InputModalities
 	}
@@ -112,16 +120,19 @@ type OpenAIGPTLiveOptions struct {
 	TurnDetection *Agora.MllmTurnDetection
 	// Defaults to gpt-live-1.
 	Model string
-	// Output voice; provider default marin. Custom voice objects require PR #1522; use params after rollout.
+	// Output voice; provider default marin. Custom voice objects have no typed option.
 	Voice string
 	// Host when url is omitted; default wss://api.openai.com.
 	BaseURL string
 	// WebSocket path; default /v1/live/sessions.
 	Path string
-	// Optional OpenAI-Alpha selector for preview contracts. Omitted when empty.
+	// Optional OpenAI-Alpha selector. Omitted when empty.
 	AlphaSelector string
 	// Extra provider request headers as a JSON string; protocol headers win.
 	Headers string
+	// WebSocketHeaders sends non-sensitive top-level WebSocket metadata headers on v3 MLLM.
+	WebSocketHeaders map[string]string
+	MaxHistory       *int
 	// Assistant silence boundary in ms; provider default 600. Zero disables inference.
 	OutputIdleEndMs *int
 	// Caller silence boundary in ms; provider default 1500.
@@ -271,6 +282,12 @@ func (o *OpenAIGPTLive) ToConfig() map[string]interface{} {
 	if opts.FailureMessage != "" {
 		config["failure_message"] = opts.FailureMessage
 	}
+	if opts.WebSocketHeaders != nil {
+		config["headers"] = opts.WebSocketHeaders
+	}
+	if opts.MaxHistory != nil {
+		config["max_history"] = *opts.MaxHistory
+	}
 	if opts.InputModalities != nil {
 		config["input_modalities"] = opts.InputModalities
 	}
@@ -290,6 +307,7 @@ type AzureOpenAIRealtimeOptions struct {
 	URL              string
 	Model            string
 	Voice            string
+	Headers          map[string]string
 	OutputModalities []string
 	MaxHistory       *int
 	// Tools configures inline REST tools exposed to Azure OpenAI Realtime.
@@ -339,6 +357,9 @@ func (a *AzureOpenAIRealtime) ToConfig() map[string]interface{} {
 	if params != nil {
 		config["params"] = params
 	}
+	if a.options.Headers != nil {
+		config["headers"] = a.options.Headers
+	}
 	if a.options.MaxHistory != nil {
 		config["max_history"] = *a.options.MaxHistory
 	}
@@ -354,6 +375,8 @@ func (a *AzureOpenAIRealtime) ToConfig() map[string]interface{} {
 type XaiGrokOptions struct {
 	APIKey           string
 	URL              string
+	Headers          map[string]string
+	MaxHistory       *int
 	Voice            string
 	Language         string
 	SampleRate       *int
@@ -425,6 +448,12 @@ func (x *XaiGrok) ToConfig() map[string]interface{} {
 	if x.options.FailureMessage != "" {
 		config["failure_message"] = x.options.FailureMessage
 	}
+	if x.options.Headers != nil {
+		config["headers"] = x.options.Headers
+	}
+	if x.options.MaxHistory != nil {
+		config["max_history"] = *x.options.MaxHistory
+	}
 	if x.options.InputModalities != nil {
 		config["input_modalities"] = x.options.InputModalities
 	}
@@ -441,7 +470,9 @@ func (x *XaiGrok) ToConfig() map[string]interface{} {
 type GeminiLiveOptions struct {
 	APIKey string
 	Model  string
-	// ThinkingLevel is sent only for the 3.8 extended-thinking model.
+	// ThinkingLevel is sent only for the models that accept it:
+	// models/gemini-3.8-live-extended-thinking, gemini-4-live and
+	// models/gemini-live-1.
 	ThinkingLevel string
 	// LanguageCodes is sent as params.language_codes for Gemini 3.8.
 	LanguageCodes    []string
@@ -452,6 +483,7 @@ type GeminiLiveOptions struct {
 	TranscribeAgent  *bool
 	TranscribeUser   *bool
 	HttpOptions      map[string]interface{}
+	MaxHistory       *int
 	FailureMessage   string
 	InputModalities  []string
 	OutputModalities []string
@@ -461,6 +493,12 @@ type GeminiLiveOptions struct {
 	// McpServers configures MCP servers available to Gemini Live.
 	McpServers    []*Agora.McpServer
 	TurnDetection *Agora.MllmTurnDetection
+	// TranslateTo is the target language for gemini-4-live-translate, sent as
+	// params.translate_to. The provider accepts only listed codes: es and pt-BR
+	// work, es-ES doesn't. A rejected code ends the session with a 1007.
+	TranslateTo string
+	// EchoTargetLanguage is sent as params.echo_target_language when set.
+	EchoTargetLanguage *bool
 }
 
 type GeminiLive struct {
@@ -476,6 +514,9 @@ func NewGeminiLive(opts GeminiLiveOptions) *GeminiLive {
 	if opts.Model == "" {
 		opts.Model = GeminiLiveDefaultModel
 	}
+	if IsGeminiLiveDuplexModel(opts.Model) {
+		panic("GeminiLive does not support " + opts.Model + "; it only works on the Interactions API. Use NewGeminiLiveDuplex")
+	}
 	switch opts.ThinkingLevel {
 	case "", GeminiThinkingLevelLow, GeminiThinkingLevelMedium, GeminiThinkingLevelHigh:
 	default:
@@ -485,7 +526,7 @@ func NewGeminiLive(opts GeminiLiveOptions) *GeminiLive {
 }
 
 func (g *GeminiLive) ToConfig() map[string]interface{} {
-	if g.options.Model == GeminiLiveModel38Live || g.options.Model == GeminiLiveModel38LiveExtendedThinking {
+	if _, ok := geminiLiveModels[strings.TrimSpace(g.options.Model)]; ok {
 		return buildGemini38Config(g.options)
 	}
 	params := map[string]interface{}{}
@@ -511,6 +552,12 @@ func (g *GeminiLive) ToConfig() map[string]interface{} {
 	if g.options.HttpOptions != nil {
 		params["http_options"] = g.options.HttpOptions
 	}
+	if g.options.TranslateTo != "" {
+		params["translate_to"] = g.options.TranslateTo
+	}
+	if g.options.EchoTargetLanguage != nil {
+		params["echo_target_language"] = *g.options.EchoTargetLanguage
+	}
 
 	config := map[string]interface{}{
 		"vendor":  "gemini",
@@ -520,6 +567,9 @@ func (g *GeminiLive) ToConfig() map[string]interface{} {
 	}
 	if g.options.FailureMessage != "" {
 		config["failure_message"] = g.options.FailureMessage
+	}
+	if g.options.MaxHistory != nil {
+		config["max_history"] = *g.options.MaxHistory
 	}
 	if g.options.InputModalities != nil {
 		config["input_modalities"] = g.options.InputModalities
@@ -546,6 +596,7 @@ type VertexAIOptions struct {
 	TranscribeAgent     *bool
 	TranscribeUser      *bool
 	HttpOptions         map[string]interface{}
+	MaxHistory          *int
 	ADCredentialsString string
 	AdditionalParams    map[string]interface{}
 	FailureMessage      string
@@ -617,6 +668,9 @@ func (v *VertexAI) ToConfig() map[string]interface{} {
 	}
 	if v.options.FailureMessage != "" {
 		config["failure_message"] = v.options.FailureMessage
+	}
+	if v.options.MaxHistory != nil {
+		config["max_history"] = *v.options.MaxHistory
 	}
 	if v.options.InputModalities != nil {
 		config["input_modalities"] = v.options.InputModalities

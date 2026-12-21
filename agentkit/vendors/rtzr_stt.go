@@ -3,7 +3,7 @@ package vendors
 import (
 	"slices"
 
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit/core"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit/core"
 )
 
 // RTZRSTTOptions configures the global RTZR streaming speech-to-text provider.

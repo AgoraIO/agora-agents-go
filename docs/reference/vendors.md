@@ -6,13 +6,13 @@ description: Complete API reference for all vendor constructors and configuratio
 
 # Vendors Reference
 
-Package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`
+Package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`
 
-This reference describes the default/global vendor package. Mainland China vendor constructors live under `github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors`.
+This reference describes the default/global vendor package. Mainland China vendor constructors live under `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors`.
 
-## Platform Preview providers
+## Newer providers
 
-The cascaded pipeline supports separate speech recognition, language model and speech synthesis stages. The SDK exposes the following v2.20 helpers. Provider availability depends on the project and region.
+The cascaded pipeline supports separate speech recognition, language model and speech synthesis stages. Provider availability depends on the project and region.
 
 | Stage | Global | Mainland China |
 | --- | --- | --- |
@@ -20,14 +20,16 @@ The cascaded pipeline supports separate speech recognition, language model and s
 | LLM | `SpekoLLM` through the OpenAI-compatible custom endpoint | |
 | TTS | `SonioxTTS`, `SpekoTTS` | `MiniMaxDuplexTTS` |
 
-Gemini ASR also accepts `gemini-transcribe-live-1` and `gemini-transcribe-1`. These are transcription models. The Preview does not support MLLM or realtime pipelines.
+Gemini ASR also accepts `gemini-transcribe-live-1` and `gemini-transcribe-1`, which are transcription models in [early access](../guides/preview-endpoint.md).
+
+The v3 API isn't available in mainland China yet, so use SDK v2.21 with the mainland China vendors.
 
 Use a secret reference for each saved provider key. Speko LLM defaults to model `auto` and reasoning effort `none`. Speko TTS requires a positive sample rate. Soniox accepts speed from 0.7 through 1.3.
 
 ## Package layout
 
-- Global/default package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`
-- CN package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors`
+- Global/default package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`
+- CN package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors`
 
 ## SampleRate
 
@@ -295,7 +297,7 @@ Panics if `Voice` is empty. `APIKey`, `Model`, and `BaseURL` are required togeth
 func NewGenericTTS(opts GenericTTSOptions) *GenericTTS
 ```
 
-Available in both `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors` and `github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors`. Panics if `URL` is empty, malformed, lacks a host, or uses a scheme other than HTTP or HTTPS. Supported URLs serialize with `vendor: "generic_http"`.
+Available in both `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors` and `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors`. Panics if `URL` is empty, malformed, lacks a host, or uses a scheme other than HTTP or HTTPS. Supported URLs serialize with `vendor: "generic_http"`.
 
 `AdditionalParams` values are copied into `tts.params` first. Non-empty named fields take precedence over matching additional parameters.
 
@@ -346,8 +348,7 @@ Omitting `CredentialMode` retains BYOK behavior. An explicit mode is serialized 
 func NewGeminiTTS(opts GeminiTTSOptions) *GeminiTTS
 ```
 
-Uses the configured regional production endpoint. Existing v2.11.0 preview calls
-remain compatible and no longer add a preview feature header. Credentials and
+Credentials and
 options serialize inside `tts.params`, with `tts.vendor = "gemini"`.
 
 #### GeminiTTSOptions
@@ -471,7 +472,7 @@ Omitting `CredentialMode` retains BYOK behavior. An explicit mode is serialized 
 func NewMiniMaxTTS(opts MiniMaxTTSOptions) *MiniMaxTTS
 ```
 
-Panics if `Model` is empty. `Key` is optional for supported Agora-managed global/default MiniMax models (`speech-2.6-turbo`, `speech_2_6_turbo`, `speech-2.8-turbo`, `speech_2_8_turbo`). BYOK requires `Key`, `GroupID`, `VoiceID`, and `URL`. In Agora-managed mode, `GroupID`, `VoiceID`, and `URL` are optional overrides.
+Panics if `Model` is empty. `Key` is optional for supported Agora-managed global/default MiniMax models (`speech-2.6-turbo`, `speech-2.6-turbo`, `speech-2.8-turbo`, `speech-2.8-turbo`). BYOK requires `Key`, `GroupID`, `VoiceID`, and `URL`. In Agora-managed mode, `GroupID`, `VoiceID`, and `URL` are optional overrides.
 
 #### MiniMaxTTSOptions
 
@@ -563,7 +564,7 @@ Panics if `APIKey` or `Language` is empty.
 func NewGradiumTTS(opts GradiumTTSOptions) *GradiumTTS
 ```
 
-Panics if `APIKey` is empty. Available only in `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`.
+Panics if `APIKey` is empty. Available only in `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`.
 
 `AdditionalParams` values are copied into `tts.params` first. Non-empty named fields take precedence over matching additional parameters.
 
@@ -586,7 +587,7 @@ Panics if `APIKey` is empty. Available only in `github.com/AgoraIO/agora-agents-
 func NewMistralTTS(opts MistralTTSOptions) *MistralTTS
 ```
 
-Panics if `APIKey` is empty. Available only in `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`.
+Panics if `APIKey` is empty. Available only in `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`.
 
 `AdditionalParams` values are copied into `tts.params` first. Non-empty named fields take precedence over matching additional parameters.
 
@@ -602,7 +603,7 @@ Panics if `APIKey` is empty. Available only in `github.com/AgoraIO/agora-agents-
 
 ### NewTypecastTTS
 
-Package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`
+Package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`
 
 <!-- snippet: fragment -->
 ```go
@@ -818,7 +819,7 @@ Panics if `APIKey` or `Language` is empty.
 
 ### NewAresSTT
 
-Package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`
+Package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`
 
 <!-- snippet: fragment -->
 ```go
@@ -962,19 +963,19 @@ Panics if `APIKey` is empty.
 
 ### NewOpenAIGPTLive
 
-GPT Live v3 uses `mllm.vendor: "openai_gpt_live"`, model `gpt-live-1`, and `wss://api.openai.com/v1/live/sessions`. Sessions use the production regional gateway and do not require a preview feature header.
+GPT Live v3 uses `mllm.vendor: "openai_gpt_live"`, model `gpt-live-1`, and `wss://api.openai.com/v1/live/sessions`.
 
-The SDK omits `params.alpha_selector` by default. Set `AlphaSelector` only when a future preview contract requires an `OpenAI-Alpha` selector. Other tuning defaults remain owned by the provider. Explicit options override entries in `Params`. Zero and false values are preserved.
+The SDK omits `params.alpha_selector` by default. Set `AlphaSelector` only if OpenAI requires an `OpenAI-Alpha` selector. Other tuning defaults remain owned by the provider. Explicit options override entries in `Params`. Zero and false values are preserved.
 
 | Option | Type | Wire parameter / behavior |
 |---|---|---|
 | `APIKey` | string, required | `mllm.api_key` |
 | `URL` | string | `mllm.url`; overrides base/path. Only the legacy `/v1/live` route on OpenAI's host is rewritten to `/v1/live/sessions`. Custom endpoints are preserved. |
 | `Model` | `string` | `params.model`. Defaults to gpt-live-1. |
-| `Voice` | `string` | `params.voice`. Output voice; provider default marin. Custom voice objects require PR #1522; use params after rollout. |
+| `Voice` | `string` | `params.voice`. Output voice; provider default marin. Custom voice objects have no typed option. |
 | `BaseURL` | `string` | `params.base_url`. Host when url is omitted; default wss://api.openai.com. |
 | `Path` | `string` | `params.path`. WebSocket path; default /v1/live/sessions. |
-| `AlphaSelector` | `string` | Optional `params.alpha_selector` for preview contracts; omitted by default. |
+| `AlphaSelector` | `string` | Optional `params.alpha_selector`; omitted by default. |
 | `Headers` | `string` | `params.headers`. Extra provider request headers as a JSON string; protocol headers win. |
 | `OutputIdleEndMs` | `*int` | `params.output_idle_end_ms`. Assistant silence boundary in ms; provider default 600. Zero disables inference. |
 | `InputIdleEndMs` | `*int` | `params.input_idle_end_ms`. Caller silence boundary in ms; provider default 1500. |
@@ -996,13 +997,13 @@ The SDK omits `params.alpha_selector` by default. Set `AlphaSelector` only when 
 | `TurnDetection` | object | Unsupported in v3; ignored with a warning. |
 | `InputAudioTranscription` | object | Legacy Realtime option; rejected for GPT Live v3. |
 
-Backend PR #1522 is not assumed to be deployed, so custom voice objects, `responses_params`, and first-class `context_management` have no typed options. After rollout, opt in through raw `Params`; before rollout, use `Params.session_params.context_management` for context management. Leaving context management unset preserves the provider default.
+Custom voice objects, `responses_params` and `context_management` have no typed options. Set context management through `Params.session_params.context_management`. Leaving context management unset preserves the provider default.
 
 For complete examples and main-body settings, see [GPT Live v3](../guides/openai-gpt-live-v3.md).
 
 ### NewAzureOpenAIRealtime
 
-Package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors`
+Package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors`
 
 <!-- snippet: fragment -->
 ```go
@@ -1029,7 +1030,7 @@ Azure OpenAI Realtime serializes `MaxHistory` as `mllm.max_history`. For cascade
 
 ### NewGeminiLive
 
-`NewGeminiLive` supports existing Gemini Live models and both public Gemini 3.8 voice models. Every model ID uses production routing. `GeminiLivePreviewURL` remains exported for source compatibility only; it does not enable preview routing. See [Preview Endpoint](../guides/preview-endpoint.md).
+`NewGeminiLive` supports existing Gemini Live models, both Gemini 3.8 voice models, and the [early access](../guides/preview-endpoint.md) models `gemini-4-live` (`GeminiLiveModel4Live`), `gemini-4-live-translate` (`GeminiLiveModel4LiveTranslate`) and `models/gemini-live-1` (`GeminiLiveModelLive1`). It panics for `models/gemini-live-duplex-1`: use [`NewGeminiLiveDuplex`](#newgeminiliveduplex).
 
 <!-- snippet: fragment -->
 ```go
@@ -1046,7 +1047,9 @@ Panics if `APIKey` is empty. An empty `Model` defaults to `models/gemini-3.8-liv
 | `Model`            | `string`                   | No       | `models/gemini-3.8-live` | Gemini Live model identifier |
 | `ThinkingLevel`    | `string`                   | No       | —       | `low`, `medium`, or `high`; sent only for the 3.8 Extended Thinking ID |
 | `LanguageCodes`    | `[]string`                 | No       | —       | 3.8 language codes in `mllm.params.language_codes` |
-| `URL`              | `string`                   | No       | Model-specific endpoint | Custom endpoint; 3.8 defaults to the Gemini Developer API host without preview gateway routing |
+| `TranslateTo`      | `string`                   | No       | —       | Target language, `params.translate_to`; for `gemini-4-live-translate` |
+| `EchoTargetLanguage` | `*bool`                  | No       | —       | `params.echo_target_language`; for `gemini-4-live-translate` |
+| `URL`              | `string`                   | No       | Model-specific endpoint | Custom endpoint; 3.8 defaults to the Gemini Developer API host |
 | `Voice`            | `string`                   | No       | —       | Voice name |
 | `FailureMessage`   | `string`                   | No       | —       | Fallback message |
 | `InputModalities`  | `[]string`                 | No       | —       | Input modalities |
@@ -1055,6 +1058,88 @@ Panics if `APIKey` is empty. An empty `Model` defaults to `models/gemini-3.8-liv
 | `Tools`            | `[]*Agora.LlmTool`          | No       | —       | Inline REST tools exposed to the MLLM |
 | `McpServers`       | `[]*Agora.McpServer`        | No       | —       | MCP servers exposed to the MLLM |
 | `TurnDetection`    | `*Agora.MllmTurnDetection` | No | — | MLLM turn detection configuration; overrides top-level turn detection |
+
+### NewGeminiLiveDuplex
+
+<!-- snippet: fragment -->
+```go
+func NewGeminiLiveDuplex(opts GeminiLiveDuplexOptions) *GeminiLiveDuplex
+```
+
+Gemini Live Duplex 1, a full-duplex voice model in [early access](../guides/preview-endpoint.md). It supports English (en-US) and prebuilt voices only. Turn detection is always `server_vad`. Panics if `APIKey` is empty, or if `ThinkingLevel` or the turn detection mode isn't supported.
+
+| Field | Type | Default | Request field |
+| --- | --- | --- | --- |
+| `APIKey` | `string`, required | — | `credential.fields.api_key` |
+| `Model` | `string` | `models/gemini-live-duplex-1` | `model` |
+| `URL` | `string` | `GeminiLiveDuplexURL` | `url` |
+| `Voice` | `string` | — | `params.voice` |
+| `Language` | `string` | — | `params.language` |
+| `ThinkingLevel` | `string` | — | `params.thinking_level`: `low`, `medium` or `high` |
+| `GoogleSearch` | `*bool` | — | `params.google_search` |
+| `TurnDetection` | `*Agora.MllmTurnDetection` | `server_vad` | `pipeline.turn_detection` |
+| `AdditionalParams` | `map[string]interface{}` | — | Extra `params`; named options win |
+| `Tools`, `McpServers` | slices | — | `tools`, `mcp_servers` |
+
+### NewRimePrism
+
+<!-- snippet: fragment -->
+```go
+func NewRimePrism(opts RimePrismOptions) *RimePrism
+```
+
+Rime Prism speech-to-speech, in [early access](../guides/preview-endpoint.md). Prism waits for the caller to finish: "mm-hm" doesn't cut its reply, but "wait, stop" does. Panics if `APIKey` is blank.
+
+| Field | Type | Default | Request field |
+| --- | --- | --- | --- |
+| `APIKey` | `string`, required | — | `credential.fields.api_key` |
+| `URL` | `string` | `RimePrismURL` | `url` |
+| `Voice` | `string` | `aurora` | `params.voice` |
+| `TurnDetection` | `*Agora.MllmTurnDetection` | `server_vad` | `pipeline.turn_detection` |
+| `Params` | `map[string]interface{}` | — | Extra `params`; named options win |
+| `Tools`, `McpServers` | slices | — | `tools`, `mcp_servers` |
+
+### NewSonioxOmnio
+
+<!-- snippet: fragment -->
+```go
+func NewSonioxOmnio(opts SonioxOmnioOptions) *SonioxOmnio
+```
+
+Soniox Omnio speech-to-speech, in [early access](../guides/preview-endpoint.md). Omnio decides when each turn ends, so it has no turn detection option. Panics if `APIKey` is blank, or if `Params` contains `turn_detection` or `input_audio_transcription`.
+
+| Field | Type | Default | Request field |
+| --- | --- | --- | --- |
+| `APIKey` | `string`, required | — | `credential.fields.api_key` |
+| `Model` | `string` | `omnio-v1` | `model` |
+| `URL` | `string` | `SonioxOmnioURL` | `url` |
+| `Voice` | `string` | `Emma` | `params.voice` |
+| `SingleLanguage` | `*bool` | — | `params.single_language` |
+| `InitialLanguage` | `string` | — | `params.initial_language` |
+| `LanguageHints` | `[]string` | — | `params.language_hints` |
+| `Speed` | `*float64` | — | `params.speed`: Soniox accepts 0.7 to 1.3 |
+| `Params` | `map[string]interface{}` | — | Extra `params`; named options win |
+| `Tools`, `McpServers` | slices | — | `tools`, `mcp_servers` |
+
+### NewFishAudioRealtime
+
+<!-- snippet: fragment -->
+```go
+func NewFishAudioRealtime(opts FishAudioRealtimeOptions) *FishAudioRealtime
+```
+
+Fish Audio Realtime-1 Mini, in [early access](../guides/preview-endpoint.md). It uses the OpenAI Realtime protocol, so its vendor is `openai`. Caller transcripts are on by default. Panics if `APIKey` or `Voice` is empty.
+
+| Field | Type | Default | Request field |
+| --- | --- | --- | --- |
+| `APIKey` | `string`, required | — | `credential.fields.api_key` |
+| `Voice` | `string`, required | — | `params.voice` |
+| `Model` | `string` | `realtime-1-mini` | `model` |
+| `URL` | `string` | `FishAudioRealtimeURL` | `url` |
+| `InputModalities`, `OutputModalities` | `[]string` | — | `input_modalities`, `output_modalities` |
+| `TurnDetection` | `*Agora.MllmTurnDetection` | — | `pipeline.turn_detection` |
+| `Params` | `map[string]interface{}` | — | Extra `params`; named options win |
+| `Tools`, `McpServers` | slices | — | `tools`, `mcp_servers` |
 
 ### NewXaiGrok
 
@@ -1126,7 +1211,7 @@ func NewVertexAI(opts VertexAIOptions) *VertexAI
 
 ## CN STT and MLLM Vendors
 
-The following constructors live in `github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors` and are used with `agentkit/cn.Agent`.
+The following constructors live in `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors` and are used with `agentkit/cn.Agent`.
 
 ### NewQwenOmni
 
@@ -1304,13 +1389,13 @@ See [provider examples](../guides/avatars.md#tavus-protoface-and-lemonslice-prov
 
 ## CN Avatar Vendors
 
-CN avatar constructors live in `github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors` and are used with `agentkit/cn.Agent.WithAvatar`.
+CN avatar constructors live in `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors` and are used with `agentkit/cn.Agent.WithAvatar`.
 
 For CN STT, LLM, and TTS constructors, see [Vendors concept — CN Vendors](../concepts/vendors.md#cn-vendors-agentkitcnvendors).
 
 ### NewSensetimeAvatar
 
-Package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors`
+Package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors`
 
 Use with `agentkit/cn.Agent.WithAvatar`. See [Avatars Guide](../guides/avatars.md#sensetime-avatar-example-cn) for a full example.
 
@@ -1360,7 +1445,7 @@ Required TTS sample rate: **not enforced** (`RequiredSampleRate()` returns `0`).
 
 ### NewSpatiusAvatar
 
-Package: `github.com/AgoraIO/agora-agents-go/v2/agentkit/cn/vendors`
+Package: `github.com/AgoraIO/agora-agents-go/v3/agentkit/cn/vendors`
 
 Use with `agentkit/cn.Agent.WithAvatar`.
 

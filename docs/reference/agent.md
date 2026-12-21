@@ -6,7 +6,7 @@ description: Complete API reference for agentkit.Agent — functional options, m
 
 # Agent Reference
 
-Package: `github.com/AgoraIO/agora-agents-go/v2/agentkit`
+Package: `github.com/AgoraIO/agora-agents-go/v3/agentkit`
 
 ## NewAgent
 
@@ -27,15 +27,6 @@ type AgentOption func(*BaseAgent)
 ```
 
 ## AgentOption Functions
-
-### WithPipelineID
-
-<!-- snippet: fragment -->
-```go
-func WithPipelineID(pipelineID string) AgentOption
-```
-
-Sets the published AI Studio pipeline ID to use as this agent's base configuration. Explicit Agent config such as `WithLlm`, `WithTts`, `WithStt`, advanced features, and other builder options may send fields in `properties` that override the saved pipeline settings. Session-level `CreateSessionOptions.PipelineID` overrides this value.
 
 ### WithInstructions
 
@@ -71,7 +62,7 @@ Sets cascading-flow turn detection configuration. Use `Language` for the Agora i
 func WithSalConfig(sal *SalConfig) AgentOption
 ```
 
-Sets the speech analytics configuration.
+The v3 API has no equivalent yet. Starting or saving an agent with this option returns `ErrUnsupportedField`.
 
 ### WithFillerWords
 
@@ -86,7 +77,7 @@ Configure [filler words](../guides/agent-builder-features.md#filler-words) to pl
 
 All vendor-chaining methods return a **new** `*Agent` (immutable clone). The original agent is not modified.
 
-Accessor methods include `PipelineID()`, vendor config getters, and getters for optional advanced configuration.
+Accessor methods include vendor config getters, and getters for optional advanced configuration.
 
 ### WithLlm
 
@@ -217,42 +208,7 @@ func (a *Agent) FillerWords() *FillerWordsConfig
 func (a *Agent) CreateSession(opts CreateSessionOptions) *AgentSession
 ```
 
-Creates an `AgentSession` from the agent builder. Set `CreateSessionOptions.Name` to identify the agent instance on `/join`. If `Name` is empty, AgentKit generates `agent-<unix_timestamp>`.
-
-### CreateSessionOptions
-
-<!-- snippet: fragment -->
-```go
-type CreateSessionOptions struct {
-    Name            string
-    Channel         string
-    Token           string
-    AgentUID        string
-    RemoteUIDs      []string
-    IdleTimeout     *int
-    EnableStringUID *bool
-    ExpiresIn       int
-    Preset          []string
-    PipelineID      string
-    Debug           bool
-    Warn            func(string)
-}
-```
-
-| Field | Type | Description |
-|---|---|---|
-| `Name` | `string` | Agent instance name for `/join`. Defaults to `agent-<unix_timestamp>` when empty. |
-| `Channel` | `string` | Agora channel name |
-| `Token` | `string` | Pre-generated RTC token |
-| `AgentUID` | `string` | Agent UID in the channel |
-| `RemoteUIDs` | `[]string` | Remote participant UIDs |
-| `IdleTimeout` | `*int` | Idle timeout in seconds |
-| `EnableStringUID` | `*bool` | Enable string UID mode |
-| `ExpiresIn` | `int` | Auto-generated token lifetime in seconds |
-| `Preset` | `[]string` | Advanced preset value for project-specific routing |
-| `PipelineID` | `string` | Overrides `agent.PipelineID()` for this session |
-| `Debug` | `bool` | Log the start request payload |
-| `Warn` | `func(string)` | Custom warning sink |
+Creates an ephemeral session from the agent builder. See [CreateSessionOptions](./session.md#createsessionoptions).
 
 ## ToProperties
 
@@ -279,7 +235,6 @@ type ToPropertiesOptions struct {
     Token                        string
     AppID                        string
     AppCertificate               string
-    ExpiresIn                    int
     IdleTimeout                  *int
     EnableStringUID               *bool
     SkipVendorValidation         bool
@@ -297,9 +252,7 @@ type ToPropertiesOptions struct {
 | `Token` | `string` | Pre-generated RTC+RTM token (skips generation if set) |
 | `AppID` | `string` | Agora App ID (for token generation) |
 | `AppCertificate` | `string` | Agora App Certificate (for token generation) |
-| `ExpiresIn` | `int` | Token lifetime in seconds (default: `86400` = 24 h, Agora max). Use `ExpiresInHours()` / `ExpiresInMinutes()` for clarity. Valid range: 1–86400. |
 | `IdleTimeout` | `*int` | Session idle timeout |
-| `EnableStringUID` | `*bool` | Enable string UID mode |
 | `SkipVendorValidation` | `bool` | **Deprecated.** Advanced escape hatch that disables all category validation. Use `SkipVendorValidationCategories` instead. |
 | `SkipVendorValidationCategories` | `[]string` | Skip validation only for listed categories (`"asr"`, `"llm"`, `"tts"`). |
 | `AllowMissingVendorCategories` | `[]string` | Allow missing config in listed categories (`"asr"`, `"llm"`, `"tts"`). |

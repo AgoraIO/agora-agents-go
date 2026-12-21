@@ -1,7 +1,7 @@
 ---
 sidebar_position: 1
 title: Architecture
-description: Two-layer architecture of the Agora Go SDK — Fern-generated client vs. hand-written agent layer.
+description: How AgentKit, the Platform client and the shared packages fit together.
 ---
 
 # Architecture
@@ -23,13 +23,13 @@ The SDK is organized into two layers with distinct responsibilities.
 │  Token generation  │  NewLiveAvatarAvatar()          │
 │                    │  ... (30+ vendor constructors)  │
 ├─────────────────────────────────────────────────────┤
-│  client/           │  option/                        │
+│  platform/         │  option/                        │
 │  ─────────         │  ────────                       │
-│  NewClient()       │  WithBaseURL()                  │
-│  client.Agents     │  WithHTTPClient()               │
-│  client.Telephony  │  WithBaseURL()                  │
-│  client.PhoneNums  │  WithArea()                     │
-│                    │  WithMaxAttempts()               │
+│  client.Agents     │  WithBaseURL()                  │
+│  client.Sessions   │  WithHTTPClient()               │
+│  client.Secrets    │  WithToken()                    │
+│  client.Numbers    │  WithBasicAuth()                │
+│  client.Campaigns  │  WithMaxAttempts()              │
 ├─────────────────────────────────────────────────────┤
 │  Agora (root)      │  core/                          │
 │  ──────────        │  ──────                         │
@@ -39,26 +39,25 @@ The SDK is organized into two layers with distinct responsibilities.
 └─────────────────────────────────────────────────────┘
 ```
 
-## Fern-Generated Layer (`client/`, `option/`, root types)
+## Platform layer (`platform/`, `client/`, `option/`)
 
-Auto-generated from the Agora OpenAPI specification using [Fern](https://buildwithfern.com). This layer provides:
+The Platform client covers every v3 operation:
 
-- **Typed request/response structs** — `Agora.StartAgentsRequest`, `Agora.StartAgentsRequestProperties`, etc.
-- **Sub-clients** — `client.Agents`, `client.Telephony`, `client.PhoneNumbers`
-- **Request options** — authentication, retries, timeouts, custom headers
-- **Pointer helpers** — `Agora.String()`, `Agora.Bool()`, `Agora.Int()`, `Agora.Float64()` for optional fields
-- **Automatic retries** with exponential backoff
-
-All API methods on sub-clients take `context.Context` as the first argument:
+- **Resource clients** for agents, sessions, secrets, numbers and campaigns
+- **Typed errors** that separate invalid input, configuration, connection and API failures
+- **Request options** for authentication, timeouts and custom headers
+- **Automatic retries** with exponential backoff for reads. Writes are sent once.
 
 <!-- snippet: fragment -->
 ```go
-resp, err := c.Agents.Start(ctx, &Agora.StartAgentsRequest{...})
+resp, err := c.Sessions.Get(ctx, sessionID)
 ```
+
+The root package holds shared types and pointer helpers such as `Agora.String()`. The older v2 REST clients (`agents`, `agentmanagement`, `telephony`, `phonenumbers`) are still importable.
 
 ## Hand-Written Agentkit Layer (`agentkit/`, `agentkit/vendors/`)
 
-Built on top of the Fern-generated client. This layer provides:
+Built on top of the Platform client. This layer provides:
 
 - **`agentkit.NewAgoraClient`** — creates the client handle required by `NewAgent`
 - **`agentkit.NewAgent`** — functional options pattern for building agent configurations; `client` is required
@@ -72,10 +71,9 @@ Built on top of the Fern-generated client. This layer provides:
 | Use Case | Layer | Example |
 |---|---|---|
 | Build a conversational agent | `agentkit` | `NewAgoraClient` -> `NewAgent(client)` -> `WithLlm` -> `WithTts` -> `CreateSession` -> `Start` |
-| Make a telephony call | `client` | `c.Telephony.Call(ctx, req)` |
-| Manage phone numbers | `client` | `c.PhoneNumbers.List(ctx, req)` |
-| Custom request construction | `client` | `c.Agents.Start(ctx, req)` with manually built properties |
-| Regional routing with DNS selection | `option` | `option.WithArea(option.AreaUS)` |
+| Make a phone call | `agentkit` | `agent.Call(opts).Start(ctx)` |
+| Manage phone numbers | `platform` | `client.Numbers.List(ctx, opts)` |
+| Build requests yourself | `platform` | `client.Sessions.StartEphemeral(ctx, req)` |
 
 ## Context Propagation
 

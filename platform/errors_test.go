@@ -1,4 +1,4 @@
-package v3
+package platform
 
 import (
 	"context"
@@ -12,14 +12,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AgoraIO/agora-agents-go/v2/core"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v3/core"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 var allCategories = []error{ErrValidation, ErrConfiguration, ErrConnection, ErrAPI}
 
 // assertCategory checks that err belongs to exactly one top-level category,
-// is a v3.Error, and keeps the "v3: " / "agentkit: " message style.
+// is a platform.Error, and keeps the "v3: " / "agentkit: " message style.
 func assertCategory(t *testing.T, err, want error) {
 	t.Helper()
 	if err == nil {
@@ -32,7 +32,7 @@ func assertCategory(t *testing.T, err, want error) {
 	}
 	var base Error
 	if !errors.As(err, &base) {
-		t.Fatalf("%T does not implement v3.Error", err)
+		t.Fatalf("%T does not implement platform.Error", err)
 	}
 	if !strings.HasPrefix(err.Error(), "v3: ") {
 		t.Fatalf("message lost v3 prefix: %q", err.Error())
@@ -65,7 +65,23 @@ func TestValidationErrorsAreReturnedBeforeHTTP(t *testing.T) {
 		},
 		"bad pipeline type": func() error { _, err := c.Agents.Update(ctx, "a1", "e1", AgentPatch{"pipeline": "x"}); return err },
 		"secret name":       func() error { _, err := c.Secrets.Get(ctx, "bad-name"); return err },
-		"secret create key": func() error { _, err := c.Secrets.Create(ctx, SecretCreate{Name: "s"}, "k"); return err },
+		"secret empty value": func() error {
+			_, err := c.Secrets.Create(ctx, SecretCreate{Name: "s", Secrets: map[string]string{"k": ""}}, "")
+			return err
+		},
+		"secret bad key": func() error {
+			_, err := c.Secrets.Create(ctx, SecretCreate{Name: "s", Secrets: map[string]string{"k": "v"}}, "has space")
+			return err
+		},
+		"null pipeline": func() error { _, err := c.Agents.Update(ctx, "a1", "e1", AgentPatch{"pipeline": nil}); return err },
+		"empty pipeline": func() error {
+			_, err := c.Agents.Create(ctx, AgentCreate{AgentName: "a", Pipeline: &Pipeline{}})
+			return err
+		},
+		"session list order": func() error {
+			_, err := c.Sessions.List(ctx, SessionListOptions{ListOptions: ListOptions{Order: "create_ts.desc"}})
+			return err
+		},
 		"idempotency key": func() error {
 			_, err := c.Sessions.Start(ctx, SessionStartRequest{}, SessionWriteOptions{IdempotencyKey: "has space"})
 			return err
@@ -389,6 +405,22 @@ func TestAPIErrorWithNonJSONBody(t *testing.T) {
 	}
 }
 
+func TestConflictAndIdempotencyConflictHelpers(t *testing.T) {
+	c := NewClient("app", option.WithBaseURL("https://staging.example"), option.WithHTTPClient(httpFunc(func(*http.Request) (*http.Response, error) {
+		h := http.Header{"Agora-Request-Id": []string{"req-409"}}
+		return reply(409, `{"detail":"A session was already started with this Idempotency-Key.","reason":"IdempotencyKeyConflict"}`, h), nil
+	})))
+	_, err := c.Sessions.Start(context.Background(), SessionStartRequest{
+		AgentID:   "a1",
+		Transport: SessionTransport{Type: "rtc", Channel: "room", SubscribeUIDs: []string{"2"}},
+	}, SessionWriteOptions{IdempotencyKey: "dup-key"})
+	assertCategory(t, err, ErrAPI)
+	var api *APIError
+	if !errors.As(err, &api) || !api.IsConflict() || !api.IsIdempotencyConflict() || api.RequestID != "req-409" || api.Detail == "" {
+		t.Fatalf("409 conflict metadata lost: %#v", api)
+	}
+}
+
 func TestPreconditionFailedIsAnAPIError(t *testing.T) {
 	ctx := context.Background()
 	calls := 0
@@ -448,6 +480,57 @@ func TestCategoryErrorZeroValues(t *testing.T) {
 	} {
 		if tc.err.Error() != tc.want {
 			t.Errorf("%T message = %q, want %q", tc.err, tc.err.Error(), tc.want)
+		}
+	}
+}
+
+// GO-11: IsIdempotencyConflict must be true only for 409 IdempotencyKeyConflict,
+// never for other 409 conflict reasons.
+func TestIsIdempotencyConflictRejectsOtherConflictReasons(t *testing.T) {
+	for _, reason := range []string{"TaskConflict", "ResourceAlreadyExists", "ResourceInUse", ""} {
+		api := &APIError{StatusCode: http.StatusConflict, Reason: reason}
+		if !api.IsConflict() {
+			t.Fatalf("409 %q: IsConflict() = false, want true", reason)
+		}
+		if api.IsIdempotencyConflict() {
+			t.Fatalf("409 %q: IsIdempotencyConflict() = true, want false", reason)
+		}
+	}
+
+	idem := &APIError{StatusCode: http.StatusConflict, Reason: "IdempotencyKeyConflict"}
+	if !idem.IsConflict() || !idem.IsIdempotencyConflict() {
+		t.Fatalf("409 IdempotencyKeyConflict: IsConflict=%v IsIdempotencyConflict=%v, want both true", idem.IsConflict(), idem.IsIdempotencyConflict())
+	}
+
+	// The reason alone is not enough: a non-409 status is never a conflict.
+	notConflict := &APIError{StatusCode: http.StatusBadRequest, Reason: "IdempotencyKeyConflict"}
+	if notConflict.IsConflict() || notConflict.IsIdempotencyConflict() {
+		t.Fatal("400 with IdempotencyKeyConflict reason must not be a conflict")
+	}
+	var nilAPI *APIError
+	if nilAPI.IsConflict() || nilAPI.IsIdempotencyConflict() {
+		t.Fatal("nil *APIError must not report a conflict")
+	}
+}
+
+// GO-11 through the transport: a decoded 409 TaskConflict response is a
+// conflict but not an idempotency conflict.
+func TestTaskConflictResponseIsNotIdempotencyConflict(t *testing.T) {
+	for _, reason := range []string{"TaskConflict", "ResourceAlreadyExists", "ResourceInUse"} {
+		c := NewClient("app", option.WithBaseURL("https://staging.example"), option.WithHTTPClient(httpFunc(func(*http.Request) (*http.Response, error) {
+			return reply(409, `{"detail":"conflict","reason":"`+reason+`"}`, http.Header{"Agora-Request-Id": []string{"req-409"}}), nil
+		})))
+		_, err := c.Sessions.Start(context.Background(), SessionStartRequest{
+			AgentID:   "a1",
+			Transport: SessionTransport{Type: "rtc", Channel: "room", SubscribeUIDs: []string{"2"}},
+		}, SessionWriteOptions{IdempotencyKey: "key-" + reason})
+		assertCategory(t, err, ErrAPI)
+		var api *APIError
+		if !errors.As(err, &api) {
+			t.Fatalf("%s: want *APIError, got %T", reason, err)
+		}
+		if !api.IsConflict() || api.IsIdempotencyConflict() || api.Reason != reason {
+			t.Fatalf("%s: IsConflict=%v IsIdempotencyConflict=%v Reason=%q", reason, api.IsConflict(), api.IsIdempotencyConflict(), api.Reason)
 		}
 	}
 }

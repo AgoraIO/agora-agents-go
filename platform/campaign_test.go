@@ -1,4 +1,4 @@
-package v3
+package platform
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
 func TestCampaignEightOperations(t *testing.T) {
@@ -28,7 +28,7 @@ func TestCampaignEightOperations(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		prefix := "/conversational-ai/v1/projects/project/campaigns"
+		prefix := "/v1/projects/project/campaigns"
 		switch count {
 		case 1:
 			if r.Method != "POST" || r.URL.Path != prefix || r.Header.Get("Idempotency-Key") != "create-key" {
@@ -206,5 +206,69 @@ func TestCampaignRequiredEmptyAndZeroFieldsMarshal(t *testing.T) {
 		if !strings.Contains(string(encoded), fragment) {
 			t.Fatalf("lost field %s in %s", fragment, encoded)
 		}
+	}
+}
+
+func TestCampaignNonE164ContactsTransferAndScheduleWindows(t *testing.T) {
+	ctx := context.Background()
+	calls := 0
+	c := NewClient("proj", option.WithBasicAuth("id", "secret"), option.WithHTTPClient(httpFunc(func(r *http.Request) (*http.Response, error) {
+		calls++
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		contacts := body["contacts"].([]any)
+		if contacts[0].(map[string]any)["phone"] != "alice_ext-1.2" || contacts[1].(map[string]any)["phone"] != "+12025550123" {
+			t.Fatalf("contacts: %#v", contacts)
+		}
+		policy := body["transport"].(map[string]any)["call_policy"].(map[string]any)
+		if policy["max_call_duration_ms"] != float64(600000) || policy["transfer_enabled"] != true || len(policy["transfer"].([]any)) != 1 {
+			t.Fatalf("call_policy: %#v", policy)
+		}
+		return reply(201, `{"campaign_id":"c1","status":"scheduled"}`, nil), nil
+	})))
+	maxCall := 600000
+	enabled := true
+	_, err := c.Campaigns.Create(ctx, CampaignCreate{
+		Name:    "SIP + PSTN",
+		AgentID: "agent1",
+		Transport: CampaignTransport{
+			Type: "telephony",
+			From: []string{"num1"},
+			CallPolicy: &CampaignCallPolicy{
+				MaxCallDurationMS: &maxCall,
+				TransferEnabled:   &enabled,
+				Transfer:          []TransferRule{{To: "sip:support@example.com", Condition: "Escalation requested", Mode: "invite", Headers: map[string]string{"X-Queue": "vip"}}},
+			},
+		},
+		Contacts: []CampaignContact{
+			{Phone: "alice_ext-1.2", Values: map[string]any{"name": "Alice"}},
+			{Phone: "+12025550123"},
+		},
+		Schedule: CampaignSchedule{
+			Mode:     "immediate",
+			Timezone: "America/New_York",
+			Days: []CampaignCallingDay{
+				{Weekday: "mon", Ranges: []CampaignTimeRange{{Start: "09:00", End: "12:00"}, {Start: "13:00", End: "24:00"}}},
+			},
+		},
+	})
+	if err != nil || calls != 1 {
+		t.Fatalf("campaign create: err=%v calls=%d", err, calls)
+	}
+	// Reject missing timezone with days, overlapping windows, invalid non-E.164 URI, and transfer_enabled without rules.
+	for _, invalidReq := range []CampaignCreate{
+		{Schedule: CampaignSchedule{Mode: "immediate", Days: []CampaignCallingDay{{Weekday: "mon", Ranges: []CampaignTimeRange{{Start: "09:00", End: "17:00"}}}}}},
+		{Schedule: CampaignSchedule{Mode: "immediate", Timezone: "UTC", Days: []CampaignCallingDay{{Weekday: "mon", Ranges: []CampaignTimeRange{{Start: "09:00", End: "13:00"}, {Start: "12:00", End: "17:00"}}}}}},
+		{Contacts: []CampaignContact{{Phone: "sip:bad@host"}}},
+		{Transport: CampaignTransport{Type: "telephony", From: []string{"n1"}, CallPolicy: &CampaignCallPolicy{TransferEnabled: &enabled}}},
+	} {
+		if _, err := c.Campaigns.Create(ctx, invalidReq); !errors.Is(err, ErrValidation) {
+			t.Fatalf("expected validation error for %#v, got %v", invalidReq, err)
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("invalid campaigns reached HTTP: %d", calls)
 	}
 }

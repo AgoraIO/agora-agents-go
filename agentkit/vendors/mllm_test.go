@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
 )
 
 func TestOpenAIRealtimeURL(t *testing.T) {
@@ -279,6 +279,7 @@ func TestAzureOpenAIRealtimeOptionsSurface(t *testing.T) {
 		"URL",
 		"Model",
 		"Voice",
+		"Headers",
 		"OutputModalities",
 		"MaxHistory",
 		"Tools",

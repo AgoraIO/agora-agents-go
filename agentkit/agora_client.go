@@ -2,13 +2,12 @@ package agentkit
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strings"
 
-	"github.com/AgoraIO/agora-agents-go/v2/core"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
-	"github.com/AgoraIO/agora-agents-go/v2/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/core"
+	"github.com/AgoraIO/agora-agents-go/v3/option"
+	"github.com/AgoraIO/agora-agents-go/v3/platform"
 )
 
 // AuthMode represents the authentication mode for the Agora client.
@@ -26,7 +25,9 @@ const (
 
 // AgoraClientOptions contains configuration for creating an AgoraClient.
 type AgoraClientOptions struct {
-	// Area is the geographic region for the client (US, EU, AP, CN).
+	// Area is the region of the client. US, EU, AP and an unset area use the
+	// global v3 host. The v3 API isn't available in mainland China yet, so with
+	// CN every request fails unless V3.BaseURL is set. Defaults to US.
 	Area option.Area
 	// AppID is the Agora App ID, used as the path parameter and for token generation.
 	AppID string
@@ -41,7 +42,7 @@ type AgoraClientOptions struct {
 	CustomerSecret string
 	// HTTPClient overrides the transport used for requests.
 	HTTPClient core.HTTPClient
-	// V3 configures the v3 origin and staging gateway headers independently.
+	// V3 overrides the Platform API origin.
 	V3 *V3Options
 }
 
@@ -52,11 +53,11 @@ type V3Options struct {
 // AgoraClient exposes the five project resources and shared authentication.
 type AgoraClient struct {
 	Area           option.Area
-	Agents         *v3.AgentsClient
-	Sessions       *v3.SessionsClient
-	Secrets        *v3.SecretsClient
-	Numbers        *v3.NumbersClient
-	Campaigns      *v3.CampaignsClient
+	Agents         *platform.AgentsClient
+	Sessions       *platform.SessionsClient
+	Secrets        *platform.SecretsClient
+	Numbers        *platform.NumbersClient
+	Campaigns      *platform.CampaignsClient
 	appID          string
 	appCertificate string
 	AuthMode       AuthMode
@@ -98,6 +99,9 @@ func (c *AgoraClient) HTTPClient() core.HTTPClient {
 //	    Token:          "your-raw-token",
 //	})
 func NewAgoraClient(opts AgoraClientOptions) *AgoraClient {
+	if opts.Area == option.AreaUnknown {
+		opts.Area = option.AreaUS
+	}
 	reqOpts := []option.RequestOption{option.WithArea(opts.Area)}
 	if opts.HTTPClient != nil {
 		reqOpts = append(reqOpts, option.WithHTTPClient(opts.HTTPClient))
@@ -134,10 +138,9 @@ func NewAgoraClient(opts AgoraClientOptions) *AgoraClient {
 	if opts.V3 != nil {
 		explicitV3BaseURL = opts.V3.BaseURL
 	}
-	// Area options set the legacy v2 gateway URL, so always pass the v3 origin
-	// explicitly: the configured value, the environment override, or the default.
-	v3Opts = append(v3Opts, option.WithBaseURL(v3.ResolveBaseURL(explicitV3BaseURL)))
-	v3Client := v3.NewClient(opts.AppID, v3Opts...)
+	// A blank value falls back to the environment override, then to the area's host.
+	v3Opts = append(v3Opts, option.WithBaseURL(explicitV3BaseURL))
+	v3Client := platform.NewClient(opts.AppID, v3Opts...)
 	return &AgoraClient{
 		Area:           opts.Area,
 		Agents:         v3Client.Agents,
@@ -174,7 +177,7 @@ func (c *appCredentialsHTTPClient) Do(req *http.Request) (*http.Response, error)
 		return nil, err
 	}
 	clone := req.Clone(req.Context())
-	if strings.HasPrefix(req.URL.Path, "/conversational-ai/v1/projects/") {
+	if strings.HasPrefix(req.URL.Path, "/conversational-ai/v1/projects/") || strings.HasPrefix(req.URL.Path, "/v1/projects/") {
 		token = `"` + token + `"`
 	}
 	clone.Header.Set("Authorization", "agora token="+token)
@@ -187,8 +190,9 @@ func (c *appCredentialsHTTPClient) Do(req *http.Request) (*http.Response, error)
 // button). Create a client with the same credentials used to start the agent and
 // call this method.
 //
-// If the agent has already stopped (e.g., timed out or crashed), StopAgent
-// returns nil rather than an error.
+// If the agent has already stopped (e.g., timed out or crashed) or is already
+// stopping, StopAgent returns nil rather than an error. Stopping is
+// asynchronous: retrieve the session to confirm that it has ended.
 //
 //	c := agentkit.NewAgoraClient(agentkit.AgoraClientOptions{
 //	    Area:           option.AreaUS,
@@ -201,9 +205,8 @@ func (c *appCredentialsHTTPClient) Do(req *http.Request) (*http.Response, error)
 func (c *AgoraClient) StopAgent(ctx context.Context, agentID string) error {
 	_, err := c.Sessions.Stop(ctx, agentID)
 	if err != nil {
-		var apiErr *core.APIError
-		if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
-			return nil // Agent already stopped — treat as success
+		if _, settled := stopErrorStatus(err); settled {
+			return nil
 		}
 		return err
 	}

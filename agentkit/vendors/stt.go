@@ -5,7 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	Agora "github.com/AgoraIO/agora-agents-go/v2"
+	Agora "github.com/AgoraIO/agora-agents-go/v3"
+	"github.com/AgoraIO/agora-agents-go/v3/internal/preview"
 )
 
 // ElevenLabsSTTOptions configures ElevenLabs ASR for global deployments.
@@ -367,22 +368,16 @@ func (g *GoogleSTT) ToConfig() map[string]interface{} {
 // The name is retained for compatibility with the Gemini ASR preview API.
 const GeminiSTTModel35Live = "gemini-3.5-transcribe-live"
 
-// GeminiSTTModelTranscribeLive1 is a Gemini ASR preview model that routes to the preview endpoint.
+// GeminiSTTModelTranscribeLive1 is an early access model, for ephemeral RTC sessions.
 const GeminiSTTModelTranscribeLive1 = "gemini-transcribe-live-1"
 
-// GeminiSTTModelTranscribe1 is a Gemini ASR preview model that routes to the preview endpoint.
+// GeminiSTTModelTranscribe1 is an early access model, for ephemeral RTC sessions.
 const GeminiSTTModelTranscribe1 = "gemini-transcribe-1"
 
-// geminiASRPreviewModels lists the Gemini ASR model IDs that use the preview endpoint.
-var geminiASRPreviewModels = map[string]struct{}{
-	GeminiSTTModelTranscribeLive1: {},
-	GeminiSTTModelTranscribe1:     {},
-}
-
-// IsGeminiASRPreviewModel reports whether the model requires the preview endpoint.
+// IsGeminiASRPreviewModel reports whether model is an early access Gemini
+// speech recognition model.
 func IsGeminiASRPreviewModel(model string) bool {
-	_, allowed := geminiASRPreviewModels[model]
-	return allowed
+	return preview.IsModel("asr", "gemini", model)
 }
 
 // GeminiTranscriptionMode controls how Gemini formats ASR transcripts.

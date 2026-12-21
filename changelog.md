@@ -4,17 +4,97 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [v3.0.0] — 2026-12-21
+
+The SDK now uses the Conversational AI v3 API, with saved agents, secrets, phone numbers and campaigns. If you use v2.21, start with the [upgrade guide](https://github.com/AgoraIO/agora-agents-go/blob/v3.0.0/docs/guides/v3-preview.md#upgrade-from-v2).
+
+### Breaking changes
+
+**Packages and clients**
+
+- **Module path:** `github.com/AgoraIO/agora-agents-go/v2` → `github.com/AgoraIO/agora-agents-go/v3`. You can import both while you migrate.
+- **Low-level client:** `client.Client` with `Agents`, `AgentManagement`, `Telephony` and `PhoneNumbers` → `platform.Client` with `Agents`, `Sessions`, `Secrets`, `Numbers` and `Campaigns`. `client.NewClient` needs `ForAppID(appID)` before use.
+- **`AgoraClient` fields:** `Agents` is now the saved-agent client. `AgentManagement`, `Telephony`, `PhoneNumbers`, `AgentsClient()` and `AgentManagementClient()` are removed.
+- **Phone calls:** `Telephony` calls → `Agent.Call` or `SavedAgent.Call`, then `Start` and `Stop`.
+- **Phone numbers:** `PhoneNumbers` → `Numbers`, plus `SavedAgent.AssignNumber`.
+- **Host:** regional `api-*.agora.io` hosts → `https://agents.api.agora.io`. US, EU and AP all use this host. Use `AgoraClientOptions.V3.BaseURL` to override it.
+- **Mainland China:** clients with `AreaCN`, including `agentkit/cn`, return a configuration error for every request unless you set a v3 base URL. The v3 API isn't available there yet, so use v2.21 for the CN region.
+- **Credentials:** calls, numbers and campaigns now need `CustomerID` and `CustomerSecret`. App credentials and tokens still work for RTC sessions.
+
+**Sessions**
+
+- **Session model:** `Agent.CreateSession` now starts an ephemeral v3 session. To store the configuration, use `Agent.Save`, then `SavedAgent.CreateSession`.
+- **Session ID:** `Start` and `ID()` return an `agent_session_id`. The `started` and `stopped` events carry `agent_session_id` instead of `agent_id`.
+- **Subscribers:** `RemoteUIDs: []string{"*"}` or several UIDs → exactly one user UID. The agent and user UIDs must both be numeric or both be strings.
+- **Session name:** `Name` isn't sent to the API, so it no longer prevents duplicate sessions. Use `IdempotencyKey`.
+- **Status:** after `Stop`, `Status()` is usually `stopping`, not `stopped`. After `Start`, it can be `starting`. Statuses this SDK doesn't know are returned as sent.
+- **Retries:** starts and other writes were retried on 408, 429 and 5xx. They're now sent once. To retry a start safely, set `IdempotencyKey`.
+- **History:** `GetHistory` → `History`.
+- **Think:** `Think` and `ThinkWithOptions` → `Inject`.
+- **Turns and raw clients:** `GetTurns`, `GetAllTurns`, `Raw` and `RawAgentManagement` don't work with v3 sessions.
+- **Session updates:** `Update` accepts only the token, LLM messages and LLM or realtime `params`.
+- **Removed session options:** `Preset`, `PipelineID` and `ExpiresIn` return an error. `EnableStringUID` and `Debug` have no effect.
+- **Errors:** AgentKit returns typed `platform` errors, such as `*platform.ValidationError` and `*platform.APIError`. For failed responses, `errors.As` with `*core.APIError` still works.
+
+**Settings that moved**
+
+- **Agora-managed MiniMax models:** `speech_2_6_turbo` and `speech_2_8_turbo` → `speech-2.6-turbo` and `speech-2.8-turbo`. The v3 API rejects the underscore spelling.
+- **Instructions:** vendor `Instructions`, `Prompt` and system messages → `Agent.WithInstructions`.
+- **Messages:** vendor `SystemMessages` and `Messages` → `Agent.WithMessages`, with user and assistant messages only.
+- **Greeting:** vendor `GreetingMessage` → `Agent.WithGreeting`. `WithGreetingConfigs` and `GreetingConfigs` → `GreetingOptions{On, DelayMs}`.
+- **Failure message:** `Agent.WithFailureMessage` → `FailureMessage` on the LLM vendor.
+- **History limit:** `Agent.WithMaxHistory` → `MaxHistory` on the LLM or realtime vendor.
+- **Template variables:** LLM `template_variables` → `Agent.WithVariable`, with values in `CreateSessionOptions.Values`.
+- **Turn detection:** the `Config` wrapper, `Mode` and the nested `VadConfig` and `SemanticConfig` → `StartOfSpeech` and `EndOfSpeech` with `Type` and the settings beside it. The deprecated top-level fields and `Languages` are removed.
+- **Interruption:** `WithInterruption` and `WithInterruptionConfig` → `TurnDetectionConfig.Interruption`.
+- **Silence:** `SessionParams.SilenceConfig` → `Agent.WithSilence`.
+- **Filler words:** `FixedTimeConfig`, `StaticConfig` and `GeneratedConfig` → fields directly on `Trigger` and `Content`. Generated phrases use the agent's own LLM.
+- **Labels:** `Agent.WithLabels` → `CreateSessionOptions.Labels`.
+- **Encryption:** `Agent.WithRtc` → `CreateSessionOptions.Encryption`, with named modes instead of numbers.
+- **Audio scenario:** `Agent.WithAudioScenario` → `CreateSessionOptions.AudioScenario`. `AudioScenarioDefault` is removed.
+- **Graceful stop:** `SessionParams.FarewellConfig` → `CreateSessionOptions.GracefulStop`, in milliseconds.
+- **Data retention:** `Agent.WithSessionOptOut(true)` → `DataPolicy: &SessionDataPolicy{Retention: "none"}` on each session.
+- **Geofence:** `Agent.WithGeofence` → `CreateSessionOptions.Geofence`, with lowercase regions. The v3 API doesn't support geofencing yet, so a session start that sets it fails.
+
+**Removed without a replacement**
+
+- `WithMllmDirectAudio`, which streamed the caller's audio straight to the speech-to-speech model. The v3 API has no field for it yet.
+- `WithGreetingAudioURL`. Greetings are text only.
+- `WithParameters` and the remaining `SessionParams` options. The data channel is always RTM.
+- `WithAdvancedFeatures` and `WithTools`. Set `Tools` and `McpServers` on the vendor.
+- Selective attention locking and AI Studio pipelines. `WithSalConfig` and `WithPipelineID` still compile, but starting or saving the agent returns `ErrUnsupportedField`.
+- The accessors and types for removed settings, such as `Agent.Labels()`, `InterruptionConfig` and `GeofenceConfig`.
+- Preview endpoint helpers: `PreviewAPIBaseURL`, `ApplyPreviewShape`, `PreviewFeatureGeminiLive`, `PreviewFeatureLiveModels` and `AgoraClient.PreviewRequestOptions`. Early access providers now use the standard v3 endpoint.
+- The `vendors` helper that reported whether a Gemini Live model needed the preview endpoint. The SDK detects these models itself.
+- `FailureMessage` on the Rime Prism, Soniox Omnio, Gemini Live Duplex and Fish Audio Realtime vendors.
 
 ### Added
 
-- Synced the v3 OpenAPI snapshot (`openapi.json` / `openapi.yaml`) with the 2026-11-27 preview API: semantic `pipeline.turn_detection.start_of_speech` now accepts `interrupt_duration_ms` (120–1200, default 160; shorter speech is ignored) and `prefix_padding_ms` (0–5000, default 800; audio kept from before the detected start), matching VAD. `v3.Pipeline.TurnDetection` is an open map, so these fields pass through without a type change.
+- **Saved agents:** `Agent.Save`, `GetSavedAgent`, `SavedAgent.Update` and `SavedAgent.Delete`. Updates fail if someone else changed the agent first. An update that omits the LLM, TTS or realtime stage keeps the saved one.
+- **Early access providers:** Rime Prism, Soniox Omnio, Gemini Live Duplex, Fish Audio Realtime-1 Mini, Gemini 4 Live, Gemini Live Translate, Gemini Live 1, the Gemini transcription models and Gradium speaker lists work in ephemeral sessions. The SDK detects them, including in low-level requests, and adds the `agora-feature` header. Saving an agent that uses one returns a validation error. See [Early Access Providers](https://github.com/AgoraIO/agora-agents-go/blob/v3.0.0/docs/guides/preview-endpoint.md).
+- **Secrets:** store provider keys with `AgoraClient.Secrets` and refer to them with `SecretRef`.
+- **Phone numbers and campaigns:** `AgoraClient.Numbers` and `AgoraClient.Campaigns`.
+- **Typed variables:** declare them with `WithVariable`, including values to extract after the conversation.
+- **Session controls:** `Speak`, `Inject` and `InterruptWithReceipt`, plus `UpdateRealtime` for realtime messages and parameters. They return 409 `TaskNotRunning` if the agent isn't ready yet.
+- **Conversation history:** `AgentSession.History` and `platform.SessionsClient.History`.
+- **Session recovery:** `GetAgentSession` returns a handle for a session ID, for example after a restart.
+- **Session options:** `MaxDuration`, `GracefulStop`, `DataPolicy`, `Values` and `IdempotencyKey`.
+- **Realtime turn detection:** `WithRealtimeTurnDetection`.
+- **Default area:** `AgoraClientOptions.Area` is optional and defaults to `AreaUS`. Leaving it out used to panic.
+- **Vendor options:** API keys for Amazon Bedrock and Vertex AI, voice and audio settings for MiniMax TTS, and `MaxHistory` and headers on realtime vendors that support them.
+- **OpenAPI contract:** the repository includes `openapi.json` and `openapi.yaml` for the v3 API.
+- An MIT license.
+
+### Changed
+
+- User IDs are sent as strings. Numeric IDs such as `"1002"` still join as numeric RTC users.
+- Agents with a string UID get a token that covers RTC, RTM and the Conversational AI API.
+- The generated v2 packages, such as `agents` and `telephony`, are still importable, but no client in this module exposes them.
 
 ### Fixed
 
-- `AssignNumber` now sends only enabled inbound end-call conditions and supports `OnVoicemail`. It omits the unsupported `on_fax` and `on_conversation_complete` fields.
-- AgentKit turn-detection conversion no longer rejects `end_of_speech.max_wait_ms: -1` (wait with no timeout), which the API accepts.
-- The v3 preview guide now uses `AGORA_AGENTS_V3_BASE_URL`, the variable the SDK reads, instead of `AGORA_V3_BASE_URL`.
+- If `Stop` fails, you can call it again. `Start` checks that the previous session has ended first, and a failed restart keeps its ID.
+- Retries stop waiting when the request context is cancelled or its deadline passes. They previously waited up to 60 seconds.
 
 ## [v3.0.0-alpha.4] — 2026-11-06
 
