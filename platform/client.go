@@ -17,6 +17,7 @@ import (
 
 	"github.com/AgoraIO/agora-agents-go/v3/core"
 	"github.com/AgoraIO/agora-agents-go/v3/internal"
+	"github.com/AgoraIO/agora-agents-go/v3/internal/preview"
 	"github.com/AgoraIO/agora-agents-go/v3/option"
 )
 
@@ -201,6 +202,9 @@ func (t *transport) call(ctx context.Context, method, path string, query url.Val
 		if strings.HasPrefix(lower, "x-studio-") || lower == "x-consumer-username" {
 			return Response[any]{}, invalidf("v3: internal header %q is not supported", name)
 		}
+	}
+	if request, ok := body.(SessionStartEphemeralRequest); ok {
+		preview.SetHeader(base, request.Agent.Pipeline)
 	}
 	if body != nil {
 		base.Set("Content-Type", "application/json")
@@ -866,7 +870,9 @@ func (c *SessionsClient) Start(ctx context.Context, body SessionStartRequest, op
 	return response(r, out), nil
 }
 
-// StartEphemeral creates a running session from an inline, unsaved agent.
+// StartEphemeral creates a running session from an inline, unsaved agent. If the
+// pipeline uses an early access provider, the request includes its agora-feature
+// header.
 func (c *SessionsClient) StartEphemeral(ctx context.Context, body SessionStartEphemeralRequest, opts ...SessionWriteOptions) (*Response[Session], error) {
 	if err := validateCreatePipeline(body.Agent.Pipeline, false); err != nil {
 		return nil, err

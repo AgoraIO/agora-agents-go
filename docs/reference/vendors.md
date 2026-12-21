@@ -20,7 +20,9 @@ The cascaded pipeline supports separate speech recognition, language model and s
 | LLM | `SpekoLLM` through the OpenAI-compatible custom endpoint | |
 | TTS | `SonioxTTS`, `SpekoTTS` | `MiniMaxDuplexTTS` |
 
-Gemini ASR also accepts `gemini-transcribe-live-1` and `gemini-transcribe-1`. These are transcription models.
+Gemini ASR also accepts `gemini-transcribe-live-1` and `gemini-transcribe-1`, which are transcription models in [early access](../guides/preview-endpoint.md).
+
+The v3 API isn't available in mainland China yet, so use SDK v2.21 with the mainland China vendors.
 
 Use a secret reference for each saved provider key. Speko LLM defaults to model `auto` and reasoning effort `none`. Speko TTS requires a positive sample rate. Soniox accepts speed from 0.7 through 1.3.
 
@@ -1028,7 +1030,7 @@ Azure OpenAI Realtime serializes `MaxHistory` as `mllm.max_history`. For cascade
 
 ### NewGeminiLive
 
-`NewGeminiLive` supports existing Gemini Live models and both public Gemini 3.8 voice models. Every model ID uses production routing. `GeminiLivePreviewURL` remains exported for source compatibility only; it does not enable preview routing. See [Preview Endpoint](../guides/preview-endpoint.md).
+`NewGeminiLive` supports existing Gemini Live models, both Gemini 3.8 voice models, and the [early access](../guides/preview-endpoint.md) models `gemini-4-live` (`GeminiLiveModel4Live`), `gemini-4-live-translate` (`GeminiLiveModel4LiveTranslate`) and `models/gemini-live-1` (`GeminiLiveModelLive1`). It panics for `models/gemini-live-duplex-1`: use [`NewGeminiLiveDuplex`](#newgeminiliveduplex).
 
 <!-- snippet: fragment -->
 ```go
@@ -1045,7 +1047,9 @@ Panics if `APIKey` is empty. An empty `Model` defaults to `models/gemini-3.8-liv
 | `Model`            | `string`                   | No       | `models/gemini-3.8-live` | Gemini Live model identifier |
 | `ThinkingLevel`    | `string`                   | No       | —       | `low`, `medium`, or `high`; sent only for the 3.8 Extended Thinking ID |
 | `LanguageCodes`    | `[]string`                 | No       | —       | 3.8 language codes in `mllm.params.language_codes` |
-| `URL`              | `string`                   | No       | Model-specific endpoint | Custom endpoint; 3.8 defaults to the Gemini Developer API host without preview gateway routing |
+| `TranslateTo`      | `string`                   | No       | —       | Target language, `params.translate_to`; for `gemini-4-live-translate` |
+| `EchoTargetLanguage` | `*bool`                  | No       | —       | `params.echo_target_language`; for `gemini-4-live-translate` |
+| `URL`              | `string`                   | No       | Model-specific endpoint | Custom endpoint; 3.8 defaults to the Gemini Developer API host |
 | `Voice`            | `string`                   | No       | —       | Voice name |
 | `FailureMessage`   | `string`                   | No       | —       | Fallback message |
 | `InputModalities`  | `[]string`                 | No       | —       | Input modalities |
@@ -1054,6 +1058,88 @@ Panics if `APIKey` is empty. An empty `Model` defaults to `models/gemini-3.8-liv
 | `Tools`            | `[]*Agora.LlmTool`          | No       | —       | Inline REST tools exposed to the MLLM |
 | `McpServers`       | `[]*Agora.McpServer`        | No       | —       | MCP servers exposed to the MLLM |
 | `TurnDetection`    | `*Agora.MllmTurnDetection` | No | — | MLLM turn detection configuration; overrides top-level turn detection |
+
+### NewGeminiLiveDuplex
+
+<!-- snippet: fragment -->
+```go
+func NewGeminiLiveDuplex(opts GeminiLiveDuplexOptions) *GeminiLiveDuplex
+```
+
+Gemini Live Duplex 1, a full-duplex voice model in [early access](../guides/preview-endpoint.md). It supports English (en-US) and prebuilt voices only. Turn detection is always `server_vad`. Panics if `APIKey` is empty, or if `ThinkingLevel` or the turn detection mode isn't supported.
+
+| Field | Type | Default | Request field |
+| --- | --- | --- | --- |
+| `APIKey` | `string`, required | — | `credential.fields.api_key` |
+| `Model` | `string` | `models/gemini-live-duplex-1` | `model` |
+| `URL` | `string` | `GeminiLiveDuplexURL` | `url` |
+| `Voice` | `string` | — | `params.voice` |
+| `Language` | `string` | — | `params.language` |
+| `ThinkingLevel` | `string` | — | `params.thinking_level`: `low`, `medium` or `high` |
+| `GoogleSearch` | `*bool` | — | `params.google_search` |
+| `TurnDetection` | `*Agora.MllmTurnDetection` | `server_vad` | `pipeline.turn_detection` |
+| `AdditionalParams` | `map[string]interface{}` | — | Extra `params`; named options win |
+| `Tools`, `McpServers` | slices | — | `tools`, `mcp_servers` |
+
+### NewRimePrism
+
+<!-- snippet: fragment -->
+```go
+func NewRimePrism(opts RimePrismOptions) *RimePrism
+```
+
+Rime Prism speech-to-speech, in [early access](../guides/preview-endpoint.md). Prism waits for the caller to finish: "mm-hm" doesn't cut its reply, but "wait, stop" does. Panics if `APIKey` is blank.
+
+| Field | Type | Default | Request field |
+| --- | --- | --- | --- |
+| `APIKey` | `string`, required | — | `credential.fields.api_key` |
+| `URL` | `string` | `RimePrismURL` | `url` |
+| `Voice` | `string` | `aurora` | `params.voice` |
+| `TurnDetection` | `*Agora.MllmTurnDetection` | `server_vad` | `pipeline.turn_detection` |
+| `Params` | `map[string]interface{}` | — | Extra `params`; named options win |
+| `Tools`, `McpServers` | slices | — | `tools`, `mcp_servers` |
+
+### NewSonioxOmnio
+
+<!-- snippet: fragment -->
+```go
+func NewSonioxOmnio(opts SonioxOmnioOptions) *SonioxOmnio
+```
+
+Soniox Omnio speech-to-speech, in [early access](../guides/preview-endpoint.md). Omnio decides when each turn ends, so it has no turn detection option. Panics if `APIKey` is blank, or if `Params` contains `turn_detection` or `input_audio_transcription`.
+
+| Field | Type | Default | Request field |
+| --- | --- | --- | --- |
+| `APIKey` | `string`, required | — | `credential.fields.api_key` |
+| `Model` | `string` | `omnio-v1` | `model` |
+| `URL` | `string` | `SonioxOmnioURL` | `url` |
+| `Voice` | `string` | `Emma` | `params.voice` |
+| `SingleLanguage` | `*bool` | — | `params.single_language` |
+| `InitialLanguage` | `string` | — | `params.initial_language` |
+| `LanguageHints` | `[]string` | — | `params.language_hints` |
+| `Speed` | `*float64` | — | `params.speed`: Soniox accepts 0.7 to 1.3 |
+| `Params` | `map[string]interface{}` | — | Extra `params`; named options win |
+| `Tools`, `McpServers` | slices | — | `tools`, `mcp_servers` |
+
+### NewFishAudioRealtime
+
+<!-- snippet: fragment -->
+```go
+func NewFishAudioRealtime(opts FishAudioRealtimeOptions) *FishAudioRealtime
+```
+
+Fish Audio Realtime-1 Mini, in [early access](../guides/preview-endpoint.md). It uses the OpenAI Realtime protocol, so its vendor is `openai`. Caller transcripts are on by default. Panics if `APIKey` or `Voice` is empty.
+
+| Field | Type | Default | Request field |
+| --- | --- | --- | --- |
+| `APIKey` | `string`, required | — | `credential.fields.api_key` |
+| `Voice` | `string`, required | — | `params.voice` |
+| `Model` | `string` | `realtime-1-mini` | `model` |
+| `URL` | `string` | `FishAudioRealtimeURL` | `url` |
+| `InputModalities`, `OutputModalities` | `[]string` | — | `input_modalities`, `output_modalities` |
+| `TurnDetection` | `*Agora.MllmTurnDetection` | — | `pipeline.turn_detection` |
+| `Params` | `map[string]interface{}` | — | Extra `params`; named options win |
+| `Tools`, `McpServers` | slices | — | `tools`, `mcp_servers` |
 
 ### NewXaiGrok
 

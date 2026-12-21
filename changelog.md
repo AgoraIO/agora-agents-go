@@ -64,11 +64,14 @@ The SDK now uses the Conversational AI v3 API, with saved agents, secrets, phone
 - `WithAdvancedFeatures` and `WithTools`. Set `Tools` and `McpServers` on the vendor.
 - Selective attention locking and AI Studio pipelines. `WithSalConfig` and `WithPipelineID` still compile, but starting or saving the agent returns `ErrUnsupportedField`.
 - The accessors and types for removed settings, such as `Agent.Labels()`, `InterruptionConfig` and `GeofenceConfig`.
-- The Rime Prism, Soniox Omnio, Gemini Live Duplex and Fish Audio Realtime-1 Mini vendors, and automatic routing to the preview endpoint.
+- Preview endpoint helpers: `PreviewAPIBaseURL`, `ApplyPreviewShape`, `PreviewFeatureGeminiLive`, `PreviewFeatureLiveModels` and `AgoraClient.PreviewRequestOptions`. Early access providers now use the standard v3 endpoint.
+- The `vendors` helper that reported whether a Gemini Live model needed the preview endpoint. The SDK detects these models itself.
+- `FailureMessage` on the Rime Prism, Soniox Omnio, Gemini Live Duplex and Fish Audio Realtime vendors.
 
 ### Added
 
 - **Saved agents:** `Agent.Save`, `GetSavedAgent`, `SavedAgent.Update` and `SavedAgent.Delete`. Updates fail if someone else changed the agent first. An update that omits the LLM, TTS or realtime stage keeps the saved one.
+- **Early access providers:** Rime Prism, Soniox Omnio, Gemini Live Duplex, Fish Audio Realtime-1 Mini, Gemini 4 Live, Gemini Live Translate, Gemini Live 1, the Gemini transcription models and Gradium speaker lists work in ephemeral sessions. The SDK detects them, including in low-level requests, and adds the `agora-feature` header. Saving an agent that uses one returns a validation error. See [Early Access Providers](https://github.com/AgoraIO/agora-agents-go/blob/v3.0.0/docs/guides/preview-endpoint.md).
 - **Secrets:** store provider keys with `AgoraClient.Secrets` and refer to them with `SecretRef`.
 - **Phone numbers and campaigns:** `AgoraClient.Numbers` and `AgoraClient.Campaigns`.
 - **Typed variables:** declare them with `WithVariable`, including values to extract after the conversation.

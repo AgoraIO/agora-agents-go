@@ -221,6 +221,9 @@ func (a *Agent) save(ctx context.Context, name, id string) (*SavedAgent, error) 
 	if err != nil {
 		return nil, err
 	}
+	if err := rejectPreviewProviders(body.Pipeline); err != nil {
+		return nil, err
+	}
 	if err := validateSavedCredentials(body.Pipeline); err != nil {
 		return nil, err
 	}
@@ -352,12 +355,15 @@ func (a *Agent) toV3(name string) (platform.AgentCreate, error) {
 		var bad []string
 		pipe.MLLM, bad = convertModule("mllm", b.MLLM)
 		unsupported = append(unsupported, bad...)
-		if b.RealtimeTurnDetection != nil && b.MLLM["turn_detection"] != nil {
+		if b.RealtimeTurnDetection != nil && b.MLLM["turn_detection"] != nil && !hasDefaultTurnDetection(b.MLLM) {
 			unsupported = append(unsupported, "pipeline.turn_detection (set either WithRealtimeTurnDetection or vendor TurnDetection, not both)")
 		} else if b.RealtimeTurnDetection != nil {
 			td, tdBad := convertRealtimeTurnDetection(b.RealtimeTurnDetection)
 			pipe.TurnDetection = td
 			unsupported = append(unsupported, tdBad...)
+			if b.MLLM["vendor"] == "gemini_duplex" && td["type"] != "server_vad" {
+				unsupported = append(unsupported, "pipeline.turn_detection (Gemini Live Duplex supports only server_vad)")
+			}
 		} else if rawTD, ok := b.MLLM["turn_detection"]; ok && rawTD != nil {
 			td, tdBad := convertLegacyMllmTurnDetection(rawTD)
 			pipe.TurnDetection = td
@@ -1002,6 +1008,17 @@ func convertRealtimeTurnDetection(td *RealtimeTurnDetection) (map[string]any, []
 		return nil, []string{"pipeline.turn_detection"}
 	}
 	return normalizeAndValidateRealtimeTurnDetection(out)
+}
+
+// hasDefaultTurnDetection reports whether an MLLM config carries only the plain
+// server_vad that Rime Prism and Gemini Live Duplex add, which
+// WithRealtimeTurnDetection can replace.
+func hasDefaultTurnDetection(mllm map[string]interface{}) bool {
+	if mllm["vendor"] != "rime" && mllm["vendor"] != "gemini_duplex" {
+		return false
+	}
+	turn, err := agentcore.StructToMap(mllm["turn_detection"])
+	return err == nil && len(turn) == 1 && turn["mode"] == "server_vad"
 }
 
 func convertLegacyMllmTurnDetection(raw any) (map[string]any, []string) {
