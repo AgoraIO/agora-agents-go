@@ -22,7 +22,7 @@ agent := agentkit.NewAgent(client,
     SystemMessages:  []map[string]interface{}{{"role": "system", "content": "Help the caller."}},
     GreetingMessage: "Hello! How can I help?",
 })).WithTts(vendors.NewMiniMaxTTS(vendors.MiniMaxTTSOptions{
-    Model: "speech_2_6_turbo", VoiceID: "English_captivating_female1",
+    Model: "speech-2.6-turbo", VoiceID: "English_captivating_female1",
 }))
 session := agent.CreateSession(agentkit.CreateSessionOptions{
     Channel: "room", AgentUID: "1", RemoteUIDs: []string{"*"},
@@ -41,7 +41,7 @@ agent := agentkit.NewAgent(client).
         FailureMessage: "Sorry, please say that again.",
     })).
     WithTts(vendors.NewMiniMaxTTS(vendors.MiniMaxTTSOptions{
-        Model: "speech_2_6_turbo", VoiceID: "English_captivating_female1",
+        Model: "speech-2.6-turbo", VoiceID: "English_captivating_female1",
     }))
 session := agent.CreateSession(agentkit.CreateSessionOptions{
     Channel: "room", AgentUID: "1", RemoteUIDs: []string{"1002"}, // your user's UID
