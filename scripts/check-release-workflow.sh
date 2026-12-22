@@ -7,7 +7,7 @@ require_marker() {
     local marker="$1"
     local message="$2"
 
-    if ! grep -Fq "$marker" "$workflow"; then
+    if ! grep -Fq -- "$marker" "$workflow"; then
         echo "$message" >&2
         exit 1
     fi
@@ -23,6 +23,7 @@ require_marker "go test ./..." "release workflow must test the tagged SDK"
 require_marker "No changelog notes found" "release workflow must reject an empty changelog section"
 require_marker "gh release create" "release workflow must create a GitHub release when one does not exist"
 require_marker "gh release edit" "release workflow must update an existing GitHub release"
+require_marker "--latest=false" "release workflow must not mark a v2 patch as latest once a newer major is stable"
 require_marker "release_notes.md" "release workflow must generate and use a release notes file"
 
 echo "Release workflow checks passed."
